@@ -700,6 +700,7 @@ function calcBatch(batch, latestNav, dividends, perfFeeRate = 0) {
     divGain,         // 分红收益（万元）
     realizedGain,    // 已实现盈亏（万元）
     perfFee,         // 业绩报酬（万元）
+    realizedPerfFee: isExited ? perfFee : 0, // 已实现部分对应的业绩报酬（仅退出批次计提，与 calcFund 的 totalRealizedPerfFee 同口径）
     totalGain,       // 总盈亏（万元，计提前）
     netGain,         // 净盈亏（万元，计提后）
     totalGainPct,

@@ -85,7 +85,7 @@ async function analyzeStock(stockId) {
       <div style="text-align:center;padding:40px 20px;">
         <div style="font-size:32px;margin-bottom:12px;">⚠️</div>
         <div style="font-size:14px;font-weight:500;color:var(--red);margin-bottom:6px;">分析失败</div>
-        <div style="font-size:12px;color:var(--text3);margin-bottom:16px;">${err.message}</div>
+        <div style="font-size:12px;color:var(--text3);margin-bottom:16px;white-space:pre-line;line-height:1.7;">${describeAiError(err, WORKER_URL)}</div>
         <button class="btn btn-secondary btn-sm" onclick="document.getElementById('modal-ai-analysis').classList.remove('open')">关闭</button>
       </div>
     `;

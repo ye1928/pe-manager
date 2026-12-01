@@ -35,7 +35,26 @@ const DB = {
         }
       });
     }
-    localStorage.setItem(key, JSON.stringify(data));
+    // 写入 localStorage。
+    // 原实现无异常保护：配额超限时 setItem 抛错，但调用方仍会提示"保存成功"，造成静默丢数据。
+    // 这里改为捕获异常 + 明确告警 + 返回布尔值，让调用方能判断是否真的保存成功。
+    try {
+      localStorage.setItem(key, JSON.stringify(data));
+      return true;
+    } catch (err) {
+      const isQuota = err && (
+        err.name === 'QuotaExceededError' ||
+        err.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+        err.code === 22 || err.code === 1014
+      );
+      console.error('[DB.save] 写入失败：', key, err);
+      const hint = isQuota
+        ? '浏览器本地存储空间已满（通常在 5MB 左右）。\n\n请先「导出备份」，再清理部分历史净值或旧数据后重试。'
+        : '写入本地存储时出错：' + (err && err.message ? err.message : '未知错误') +
+          '\n\n本次修改【没有】保存成功，请先「导出备份」，不要关闭页面。';
+      try { alert('⚠️ 保存失败\n\n' + hint); } catch (e) { /* 忽略告警失败 */ }
+      return false;
+    }
   }
 };
 
@@ -170,6 +189,9 @@ function doSelectiveExport() {
   if (selected.stocks)     data.data.stocks      = DB.load('stocks_v2', []);
   if (selected.futures)    data.data.futures     = DB.load('futures_v2', []);
   if (selected.knowledgeBase) data.data.knowledgeBase = DB.load('knowledge_v1', []);
+  if (selected.voteHistory)    data.data.voteHistory    = DB.load('voteHistory_v1', []);
+  if (selected.decisionHistory) data.data.decisionHistory = DB.load('decisionHistory_v1', []);
+  if (selected.calendarEvents) data.data.calendarEvents = DB.load('calendar_events_v1', []);
   if (selected.funds)      data.data.customers   = DB.load('customers_v1', []); // 客户数据随基金一起
 
   const json = JSON.stringify(data, null, 2);
@@ -201,7 +223,7 @@ function importAllData(file) {
       const data = JSON.parse(e.target.result);
       if (!data.data) throw new Error('无效的数据格式');
       document.getElementById('import-file-name').textContent = '📁 ' + _pendingImportFile.name;
-      ['funds','articles','stocks','futures','knowledgeBase'].forEach(key => {
+      ['funds','articles','stocks','futures','knowledgeBase','voteHistory','decisionHistory','calendarEvents'].forEach(key => {
         const cb = document.querySelector(`.import-cb[value="${key}"]`);
         if (cb) cb.checked = (data.data[key] != null);
       });
@@ -257,6 +279,15 @@ function doSelectiveImport() {
       if (selected.knowledgeBase && data.data.knowledgeBase) {
         mergeById('knowledge_v1', data.data.knowledgeBase);
       }
+      if (selected.voteHistory && data.data.voteHistory) {
+        mergeById('voteHistory_v1', data.data.voteHistory);
+      }
+      if (selected.decisionHistory && data.data.decisionHistory) {
+        mergeById('decisionHistory_v1', data.data.decisionHistory);
+      }
+      if (selected.calendarEvents && data.data.calendarEvents) {
+        mergeById('calendar_events_v1', data.data.calendarEvents);
+      }
 
       // 重新加载
       funds = DB.load('funds_v2', []);
@@ -264,6 +295,9 @@ function doSelectiveImport() {
       stocks = DB.load('stocks_v2', []);
       futures = DB.load('futures_v2', []);
       knowledgeBase = DB.load('knowledge_v1', []);
+      voteHistory = DB.load('voteHistory_v1', []);
+      decisionHistory = DB.load('decisionHistory_v1', []);
+      calendarEvents = DB.load('calendar_events_v1', []);
       customers = DB.load('customers_v1', []);
 
       closeModal('modal-import-select');

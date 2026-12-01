@@ -725,11 +725,34 @@ function renderPortfolioSim() {
     });
   }
 
+  // 空态处理：隐藏 canvas + 插入独立提示节点。
+  // 绝不替换父容器 innerHTML —— 那会把 <canvas> 从 DOM 里删掉，导致二次进入时 new Chart(null) 崩溃。
+  const showPfEmpty = (msg) => {
+    const c = document.getElementById('portfolio-chart');
+    if (!c || !c.parentElement) return;
+    c.style.display = 'none';
+    let tip = c.parentElement.querySelector('.pf-empty-tip');
+    if (!tip) {
+      tip = document.createElement('div');
+      tip.className = 'pf-empty-tip';
+      tip.style.cssText = 'text-align:center;padding:60px;color:var(--text3);';
+      c.parentElement.appendChild(tip);
+    }
+    tip.textContent = msg;
+    tip.style.display = '';
+  };
+  const hidePfEmpty = () => {
+    const c = document.getElementById('portfolio-chart');
+    if (!c || !c.parentElement) return;
+    c.style.display = '';
+    const tip = c.parentElement.querySelector('.pf-empty-tip');
+    if (tip) tip.style.display = 'none';
+  };
+
   // Compute portfolio NAV series
   const activeAlloc = Object.entries(portfolioAlloc).filter(([, a]) => a > 0);
   if (activeAlloc.length === 0) {
-    document.getElementById('portfolio-chart').parentElement.innerHTML =
-      '<div style="text-align:center;padding:60px;color:var(--text3);">请先在左侧添加基金配置</div>';
+    showPfEmpty('请先在左侧添加基金配置');
     document.getElementById('portfolio-summary').innerHTML = '';
     document.getElementById('portfolio-stats').innerHTML = '';
     if (portfolioChart) { portfolioChart.destroy(); portfolioChart = null; }
@@ -756,8 +779,7 @@ function renderPortfolioSim() {
   });
 
   if (!maxStart || !minEnd || maxStart >= minEnd) {
-    document.getElementById('portfolio-chart').parentElement.innerHTML =
-      '<div style="text-align:center;padding:60px;color:var(--text3);">所选基金净值数据日期区间无交集，无法计算组合走势</div>';
+    showPfEmpty('所选基金净值数据日期区间无交集，无法计算组合走势');
     document.getElementById('portfolio-summary').innerHTML = '';
     document.getElementById('portfolio-stats').innerHTML = '';
     if (portfolioChart) { portfolioChart.destroy(); portfolioChart = null; }
@@ -877,7 +899,8 @@ function renderPortfolioSim() {
           <td>${totalAmt.toFixed(0)}</td>
           <td>100%</td>
           <td>${fmtRet(totalReturn)}</td>
-          <td>${fmtRet(annualized)}</td>
+          <td>${fmtRet(annualizedCAGR)}</td>
+          <td>${fmtRet(annualizedSimple)}</td>
           <td style="color:var(--red);">-${(maxDD * 100).toFixed(1)}%</td>
         </tr>
       </tbody>
@@ -914,6 +937,7 @@ function renderPortfolioSim() {
     },
   ];
 
+  hidePfEmpty();
   portfolioChart = new Chart(document.getElementById('portfolio-chart'), {
     type: 'line',
     data: { datasets },

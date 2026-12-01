@@ -121,7 +121,7 @@ async function startPortfolioAI() {
       <div style="text-align:center;padding:40px 20px;">
         <div style="font-size:32px;margin-bottom:12px;">⚠️</div>
         <div style="font-size:14px;font-weight:500;color:var(--red);margin-bottom:6px;">分析失败</div>
-        <div style="font-size:12px;color:var(--text3);">${err.message}</div>
+        <div style="font-size:12px;color:var(--text3);white-space:pre-line;line-height:1.7;">${describeAiError(err, PORTFOLIO_AI_URL)}</div>
       </div>
     `;
   }
