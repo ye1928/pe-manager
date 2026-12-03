@@ -18,13 +18,18 @@ let currentPage = 'overview';
 let currentPETab = 'holding';
 
 function switchPage(pageId) {
+  // 未知 pageId 直接返回：原来会在 querySelector/getElementById 返回 null 后 .classList 崩掉
+  if (!pageConfig[pageId]) { console.warn('[switchPage] 未知页面：' + pageId); return; }
   // 切换页面时关闭所有弹窗
   document.querySelectorAll('.modal-overlay.open').forEach(el => el.classList.remove('open'));
 
   document.querySelectorAll('.nav-item').forEach(el => el.classList.remove('active'));
-  document.querySelector(`.nav-item[data-page="${pageId}"]`).classList.add('active');
+  const navEl = document.querySelector(`.nav-item[data-page="${pageId}"]`);
+  if (navEl) navEl.classList.add('active');
   document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
-  document.getElementById('page-' + pageId).classList.add('active');
+  const pageEl = document.getElementById('page-' + pageId);
+  if (!pageEl) { console.warn('[switchPage] 缺少容器 page-' + pageId); return; }
+  pageEl.classList.add('active');
   const cfg = pageConfig[pageId];
   setPageIcon(cfg.icon, 17);
   document.getElementById('page-title').textContent = cfg.title;
@@ -57,7 +62,6 @@ function switchPage(pageId) {
   if (pageId === 'news') initNewsPage();
   if (pageId === 'attribution') renderAttribution();
   if (pageId === 'calendar') renderCalendar();
-  if (pageId === 'vote') { renderVoteCardsPending(); }
   if (pageId === 'vote') { renderVoteCardsPending(); }
   if (pageId === 'knowledge') { initKnowledgePage(); renderKnowledgePage(); }
 }

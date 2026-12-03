@@ -1124,6 +1124,9 @@ function runVote() {
       <div style="font-size:11px;color:var(--text3);min-width:60px;text-align:right;">${results.length}位大师投票</div>
     </div>
   `;
+  // 容器在 index.html 里是 display:none，开始投票时被置 none（loading 态）。
+  // 只设 innerHTML 不恢复 display，汇总条就永远是 0×0 —— 内容和分数都生成了，用户看不到。
+  document.getElementById('vote-summary-bar').style.display = '';
 
   // 渲染大师卡片（按评分排序）
   results.sort((a, b) => b.score - a.score);

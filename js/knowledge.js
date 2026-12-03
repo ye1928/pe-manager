@@ -161,8 +161,8 @@ function renderKnowledgeAllView(items) {
           </div>
         </div>
         <div style="display:flex;gap:6px;" onclick="event.stopPropagation()">
-          <button class="btn btn-secondary btn-sm" onclick="editKnowledge('${k.id}')"></button>
-          <button class="btn btn-danger btn-sm" onclick="deleteKnowledge('${k.id}')"></button>
+          <button class="btn btn-secondary btn-sm" onclick="editKnowledge('${k.id}')" title="编辑">${icon('edit', 12)}</button>
+          <button class="btn btn-danger btn-sm" onclick="deleteKnowledge('${k.id}')" title="删除">${icon('trash', 12)}</button>
         </div>
       </div>
       <div class="knowledge-card-preview">${k.content.slice(0, 150)}${k.content.length > 150 ? '...' : ''}</div>
@@ -197,7 +197,7 @@ function renderKnowledgeCategoryView() {
                 <div style="font-size:11px;color:var(--text3);margin-top:4px;">${k.createdAt}</div>
               </div>
               <div style="display:flex;gap:6px;" onclick="event.stopPropagation()">
-                <button class="btn btn-secondary btn-sm" onclick="editKnowledge('${k.id}')"></button>
+                <button class="btn btn-secondary btn-sm" onclick="editKnowledge('${k.id}')" title="编辑">${icon('edit', 12)}</button>
               </div>
             </div>
           </div>
@@ -486,7 +486,24 @@ function runDecisionAnalysis() {
   }
 
   // 从知识库中匹配相关内容
-  const keywords = question.toLowerCase().split(/[\s,，、。.]+/).filter(w => w.length > 2);
+  // 原实现：split(标点) 后 filter(w => w.length > 2)。中文问句里没有空格，
+  // 整句会变成一个 token → includes 永远匹配不上；「化债」「估值」这类两字词也被长度过滤掉，
+  // 结果就是无论问什么都匹配 0 条知识。改为按标点切段 + 中文 2-gram。
+  const STOP = new Set(['是否', '应该', '怎么', '如何', '现在', '可以', '这个', '那个', '我们', '我的',
+    '一下', '如果', '因为', '所以', '但是', '还是', '就是', '关于', '对于', '需要', '什么', '一个']);
+  const kwSet = new Set();
+  question.toLowerCase().split(/[\s,，、。.?!？!；;：:（）()【】"“”'’]+/).filter(Boolean).forEach(seg => {
+    if (/^[\u4e00-\u9fa5]+$/.test(seg)) {
+      if (seg.length >= 2 && seg.length <= 4) { if (!STOP.has(seg)) kwSet.add(seg); }
+      else for (let i = 0; i <= seg.length - 2; i++) {
+        const bg = seg.slice(i, i + 2);
+        if (!STOP.has(bg)) kwSet.add(bg);
+      }
+    } else if (seg.length > 2) {
+      kwSet.add(seg);
+    }
+  });
+  const keywords = [...kwSet];
   const relatedKnowledge = [];
 
   knowledgeBase.forEach(k => {
@@ -541,14 +558,16 @@ function runDecisionAnalysis() {
   // 显示结果
   renderDecisionResult(question, category, topKnowledge, analysis);
 
-  // 保存到历史
-  saveDecisionHistory(question, category, topKnowledge, analysis);
+  // 注：分析结果只展示，是否入库由用户点「保存此分析」决定（saveCurrentDecision）。
+  // 原此处调用 saveDecisionHistory()，该函数全项目从未定义 → 每次分析必抛 ReferenceError，
+  // 且分析结果已经渲染出来了，用户看到的只是控制台报错，属于静默失败。故移除自动保存。
 }
 
 // 生成决策分析
 function generateDecisionAnalysis(question, category, relatedKnowledge) {
   if (relatedKnowledge.length === 0) {
     return {
+      insights: [],
       pros: [],
       cons: [],
       summary: '知识库中没有找到直接相关的知识。建议：1）尝试用更具体的关键词描述你的问题；2）考虑在知识库中添加相关的知识条目；3）结合自己的判断和其他信息源做决策。',
@@ -736,6 +755,9 @@ function saveCurrentDecision() {
 
   showKnowledgeToast('决策分析已保存');
   renderKnowledgeAdvisorView();
+  // renderKnowledgeAdvisorView 会整体重建视图，右侧结果区被重置成「等待你的问题」空态，
+  // 用户点了保存反而看不到刚分析的内容（看似保存后数据丢了）。这里把结果再贴回去。
+  renderDecisionResult(d.question, d.category, d.relatedKnowledge, d.analysis);
 }
 
 // 从历史加载决策
