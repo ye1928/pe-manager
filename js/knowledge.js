@@ -755,8 +755,13 @@ function saveCurrentDecision() {
 
   showKnowledgeToast('决策分析已保存');
   renderKnowledgeAdvisorView();
-  // renderKnowledgeAdvisorView 会整体重建视图，右侧结果区被重置成「等待你的问题」空态，
-  // 用户点了保存反而看不到刚分析的内容（看似保存后数据丢了）。这里把结果再贴回去。
+  // renderKnowledgeAdvisorView 会整体重建视图：右侧结果区被重置成「等待你的问题」空态，
+  // 左侧输入框也被清空，用户点了保存反而看不到刚分析的内容（像数据丢了）。
+  // 这里把输入区与结果一并贴回。
+  const qEl = document.getElementById('decision-question');
+  const cEl = document.getElementById('decision-category');
+  if (qEl) qEl.value = d.question;
+  if (cEl) cEl.value = d.category;
   renderDecisionResult(d.question, d.category, d.relatedKnowledge, d.analysis);
 }
 
