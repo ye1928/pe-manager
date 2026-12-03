@@ -1,16 +1,17 @@
 ﻿// ============================================================
 // NAVIGATION
 // ============================================================
+// icon 为 UI_ICONS 的键，由 setPageIcon 渲染成 SVG
 const pageConfig = {
-  'overview':    { icon: '📊', title: '总览', sub: '投资数据一站式总览' },
-  'pe-fund':     { icon: '🏦', title: '基金',         sub: '全生命周期管理' },
-  'stock':       { icon: '📈', title: '股票',       sub: '股票池 / 持仓 / 卖出复盘' },
-  'futures':     { icon: '📦', title: '期货',       sub: '品种 / 持仓 / 平仓复盘' },
-  'news':        { icon: '📰', title: '研报资讯', sub: '研报与公众号资讯收集分析' },
-  'attribution': { icon: '🎯', title: '归因分析',   sub: '多维度收益归因' },
-  'calendar':    { icon: '📅', title: '投资日历',   sub: '重要事件提醒' },
-  'vote':        { icon: '🎭', title: '大师投票席', sub: '基于真实投资框架的决策模拟' },
-  'knowledge':   { icon: '📚', title: '个人知识库', sub: '个人投资知识管理体系' },
+  'overview':    { icon: 'grid',     title: '总览',      sub: '投资数据一站式总览' },
+  'pe-fund':     { icon: 'landmark', title: '基金',      sub: '全生命周期管理' },
+  'stock':       { icon: 'trending', title: '股票',      sub: '股票池 / 持仓 / 卖出复盘' },
+  'futures':     { icon: 'box',      title: '期货',      sub: '品种 / 持仓 / 平仓复盘' },
+  'news':        { icon: 'newspaper',title: '研报资讯',  sub: '研报与公众号资讯收集分析' },
+  'attribution': { icon: 'target',   title: '归因分析',  sub: '多维度收益归因' },
+  'calendar':    { icon: 'calendar', title: '投资日历',  sub: '重要事件提醒' },
+  'vote':        { icon: 'users',    title: '大师投票席',sub: '基于真实投资框架的决策模拟' },
+  'knowledge':   { icon: 'book',     title: '个人知识库',sub: '个人投资知识管理体系' },
 };
 
 let currentPage = 'overview';
@@ -25,7 +26,7 @@ function switchPage(pageId) {
   document.querySelectorAll('.page').forEach(el => el.classList.remove('active'));
   document.getElementById('page-' + pageId).classList.add('active');
   const cfg = pageConfig[pageId];
-  document.getElementById('page-icon').textContent = cfg.icon;
+  setPageIcon(cfg.icon, 17);
   document.getElementById('page-title').textContent = cfg.title;
   document.getElementById('page-sub').textContent = cfg.sub;
   currentPage = pageId;
@@ -88,8 +89,9 @@ function renderDashboard() {
     const r = calcFund(f, currentCustomerId);
     return s + (r.totalCost + r.totalFloating); // 市值 = 本金 + 浮动盈亏
   }, 0);
-  const stockAssets = holdingStocks.reduce((s, st) => s + (calcStock(st).currentValue || 0), 0);
-  const futuresAssets = holdingFutures.reduce((s, f) => s + (calcFutures(f).margin || 0), 0);
+  // 股票/期货内部按「元」计算，这里折成万元，与基金账本（万元）同口径后才能相加
+  const stockAssets = holdingStocks.reduce((s, st) => s + (calcStock(st).currentValue || 0), 0) / 10000;
+  const futuresAssets = holdingFutures.reduce((s, f) => s + (calcFutures(f).margin || 0), 0) / 10000;
   const totalAssets = fundAssets + stockAssets + futuresAssets;
 
   // 股票快照
@@ -109,13 +111,13 @@ function renderDashboard() {
 
   // ===== 标签颜色映射 =====
   const tagColors = {
-    '价值投资': { bg: 'rgba(59,130,246,0.12)', color: '#3b82f6' },
-    '成长投资': { bg: 'rgba(139,92,246,0.12)', color: '#8b5cf6' },
-    '宏观': { bg: 'rgba(245,158,11,0.12)', color: '#f59e0b' },
-    '行业': { bg: 'rgba(6,182,212,0.12)', color: '#06b6d4' },
+    '价值投资': { bg: 'var(--accent-soft)', color: 'var(--accent)' },
+    '成长投资': { bg: 'var(--purple-bg)', color: 'var(--purple)' },
+    '宏观': { bg: 'var(--yellow-bg)', color: 'var(--yellow)' },
+    '行业': { bg: 'var(--cyan-bg)', color: 'var(--cyan)' },
     '技术分析': { bg: 'rgba(236,72,153,0.12)', color: '#ec4899' },
-    '基本面': { bg: 'rgba(16,185,129,0.12)', color: '#10b981' },
-    '其他': { bg: 'rgba(148,163,184,0.12)', color: '#64748b' },
+    '基本面': { bg: 'var(--green-bg)', color: 'var(--green)' },
+    '其他': { bg: 'var(--gray-bg)', color: 'var(--text2)' },
   };
   function getTagStyle(tag) {
     const t = tagColors[tag] || tagColors['其他'];
@@ -126,13 +128,14 @@ function renderDashboard() {
   }
 
   el.innerHTML = `
+    ${typeof alertBarHtml === 'function' ? alertBarHtml() : ''}
     <!-- ===== 顶部 6 卡片 (第一行: 核心指标) ===== -->
     <div class="dash-stat-row">
       <!-- ① 持仓市值 -->
       <div class="dash-stat-card" style="cursor:pointer;" onclick="switchPage('attribution')">
         <div class="dash-stat-inner">
-          <div class="dash-stat-label">💰 持仓市值</div>
-          <div class="dash-stat-value">¥${fmtWan(totalAssets)}<span class="dash-stat-unit">万</span></div>
+          <div class="dash-stat-label">持仓市值</div>
+          <div class="dash-stat-value">¥${fmtWan(totalAssets)}</div>
           <div class="dash-stat-sub">
             基金 ${fmtWan(fundAssets)}<br>股票 ${fmtWan(stockAssets)}<br>期货 ${fmtWan(futuresAssets)}
           </div>
@@ -143,9 +146,9 @@ function renderDashboard() {
       <!-- ② 综合收益 -->
       <div class="dash-stat-card" style="cursor:pointer;" onclick="switchPage('attribution')">
         <div class="dash-stat-inner">
-          <div class="dash-stat-label">📊 综合收益</div>
+          <div class="dash-stat-label">综合收益</div>
           <div class="dash-stat-value" style="${netGain >= 0 ? 'color:var(--red)' : 'color:var(--green)'}">
-            ${netGain >= 0 ? '+' : ''}${fmtWan(netGain)}<span class="dash-stat-unit">万</span>
+            ${netGain >= 0 ? '+' : ''}${fmtWan(netGain)}
           </div>
           <div class="dash-stat-sub">浮动 ${fmtWan(totalFloating)}<br>已实现 ${fmtWan(totalRealized)}</div>
           <div style="font-size:11px;color:var(--text3);margin-top:8px;">点击查看收益归因 →</div>
@@ -155,9 +158,9 @@ function renderDashboard() {
       <!-- ③ 基金资产 -->
       <div class="dash-stat-card" style="cursor:pointer;" onclick="switchPage('pe-fund')">
         <div class="dash-stat-inner">
-          <div class="dash-stat-label">🏛️ 基金资产</div>
-          <div class="dash-stat-value">¥${fmtWan(fundAssets)}<span class="dash-stat-unit">万</span></div>
-          <div class="dash-stat-sub">持仓 ${holdingFunds.length} 只基金<br>总投入 ${fmtWan(totalInvested)} 万</div>
+          <div class="dash-stat-label">基金资产</div>
+          <div class="dash-stat-value">¥${fmtWan(fundAssets)}</div>
+          <div class="dash-stat-sub">持仓 ${holdingFunds.length} 只基金<br>总投入 ${fmtWan(totalInvested)}</div>
           <div style="font-size:11px;color:var(--text3);margin-top:8px;">点击查看已投基金 →</div>
         </div>
       </div>
@@ -168,8 +171,8 @@ function renderDashboard() {
       <!-- ④ 股票资产 -->
       <div class="dash-stat-card" style="cursor:pointer;" onclick="switchPage('stock')">
         <div class="dash-stat-inner">
-          <div class="dash-stat-label">📈 股票资产</div>
-          <div class="dash-stat-value">¥${fmtWan(stockAssets)}<span class="dash-stat-unit">万</span></div>
+          <div class="dash-stat-label">股票资产</div>
+          <div class="dash-stat-value">¥${fmtWan(stockAssets)}</div>
           <div class="dash-stat-sub">持仓 ${holdingStocks.length} 只股票</div>
           <div style="font-size:11px;color:var(--text3);margin-top:8px;">点击查看股票池 →</div>
         </div>
@@ -178,8 +181,8 @@ function renderDashboard() {
       <!-- ⑤ 期货资产 -->
       <div class="dash-stat-card" style="cursor:pointer;" onclick="switchPage('futures')">
         <div class="dash-stat-inner">
-          <div class="dash-stat-label">🔮 期货资产</div>
-          <div class="dash-stat-value">¥${fmtWan(futuresAssets)}<span class="dash-stat-unit">万</span></div>
+          <div class="dash-stat-label">期货资产</div>
+          <div class="dash-stat-value">¥${fmtWan(futuresAssets)}</div>
           <div class="dash-stat-sub">持仓 ${holdingFutures.length} 个品种</div>
           <div style="font-size:11px;color:var(--text3);margin-top:8px;">点击查看期货持仓 →</div>
         </div>
@@ -188,7 +191,7 @@ function renderDashboard() {
       <!-- ⑥ 投资知识库 -->
       <div class="dash-stat-card" style="cursor:pointer;" onclick="switchPage('knowledge')">
         <div class="dash-stat-inner">
-          <div class="dash-stat-label">🧠 投资知识库</div>
+          <div class="dash-stat-label">投资知识库</div>
           <div class="dash-stat-value">${knowledgeCount}<span class="dash-stat-unit"> 条</span></div>
           <div class="dash-stat-sub">投资理念 · 交易策略</div>
           <div style="font-size:11px;color:var(--text3);margin-top:8px;">点击查看知识库 →</div>
@@ -201,7 +204,7 @@ function renderDashboard() {
       <!-- 净值走势 -->
       <div class="dash-card">
         <div class="dash-card-header">
-          <span class="dash-card-title">📈 净值走势</span>
+          <span class="dash-card-title">净值走势</span>
           <span class="dash-card-hint">归一化起点 1.0</span>
         </div>
         <div class="dash-chart-area">
@@ -212,7 +215,7 @@ function renderDashboard() {
       <!-- 资产配置 -->
       <div class="dash-card">
         <div class="dash-card-header">
-          <span class="dash-card-title">🥧 资产配置</span>
+          <span class="dash-card-title">资产配置</span>
           <span class="dash-card-hint">按持仓市值</span>
         </div>
         <div class="dash-pie-row">
@@ -222,32 +225,32 @@ function renderDashboard() {
           <div class="dash-pie-legend">
             ${totalAssets > 0 ? `
             <div class="dash-legend-item">
-              <span class="dash-legend-dot" style="background:#3b82f6;"></span>
+              <span class="dash-legend-dot" style="background:var(--accent);"></span>
               <div class="dash-legend-info">
                 <div class="dash-legend-name">基金资产</div>
-                <div class="dash-legend-amount">¥${fmtWan(fundAssets)}万</div>
+                <div class="dash-legend-amount">¥${fmtWan(fundAssets)}</div>
               </div>
               <div class="dash-legend-pct">${Math.round(fundAssets/totalAssets*100)}%</div>
             </div>
             <div class="dash-legend-item">
-              <span class="dash-legend-dot" style="background:#8b5cf6;"></span>
+              <span class="dash-legend-dot" style="background:var(--purple);"></span>
               <div class="dash-legend-info">
                 <div class="dash-legend-name">股票资产</div>
-                <div class="dash-legend-amount">¥${fmtWan(stockAssets)}万</div>
+                <div class="dash-legend-amount">¥${fmtWan(stockAssets)}</div>
               </div>
               <div class="dash-legend-pct">${Math.round(stockAssets/totalAssets*100)}%</div>
             </div>
             <div class="dash-legend-item">
-              <span class="dash-legend-dot" style="background:#06b6d4;"></span>
+              <span class="dash-legend-dot" style="background:var(--cyan);"></span>
               <div class="dash-legend-info">
                 <div class="dash-legend-name">期货保证金</div>
-                <div class="dash-legend-amount">¥${fmtWan(futuresAssets)}万</div>
+                <div class="dash-legend-amount">¥${fmtWan(futuresAssets)}</div>
               </div>
               <div class="dash-legend-pct">${Math.round(futuresAssets/totalAssets*100)}%</div>
             </div>
             <div class="dash-legend-total">
               <span>合计</span>
-              <span>¥${fmtWan(totalAssets)}万</span>
+              <span>¥${fmtWan(totalAssets)}</span>
             </div>
             ` : `
             <div style="font-size:12px;color:var(--text3);text-align:center;padding-top:40px;">暂无持仓数据</div>
@@ -277,7 +280,8 @@ function renderDashNavChart(stats, holdingFunds) {
     return;
   }
 
-  const colors = ['#3b82f6', '#8b5cf6', '#06b6d4', '#10b981', '#f59e0b', '#ec4899', '#ef4444', '#f97316'];
+  const _p = chartPalette();
+  const colors = [_p.accent, _p.accent2, _p.purple, _p.cyan, _p.yellow, _p.green, _p.text2, _p.red];
 
   // 获取所有日期（去重排序）
   const allDatesSet = new Set();
@@ -317,7 +321,7 @@ function renderDashNavChart(stats, holdingFunds) {
           position: 'top',
           labels: {
             font: { size: 11, family: '-apple-system, PingFang SC, Microsoft YaHei' },
-            color: '#64748b',
+            color: cv('--text3'),
             boxWidth: 10,
             padding: 10,
             usePointStyle: true,
@@ -325,7 +329,7 @@ function renderDashNavChart(stats, holdingFunds) {
           }
         },
         tooltip: {
-          backgroundColor: 'rgba(15,23,42,0.9)',
+          backgroundColor: chartPalette().bg3,
           titleFont: { size: 11 },
           bodyFont: { size: 11 },
           padding: 10,
@@ -340,20 +344,23 @@ function renderDashNavChart(stats, holdingFunds) {
       scales: {
         x: {
           display: true,
-          grid: { color: 'rgba(226,232,240,0.5)', drawBorder: false },
+          grid: { color: cv('--border'), drawBorder: false },
           ticks: {
             font: { size: 10 },
-            color: '#94a3b8',
+            color: cv('--text3'),
             maxTicksLimit: 6,
             maxRotation: 0,
           }
         },
         y: {
           display: true,
-          grid: { color: 'rgba(226,232,240,0.5)', drawBorder: false },
+          grid: { color: cv('--border'), drawBorder: false },
           ticks: {
             font: { size: 10 },
-            color: '#94a3b8',
+            color: cv('--text3'),
+            maxTicksLimit: 5,
+            padding: 6,
+            callback: v => Number(v).toFixed(2),
           }
         }
       }
@@ -375,8 +382,8 @@ function renderDashPieChart(fundAssets, stockAssets, futuresAssets) {
       datasets: [{
         data: hasData ? [fundAssets, stockAssets, futuresAssets] : [1, 1, 1],
         backgroundColor: hasData
-          ? ['#3b82f6', '#8b5cf6', '#06b6d4']
-          : ['#e2e8f0', '#e2e8f0', '#e2e8f0'],
+          ? [chartPalette().accent + 'D9', chartPalette().purple + 'D9', chartPalette().cyan + 'D9']
+          : [chartPalette().border, chartPalette().border, chartPalette().border],
         borderWidth: 0,
         hoverOffset: 6,
       }]
@@ -387,16 +394,16 @@ function renderDashPieChart(fundAssets, stockAssets, futuresAssets) {
       plugins: {
         legend: { display: false },
         tooltip: {
-          backgroundColor: 'rgba(15,23,42,0.9)',
+          backgroundColor: chartPalette().bg3,
           titleFont: { size: 11 },
           bodyFont: { size: 11 },
           padding: 10,
           callbacks: {
-            label: ctx => `${ctx.label}: ¥${fmtWan(ctx.raw)}万 (${total > 0 ? Math.round(ctx.raw/total*100) : 0}%)`
+            label: ctx => `${ctx.label}: ¥${fmtWan(ctx.raw)} (${total > 0 ? Math.round(ctx.raw/total*100) : 0}%)`
           }
         }
       },
-      cutout: '68%'
+      cutout: '76%'
     }
   });
 }

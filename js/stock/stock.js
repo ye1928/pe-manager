@@ -12,7 +12,9 @@ function calcStock(stock) {
     if (t.type === 'sell') { sellTotal += t.price * t.qty; sellQty += t.qty; }
   });
   const holdQty = buyQty - sellQty; // 持仓数量
-  const avgCost = holdQty > 0 ? buyTotal / buyQty : 0; // 持仓成本均价
+  // 必须按「累计买入」算成本，不能用持仓量：清仓后 holdQty=0 会让成本归零，
+  // 已实现盈亏就变成全部卖出额（虚高）
+  const avgCost = buyQty > 0 ? buyTotal / buyQty : 0; // 累计买入均价
   const avgCostTotal = avgCost * holdQty;
   const currentPrice = Number(stock.price) || 0;
   const currentValue = holdQty * currentPrice; // 市值
@@ -33,10 +35,10 @@ function getStockStats() {
 function renderStockStats() {
   const stats = getStockStats();
   const pnlClass = n => n >= 0 ? 'profit-pos' : 'profit-neg';
-  document.getElementById('stat-stock-value').textContent = fmtWan(stats.totalValue);
-  document.getElementById('stat-stock-float').innerHTML = `<span class="${pnlClass(stats.totalFloat)}">${stats.totalFloat >= 0 ? '+' : ''}${fmtWan(stats.totalFloat)}</span>`;
-  document.getElementById('stat-stock-realized').innerHTML = `<span class="${pnlClass(stats.totalRealized)}">${stats.totalRealized >= 0 ? '+' : ''}${fmtWan(stats.totalRealized)}</span>`;
-  document.getElementById('stat-stock-pnl').innerHTML = `<span class="${pnlClass(stats.netGain)}">${stats.netGain >= 0 ? '+' : ''}${fmtWan(stats.netGain)}</span>`;
+  document.getElementById('stat-stock-value').textContent = fmtYuan(stats.totalValue);
+  document.getElementById('stat-stock-float').innerHTML = `<span class="${pnlClass(stats.totalFloat)}">${stats.totalFloat >= 0 ? '+' : ''}${fmtYuan(stats.totalFloat)}</span>`;
+  document.getElementById('stat-stock-realized').innerHTML = `<span class="${pnlClass(stats.totalRealized)}">${stats.totalRealized >= 0 ? '+' : ''}${fmtYuan(stats.totalRealized)}</span>`;
+  document.getElementById('stat-stock-pnl').innerHTML = `<span class="${pnlClass(stats.netGain)}">${stats.netGain >= 0 ? '+' : ''}${fmtYuan(stats.netGain)}</span>`;
 }
 
 function renderStockList() {
@@ -54,7 +56,7 @@ function renderStockList() {
       const calc = calcStock(s);
       const marketVal = calc.currentValue;
       const floatGain = calc.floatingGain;
-      const floatPct = calc.avgCostTotal > 0 ? (floatGain / calc.avgCostTotal * 100) : 0;
+      const floatPct = calc.avgCostTotal > 0 ? (floatGain / calc.avgCostTotal) : 0; // 小数，fmtPct 内部再乘 100
       return `<div class="card" data-stock-id="${s.id}" style="cursor:pointer;" onclick="openStockDetail('${s.id}')">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
           <div>
@@ -73,11 +75,11 @@ function renderStockList() {
           </div>
           <div style="text-align:center;padding:6px;background:var(--bg3);border-radius:6px;">
             <div style="font-size:10px;color:var(--text3);">市值</div>
-            <div style="font-size:13px;font-weight:600;">${fmtWan(marketVal)}</div>
+            <div style="font-size:13px;font-weight:600;">${fmtYuan(marketVal)}</div>
           </div>
           <div style="text-align:center;padding:6px;background:var(--bg3);border-radius:6px;">
             <div style="font-size:10px;color:var(--text3);">浮动</div>
-            <div style="font-size:13px;font-weight:600;" class="${pnlClass(floatGain)}">${floatGain >= 0 ? '+' : ''}${fmtWan(floatGain)}</div>
+            <div style="font-size:13px;font-weight:600;" class="${pnlClass(floatGain)}">${floatGain >= 0 ? '+' : ''}${fmtYuan(floatGain)}</div>
           </div>
         </div>
         ${calc.qty > 0 ? `<div style="font-size:11px;color:${floatGain >= 0 ? 'var(--red)' : 'var(--green)'};">${floatGain >= 0 ? '+' : ''}${fmtPct(floatPct)}</div>` : ''}
@@ -103,7 +105,7 @@ function renderStockList() {
         <td style="color:${t.type === 'buy' ? 'var(--green)' : 'var(--red)'};font-weight:600;">${t.type === 'buy' ? '买入' : '卖出'}</td>
         <td>¥${fmt(t.price, 2)}</td>
         <td>${t.qty}</td>
-        <td>${fmtWan(t.price * t.qty)}</td>
+        <td>${fmtYuan(t.price * t.qty)}</td>
         <td style="color:var(--text3);font-size:11px;">${t.note || '--'}</td>
       </tr>`).join('') + '</tbody></table>';
   }

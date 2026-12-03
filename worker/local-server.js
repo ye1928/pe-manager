@@ -159,6 +159,47 @@ const server = createServer(async (req, res) => {
     return;
   }
 
+  // 指数历史日线：供前端「基准指数」功能拉取。返回收盘价序列。
+  // 用法：GET /api/index-nav?secid=1.000300&beg=20200101
+  if (req.method === "GET" && req.url.startsWith("/api/index-nav")) {
+    try {
+      const q = new URL(req.url, "http://localhost").searchParams;
+      const secid = q.get("secid") || "1.000300";
+      const beg = (q.get("beg") || "20200101").replace(/-/g, "");
+      const end = (q.get("end") || "20500101").replace(/-/g, "");
+      const url = `https://push2his.eastmoney.com/api/qt/stock/kline/get`
+        + `?secid=${encodeURIComponent(secid)}`
+        + `&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56,f57,f58`
+        + `&klt=101&fqt=1&beg=${beg}&end=${end}`;
+      const resp = await fetch(url, {
+        headers: { "User-Agent": "Mozilla/5.0", "Referer": "https://quote.eastmoney.com/" }
+      });
+      if (!resp.ok) {
+        res.writeHead(502, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: `上游返回 ${resp.status}` }));
+        return;
+      }
+      const json = await resp.json();
+      const d = json.data;
+      if (!d || !Array.isArray(d.klines)) {
+        res.writeHead(404, { "Content-Type": "application/json" });
+        res.end(JSON.stringify({ error: "该 secid 无K线数据", secid }));
+        return;
+      }
+      const points = d.klines.map(line => {
+        const a = line.split(",");
+        return { date: a[0], nav: Number(a[2]) };
+      }).filter(p => p.date && isFinite(p.nav) && p.nav > 0);
+      res.writeHead(200, { "Content-Type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({ secid, name: d.name || "", code: d.code || "", count: points.length, points }));
+      return;
+    } catch (err) {
+      res.writeHead(500, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: String(err && err.message || err) }));
+      return;
+    }
+  }
+
   if (req.method === "POST" && req.url === "/api/analyze") {
     try {
       let body = "";

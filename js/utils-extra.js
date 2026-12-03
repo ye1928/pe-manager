@@ -17,7 +17,12 @@ function updateDate() {
   const now = new Date();
   const el = document.getElementById('today-date');
   if (el) {
-    el.textContent = now.toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' });
+    // 定宽格式，与右侧按钮组对齐更整齐
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    const wd = ['日', '一', '二', '三', '四', '五', '六'][now.getDay()];
+    el.textContent = `${y}-${m}-${d} · 周${wd}`;
   }
 }
 

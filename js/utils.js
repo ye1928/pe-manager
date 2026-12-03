@@ -19,10 +19,34 @@ function fmtWan(num) {
   return fmt(num, 2) + '万';
 }
 
+/* 股票 / 期货的内部金额一律是「元」（价 × 数量 × 合约乘数），
+   而基金账本的金额本身就是「万元」（申购金额按万录入）。
+   两者不能用同一个 fmtWan，否则 55,200 元会显示成 55200.00 万。
+   凡是来自 stock / futures 计算的金额，展示时走这里。 */
+function fmtYuan(num) {
+  if (!num && num !== 0) return '--';
+  return fmt(num / 10000, 2) + '万';
+}
+
 function fmtPct(num) {
   if (num === null || num === undefined || isNaN(num)) return '--';
   const sign = num >= 0 ? '+' : '';
   return sign + fmt(num * 100, 2) + '%';
+}
+
+// 不带正负号的百分比：用于波动率、占比这类「幅度」而非「盈亏」的指标，
+// 避免出现 +23.50% 这种不合适的正号。
+function fmtPctU(num) {
+  if (num === null || num === undefined || isNaN(num)) return '--';
+  return fmt(num * 100, 2) + '%';
+}
+
+// 比率类指标展示。calc.js 在「全部区间都是正收益」时返回 999 作为哨兵值，
+// 直接显示成 999.00 会被误读为真实数值，这里统一转成 ∞。
+function fmtRatio(num, digits = 2) {
+  if (num === null || num === undefined || !isFinite(num)) return 'N/A';
+  if (Math.abs(num) >= 999) return '∞';
+  return fmt(num, digits);
 }
 
 function pnlClass(val) {
@@ -30,6 +54,17 @@ function pnlClass(val) {
   if (val > 0) return 'pnl-positive'; // 正收益红色（A股惯例）
   if (val < 0) return 'pnl-negative'; // 负收益绿色
   return '';
+}
+
+// 取某条净值记录的「累计口径」数值。
+// 与 calc.js 中 cumulativeNavs 的规则保持一致：
+//   有 cumNav 用 cumNav → type=cumulative 直接用 nav → 否则 nav + 该日期及之前已派股息
+function cumNavValue(fund, p) {
+  if (p.cumNav != null) return p.cumNav;
+  if (p.type === 'cumulative') return p.nav;
+  let cum = p.nav;
+  (fund.dividends || []).forEach(d => { if (d.date <= p.date) cum += d.perShare; });
+  return cum;
 }
 
 // AI 请求失败时，把底层报错翻译成可读原因 + 处理办法

@@ -161,8 +161,8 @@ function renderKnowledgeAllView(items) {
           </div>
         </div>
         <div style="display:flex;gap:6px;" onclick="event.stopPropagation()">
-          <button class="btn btn-secondary btn-sm" onclick="editKnowledge('${k.id}')">✏️</button>
-          <button class="btn btn-danger btn-sm" onclick="deleteKnowledge('${k.id}')">🗑️</button>
+          <button class="btn btn-secondary btn-sm" onclick="editKnowledge('${k.id}')"></button>
+          <button class="btn btn-danger btn-sm" onclick="deleteKnowledge('${k.id}')"></button>
         </div>
       </div>
       <div class="knowledge-card-preview">${k.content.slice(0, 150)}${k.content.length > 150 ? '...' : ''}</div>
@@ -197,7 +197,7 @@ function renderKnowledgeCategoryView() {
                 <div style="font-size:11px;color:var(--text3);margin-top:4px;">${k.createdAt}</div>
               </div>
               <div style="display:flex;gap:6px;" onclick="event.stopPropagation()">
-                <button class="btn btn-secondary btn-sm" onclick="editKnowledge('${k.id}')">✏️</button>
+                <button class="btn btn-secondary btn-sm" onclick="editKnowledge('${k.id}')"></button>
               </div>
             </div>
           </div>
@@ -330,7 +330,7 @@ function renderKnowledgeAnalysisView() {
 
     <div class="card">
       <div class="card-header">
-        <div class="card-title">💡 AI洞察</div>
+        <div class="card-title">AI洞察</div>
       </div>
       ${insights.map(ins => `
         <div class="knowledge-insight-item">
@@ -343,7 +343,7 @@ function renderKnowledgeAnalysisView() {
     ${relatedPairs.length > 0 ? `
     <div class="card">
       <div class="card-header">
-        <div class="card-title">🔗 知识关联</div>
+        <div class="card-title">知识关联</div>
       </div>
       ${relatedPairs.slice(0, 5).map(pair => `
         <div class="knowledge-insight-item" style="cursor:pointer;" onclick="viewKnowledgeDetail('${pair.k1.id}')">
@@ -360,7 +360,7 @@ function renderKnowledgeAnalysisView() {
 
     <div class="card">
       <div class="card-header">
-        <div class="card-title">🎯 升级建议</div>
+        <div class="card-title">升级建议</div>
       </div>
       <div class="knowledge-insight-item">
         <span class="knowledge-insight-icon">✨</span>
@@ -396,7 +396,7 @@ function renderKnowledgeAdvisorView() {
     <div class="decision-advisor-layout">
       <!-- 左侧：输入区 -->
       <div class="decision-input-section">
-        <div class="section-title" style="margin-bottom:12px;">🤔 描述你的问题</div>
+        <div class="section-title" style="margin-bottom:12px;">描述你的问题</div>
         <div class="form-group">
           <label class="form-label">问题类型</label>
           <select class="form-input" id="decision-category">
@@ -413,13 +413,13 @@ function renderKnowledgeAdvisorView() {
 - 我在纠结是否要买房..."></textarea>
         </div>
         <button class="btn btn-primary" id="btn-run-decision" style="width:100%;padding:12px;">
-          🔍 基于知识库分析
+          基于知识库分析
         </button>
       </div>
 
       <!-- 右侧：分析结果 -->
       <div class="decision-result-section">
-        <div class="section-title" style="margin-bottom:12px;">📊 分析结果</div>
+        <div class="section-title" style="margin-bottom:12px;">分析结果</div>
         <div id="decision-result-area">
           <div class="empty-state" style="padding:40px 20px;">
             <div class="icon">💭</div>
@@ -433,7 +433,7 @@ function renderKnowledgeAdvisorView() {
     <!-- 历史决策记录 -->
     ${decisionHistory.length > 0 ? `
     <div style="margin-top:24px;">
-      <div class="section-title" style="margin-bottom:12px;">📜 历史决策记录 <span style="font-weight:400;color:var(--text3);font-size:12px;">(${decisionHistory.length})</span></div>
+      <div class="section-title" style="margin-bottom:12px;">历史决策记录 <span style="font-weight:400;color:var(--text3);font-size:12px;">(${decisionHistory.length})</span></div>
       <div id="decision-history-list">
         ${decisionHistory.map(d => `
           <div class="decision-history-item" data-decision-id="${d.id}">
@@ -700,10 +700,10 @@ function renderDecisionResult(question, category, relatedKnowledge, analysis) {
     <!-- 操作 -->
     <div style="display:flex;gap:12px;margin-top:16px;">
       <button class="btn btn-secondary" onclick="saveCurrentDecision()" style="flex:1;">
-        💾 保存此分析
+        保存此分析
       </button>
       <button class="btn btn-secondary" onclick="document.getElementById('decision-question').value='';renderKnowledgeAdvisorView();" style="flex:1;">
-        🔄 重新分析
+        重新分析
       </button>
     </div>
   `;
@@ -918,8 +918,8 @@ function viewKnowledgeDetail(id) {
       </div>
     ` : ''}
     <div style="display:flex;gap:8px;margin-top:20px;padding-top:16px;border-top:1px solid var(--border);">
-      <button class="btn btn-secondary" onclick="closeModal('modal-knowledge-detail');editKnowledge('${k.id}')">✏️ 编辑</button>
-      <button class="btn btn-danger" onclick="closeModal('modal-knowledge-detail');deleteKnowledge('${k.id}')">🗑️ 删除</button>
+      <button class="btn btn-secondary" onclick="closeModal('modal-knowledge-detail');editKnowledge('${k.id}')">编辑</button>
+      <button class="btn btn-danger" onclick="closeModal('modal-knowledge-detail');deleteKnowledge('${k.id}')">删除</button>
     </div>
   `;
   openModal('modal-knowledge-detail');

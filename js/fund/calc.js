@@ -107,11 +107,13 @@ function calcPerformance(fund, startDate = null, endDate = null, benchmarkNavs =
   // 4. 夏普比率 = (年化收益 - 无风险利率) / 年化波动率
   const sharpe = (safeVol != null && safeVol > 0) ? (annualizedReturn - rfRate) / safeVol : null;
 
-  // 5. 信息比率 = (基金年化收益 - 基准年化收益) / 跟踪误差
-  //    需要基准数据；无基准时返回 null
-  let infoRatio = null;
-  if (benchmarkNavs && benchmarkNavs.length >= 2 && safeVol != null && safeVol > 0) {
-    // 计算基准在同期的年化收益
+  // ===== 基准对齐（一次配对，后面信息比率/Beta/Alpha/捕获率/超额曲线全复用） =====
+  // 基金可能是月频、基准是日频，必须按日期就近配对；按数组索引对齐会错位
+  let alignedPairs = [];   // [{ fR, bR, date }] 简单收益率
+  let bAnnRet = null;      // 基准同期年化（CAGR）
+  let bAnnVol = null;      // 基准同期年化波动
+  let benchDays = null;
+  if (benchmarkNavs && benchmarkNavs.length >= 2) {
     let bNavs = benchmarkNavs.slice().sort((a, b) => a.date.localeCompare(b.date));
     if (startDate) bNavs = bNavs.filter(p => p.date >= startDate);
     if (endDate) bNavs = bNavs.filter(p => p.date <= endDate);
@@ -119,28 +121,154 @@ function calcPerformance(fund, startDate = null, endDate = null, benchmarkNavs =
       const bStart = bNavs[0].nav;
       const bEnd = bNavs[bNavs.length - 1].nav;
       const bTotalRet = (bEnd - bStart) / bStart;
-      const bDays = Math.max(1, (new Date(bNavs[bNavs.length-1].date) - new Date(bNavs[0].date)) / 86400000);
-      const bAnnRet = bDays > 0 ? Math.pow(1 + bTotalRet, 365/bDays) - 1 : 0;
-      // 跟踪误差 = 基金与基准收益率差异的标准差（年化）
-      const excessReturns = [];
-      for (let i = 1; i < bNavs.length && i < segments.length; i++) {
-        const bPrev = bNavs[i-1].nav;
-        const bCurr = bNavs[i].nav;
-        const bR = (bCurr - bPrev) / bPrev;
-        if (isFinite(bR) && i - 1 < segments.length) {
-          excessReturns.push(logReturns[i-1] - Math.log(1 + bR));
+      benchDays = Math.max(1, (new Date(bNavs[bNavs.length - 1].date) - new Date(bNavs[0].date)) / 86400000);
+      bAnnRet = isFinite(bTotalRet) && bTotalRet > -1 ? Math.pow(1 + bTotalRet, 365 / benchDays) - 1 : null;
+
+      const navAtOrBefore = (arr, date) => {
+        let v = null;
+        for (let k = 0; k < arr.length; k++) {
+          if (arr[k].date <= date) v = arr[k].nav; else break;
+        }
+        return v;
+      };
+      for (let i = 1; i < navs.length; i++) {
+        const b0 = navAtOrBefore(bNavs, navs[i - 1].date);
+        const b1 = navAtOrBefore(bNavs, navs[i].date);
+        if (b0 == null || b1 == null || b0 <= 0 || b1 <= 0) continue;
+        const fR = (cumulativeNavs[i].cumNav - cumulativeNavs[i - 1].cumNav) / cumulativeNavs[i - 1].cumNav;
+        const bR = (b1 - b0) / b0;
+        if (isFinite(fR) && isFinite(bR) && fR > -1 && bR > -1) {
+          alignedPairs.push({ fR, bR, date: navs[i].date });
         }
       }
-      if (excessReturns.length >= 2) {
-        const meanER = excessReturns.reduce((a, v) => a + v, 0) / excessReturns.length;
-        const teVar = excessReturns.reduce((a, v) => a + Math.pow(v - meanER, 2), 0) / (excessReturns.length - 1);
-        const trackingError = Math.sqrt(teVar * annFactor);
-        if (trackingError > 0) {
-          infoRatio = (annualizedReturn - bAnnRet) / trackingError;
-        }
+      if (alignedPairs.length >= 2) {
+        const blog = alignedPairs.map(p => Math.log(1 + p.bR));
+        const bMean = blog.reduce((a, v) => a + v, 0) / blog.length;
+        const bVar = blog.reduce((a, v) => a + Math.pow(v - bMean, 2), 0) / (blog.length - 1);
+        bAnnVol = Math.sqrt(bVar * annFactor);
       }
     }
   }
+
+  // 5. 信息比率 = (基金年化收益 - 基准年化收益) / 跟踪误差
+  //    跟踪误差取「基金对数收益 − 基准对数收益」的标准差并年化
+  let infoRatio = null;
+  let trackingError = null;
+  if (alignedPairs.length >= 2 && bAnnRet != null) {
+    const excessReturns = alignedPairs.map(p => Math.log(1 + p.fR) - Math.log(1 + p.bR));
+    const meanER = excessReturns.reduce((a, v) => a + v, 0) / excessReturns.length;
+    const teVar = excessReturns.reduce((a, v) => a + Math.pow(v - meanER, 2), 0) / (excessReturns.length - 1);
+    trackingError = Math.sqrt(teVar * annFactor);
+    if (trackingError > 0) infoRatio = (annualizedReturn - bAnnRet) / trackingError;
+  }
+
+  // 5a. Beta（对数收益回归斜率）与 Jensen Alpha
+  //     Beta  = Cov(Rf, Rb) / Var(Rb)
+  //     Alpha = 年化收益 − [无风险利率 + Beta × (基准年化 − 无风险利率)]
+  //     两个口径都用 CAGR 年化，与夏普/卡玛保持一致
+  let beta = null, alpha = null;
+  if (alignedPairs.length >= 5 && bAnnRet != null && bAnnVol != null && bAnnVol > 0) {
+    const xs = alignedPairs.map(p => Math.log(1 + p.bR));
+    const ys = alignedPairs.map(p => Math.log(1 + p.fR));
+    const mx = xs.reduce((a, v) => a + v, 0) / xs.length;
+    const my = ys.reduce((a, v) => a + v, 0) / ys.length;
+    let cov = 0, varX = 0;
+    for (let i = 0; i < xs.length; i++) {
+      cov += (xs[i] - mx) * (ys[i] - my);
+      varX += Math.pow(xs[i] - mx, 2);
+    }
+    cov /= (xs.length - 1);
+    varX /= (xs.length - 1);
+    if (varX > 0) {
+      beta = cov / varX;
+      alpha = annualizedReturn - (rfRate + beta * (bAnnRet - rfRate));
+    }
+  }
+
+  // 5b. 上行捕获 / 下行捕获（Morningstar Capture Ratio 口径）
+  //     把「基准上涨」的那些观测单独取出，基金与基准各算几何平均期收益，再相除。
+  //     > 1 表示该方向跑得比基准猛；上行 > 1 且下行 < 1 是最理想形态。
+  let upCapture = null, downCapture = null;
+  let upPeriods = 0, downPeriods = 0;
+  if (alignedPairs.length >= 5) {
+    const geoMean = arr => {
+      if (!arr.length) return null;
+      let acc = 0;
+      arr.forEach(p => { acc += Math.log(1 + Math.max(p.r, -0.9999)); });
+      return Math.exp(acc / arr.length) - 1;
+    };
+    const up = alignedPairs.filter(p => p.bR > 0);
+    const dn = alignedPairs.filter(p => p.bR < 0);
+    upPeriods = up.length;
+    downPeriods = dn.length;
+    const fUp = geoMean(up.map(p => ({ r: p.fR })));
+    const bUp = geoMean(up.map(p => ({ r: p.bR })));
+    const fDn = geoMean(dn.map(p => ({ r: p.fR })));
+    const bDn = geoMean(dn.map(p => ({ r: p.bR })));
+    if (fUp != null && bUp != null && Math.abs(bUp) > 1e-9) upCapture = fUp / bUp;
+    if (fDn != null && bDn != null && Math.abs(bDn) > 1e-9) downCapture = fDn / bDn;
+  }
+
+  // 5c. 超额净值曲线摘要：把 (1+基金)/(1+基准) 连乘成一条相对净值，再跑一遍回撤/波动
+  //     注意：这不是「基金净值减基准净值」，两者不能直接相减
+  let excessTotalReturn = null, excessAnnualized = null, excessMaxDrawdown = null;
+  let excessAnnVol = null, excessSharpe = null, excessCalmar = null;
+  if (alignedPairs.length >= 3) {
+    let rel = 1;
+    const curve = [1];
+    alignedPairs.forEach(p => { rel = rel * (1 + p.fR) / (1 + p.bR); curve.push(rel); });
+    excessTotalReturn = rel - 1;
+
+    let pk = curve[0], mdd = 0;
+    curve.forEach(v => { if (v > pk) pk = v; const dd = (v - pk) / pk; if (dd < mdd) mdd = dd; });
+    excessMaxDrawdown = mdd;
+
+    const exLog = alignedPairs.map(p => Math.log(1 + p.fR) - Math.log(1 + p.bR));
+    const exMean = exLog.reduce((a, v) => a + v, 0) / exLog.length;
+    const exVar = exLog.reduce((a, v) => a + Math.pow(v - exMean, 2), 0) / (exLog.length - 1);
+    excessAnnVol = Math.sqrt(exVar * annFactor);
+
+    // 超额曲线起点就是基金序列的第一天（第一段收益由第 1→2 个观测贡献），
+    // 所以年化区间要用 navs[0].date 起算，不能用第一个配对的日期，否则少算一段
+    const exDays = Math.max(1, (new Date(alignedPairs[alignedPairs.length - 1].date) - new Date(navs[0].date)) / 86400000);
+    excessAnnualized = excessTotalReturn > -1 ? Math.pow(1 + excessTotalReturn, 365 / exDays) - 1 : null;
+    // 超额夏普不扣无风险利率：分子本身就是「已扣掉基准」的净超额
+    if (excessAnnVol != null && excessAnnVol > 0 && excessAnnualized != null) {
+      excessSharpe = excessAnnualized / excessAnnVol;
+    }
+    excessCalmar = (excessMaxDrawdown != null && excessMaxDrawdown < 0 && excessAnnualized != null)
+      ? excessAnnualized / (-excessMaxDrawdown) : null;
+  }
+
+  // 5d. 最长连续不创新高天数（underwater duration）
+  //     与「最长连亏天数」不同：连亏看逐段涨跌，这个看「离历史最高点多久没收复」，度量套牢时长
+  let longestUnderwaterDays = 0;
+  let currentUnderwaterDays = 0;
+  let underwaterPeakDate = null;
+  {
+    let peakVal = cumulativeNavs[0].cumNav;
+    let peakD = cumulativeNavs[0].date;
+    let maxDur = 0, maxDurPeak = null, curDur = 0;
+    for (let i = 1; i < cumulativeNavs.length; i++) {
+      const pt = cumulativeNavs[i];
+      const dur = Math.round((new Date(pt.date) - new Date(peakD)) / 86400000);
+      if (pt.cumNav >= peakVal) {
+        // 创新高这一刻水下期结束：时长算到「收复日」而不是最后一个水下观测日，
+        // 否则峰值到回收之间的那段会被漏掉（月频数据能差一整期）
+        if (dur > maxDur) { maxDur = dur; maxDurPeak = peakD; }
+        peakVal = pt.cumNav; peakD = pt.date; curDur = 0;
+      } else {
+        curDur = dur;
+      }
+    }
+    if (curDur > maxDur) { maxDur = curDur; maxDurPeak = peakD; }
+    longestUnderwaterDays = maxDur;
+    underwaterPeakDate = maxDurPeak;
+    currentUnderwaterDays = curDur; // 期末仍在回撤中则为当前套牢天数，已收复则为 0
+  }
+
+  // 5e. 最长连续创新高天数（与上一条互为镜像：上升趋势的持续性）
+  // 省略：与 maxWinDays 语义重叠，不单独计算。
 
   // 6. Omega 比率 = 上行收益总和(阈值以上) / 下行损失总和(阈值以下,绝对值)
   //    阈值设为 0（即区分正负收益），Omega > 1 说明上行多于下行
@@ -307,6 +435,30 @@ function calcPerformance(fund, startDate = null, endDate = null, benchmarkNavs =
     maxLoseDays,
     dd5Count,
     var95,
+    // 下行风险（下行对数收益的标准差年化），与索提诺分母同源
+    downsideRisk: downAnnualizedVol > 0 ? downAnnualizedVol : null,
+    // ---- 基准相关（无基准时全部为 null）----
+    beta,
+    alpha,
+    upCapture,
+    downCapture,
+    upPeriods,
+    downPeriods,
+    benchAnnRet: bAnnRet,
+    benchAnnVol: bAnnVol,
+    trackingError,
+    alignedCount: alignedPairs.length,
+    // ---- 超额曲线摘要（相对净值口径）----
+    excessTotalReturn,
+    excessAnnualized,
+    excessMaxDrawdown,
+    excessAnnVol,
+    excessSharpe,
+    excessCalmar,
+    // ---- 套牢时长 ----
+    longestUnderwaterDays,
+    currentUnderwaterDays,
+    underwaterPeakDate,
     navCount: n,
     startDate: navs[0].date,
     endDate: navs[n-1].date,
@@ -399,7 +551,7 @@ function generateFundCommentary(fund) {
   return `<div class="commentary-box">
     <div class="commentary-title">📝 基金评价</div>
     <div class="commentary-body">${parts.join('')}</div>
-    <button class="btn btn-sm btn-secondary" onclick="openFullAnalysis('${fund.id}')" style="margin-top:10px;">📈 查看完整分析</button>
+    <button class="btn btn-sm btn-secondary" onclick="openFullAnalysis('${fund.id}')" style="margin-top:10px;">查看完整分析</button>
   </div>`;
 }
 

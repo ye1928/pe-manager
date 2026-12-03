@@ -49,10 +49,10 @@ function getFuturesStats() {
 function renderFuturesStats() {
   const stats = getFuturesStats();
   const pnlClass = n => n >= 0 ? 'profit-pos' : 'profit-neg';
-  document.getElementById('stat-futures-margin').textContent = fmtWan(stats.totalMargin);
-  document.getElementById('stat-futures-float').innerHTML = `<span class="${pnlClass(stats.totalFloat)}">${stats.totalFloat >= 0 ? '+' : ''}${fmtWan(stats.totalFloat)}</span>`;
-  document.getElementById('stat-futures-realized').innerHTML = `<span class="${pnlClass(stats.totalRealized)}">${stats.totalRealized >= 0 ? '+' : ''}${fmtWan(stats.totalRealized)}</span>`;
-  document.getElementById('stat-futures-pnl').innerHTML = `<span class="${pnlClass(stats.netGain)}">${stats.netGain >= 0 ? '+' : ''}${fmtWan(stats.netGain)}</span>`;
+  document.getElementById('stat-futures-margin').textContent = fmtYuan(stats.totalMargin);
+  document.getElementById('stat-futures-float').innerHTML = `<span class="${pnlClass(stats.totalFloat)}">${stats.totalFloat >= 0 ? '+' : ''}${fmtYuan(stats.totalFloat)}</span>`;
+  document.getElementById('stat-futures-realized').innerHTML = `<span class="${pnlClass(stats.totalRealized)}">${stats.totalRealized >= 0 ? '+' : ''}${fmtYuan(stats.totalRealized)}</span>`;
+  document.getElementById('stat-futures-pnl').innerHTML = `<span class="${pnlClass(stats.netGain)}">${stats.netGain >= 0 ? '+' : ''}${fmtYuan(stats.netGain)}</span>`;
 }
 
 function renderFuturesList() {
@@ -88,11 +88,11 @@ function renderFuturesList() {
           </div>
           <div style="text-align:center;padding:6px;background:var(--bg3);border-radius:6px;">
             <div style="font-size:10px;color:var(--text3);">保证金</div>
-            <div style="font-size:13px;font-weight:600;">${fmtWan(calc.margin)}</div>
+            <div style="font-size:13px;font-weight:600;">${fmtYuan(calc.margin)}</div>
           </div>
           <div style="text-align:center;padding:6px;background:var(--bg3);border-radius:6px;">
             <div style="font-size:10px;color:var(--text3);">浮动</div>
-            <div style="font-size:13px;font-weight:600;" class="${pnlClass(calc.floatGain)}">${calc.floatGain >= 0 ? '+' : ''}${fmtWan(calc.floatGain)}</div>
+            <div style="font-size:13px;font-weight:600;" class="${pnlClass(calc.floatGain)}">${calc.floatGain >= 0 ? '+' : ''}${fmtYuan(calc.floatGain)}</div>
           </div>
         </div>
         ${calc.qty > 0 ? `<div style="font-size:11px;color:${calc.floatGain >= 0 ? 'var(--red)' : 'var(--green)'};">开仓均价 ¥${fmt(calc.avgCost, 2)}</div>` : ''}
@@ -122,7 +122,7 @@ function renderFuturesList() {
           <td style="color:${t.type === 'open' ? 'var(--red)' : 'var(--green)'};font-weight:600;">${t.type === 'open' ? '开仓' : '平仓'}</td>
           <td>¥${fmt(t.price, 2)}</td>
           <td>${t.qty}</td>
-          <td>${fmtWan(t.price * t.qty * m)}</td>
+          <td>${fmtYuan(t.price * t.qty * m)}</td>
           <td style="color:var(--text3);font-size:11px;">${t.note || '--'}</td>
         </tr>`;
       }).join('') + '</tbody></table>';

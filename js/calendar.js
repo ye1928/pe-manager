@@ -20,7 +20,7 @@ function getCalendarEvents(year, month) {
           date: d.date,
           title: `📋 ${f.name} 分红`,
           type: 'dividend',
-          color: '#f59e0b',
+          color: cv('--yellow'),
         });
       }
     });
@@ -91,10 +91,10 @@ function renderCalendarMonth(year, month) {
       ${gridHtml}
     </div>
     <div style="margin-top:16px;">
-      <button class="btn btn-secondary btn-sm" onclick="openAddCalEvent()">＋ 添加事件</button>
+      <button class="btn btn-secondary btn-sm" onclick="openAddCalEvent()">添加事件</button>
     </div>
     <div style="margin-top:16px;">
-      <div class="section-title" style="margin-bottom:8px;">📌 近期事件</div>
+      <div class="section-title" style="margin-bottom:8px;">近期事件</div>
       ${eventsListHtml}
     </div>
   `;
@@ -110,7 +110,7 @@ function openAddCalEvent(prefillDate) {
   if (!title || !title.trim()) return;
   const date = prefillDate || prompt('📅 日期（YYYY-MM-DD）：');
   if (!date) return;
-  const colorMap = { '分红': '#f59e0b', '财报': '#ef4444', '业绩': '#3b82f6', '重要': '#8b5cf6' };
+  const colorMap = { '分红': cv('--yellow'), '财报': cv('--red'), '业绩': cv('--accent'), '重要': cv('--purple') };
   const color = colorMap[Object.keys(colorMap).find(k => title.includes(k))] || '#64748b';
   const event = { id: uuid(), title: title.trim(), date, color };
   calendarEvents.push(event);

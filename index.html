@@ -1,5 +1,5 @@
 ﻿<!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -8,6 +8,19 @@
 <script src="https://cdn.jsdelivr.net/npm/luxon@3.4.4/build/global/luxon.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-luxon@1.3.1/dist/chartjs-adapter-luxon.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script>
+/* 主题必须在样式表解析前落定，否则切换主题后刷新会闪一帧。
+   默认 = 浅色（办公软件惯例）；<html> 上已静态写好 data-theme="light"，
+   JS 不执行也不会掉回深色。只有用户明确选过 dark 才覆盖。 */
+(function () {
+  try {
+    var t = localStorage.getItem('ui_theme');
+    if (t === 'dark' || t === 'light') {
+      document.documentElement.setAttribute('data-theme', t);
+    }
+  } catch (e) { /* localStorage 不可用时保持静态默认浅色 */ }
+})();
+</script>
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
@@ -16,14 +29,14 @@
 <!-- ========== SIDEBAR ========== -->
 <div class="sidebar">
   <div class="sidebar-header">
-    <div class="logo-title">📊 投研助手</div>
-    <div class="logo-sub">全生命周期投资管理</div>
+    <div class="logo-title">投研助手</div>
+    <div class="logo-sub">INVESTMENT WORKBENCH</div>
   </div>
 
   <!-- 客户账套选择器 -->
   <div class="customer-selector">
     <div class="customer-selector-label">
-      <span>📁 客户账套</span>
+      <span>客户账套</span>
       <span class="customer-manage-link" onclick="openCustomerManager()">管理</span>
     </div>
     <select id="customer-select" onchange="switchCustomer(this.value)">
@@ -33,40 +46,40 @@
 
   <div class="nav-section">
     <div class="nav-item active" data-page="overview">
-      <span class="nav-icon">📊</span>总览
+      <span class="nav-icon" data-icon="grid"></span>总览
     </div>
   </div>
 
   <div class="nav-section">
     <div class="nav-label">投资管理</div>
     <div class="nav-item" data-page="pe-fund">
-      <span class="nav-icon">🏦</span>基金
+      <span class="nav-icon" data-icon="landmark"></span>基金
     </div>
     <div class="nav-item" data-page="stock">
-      <span class="nav-icon">📈</span>股票
+      <span class="nav-icon" data-icon="trending"></span>股票
     </div>
     <div class="nav-item" data-page="futures">
-      <span class="nav-icon">📦</span>期货
+      <span class="nav-icon" data-icon="box"></span>期货
     </div>
   </div>
 
   <div class="nav-section">
     <div class="nav-label">研究工具</div>
     <div class="nav-item" data-page="news">
-      <span class="nav-icon">📰</span>研报资讯
+      <span class="nav-icon" data-icon="newspaper"></span>研报资讯
       <span class="nav-badge yellow" id="news-pending-badge" style="display:none;">0</span>
     </div>
     <div class="nav-item" data-page="attribution">
-      <span class="nav-icon">🎯</span>归因分析
+      <span class="nav-icon" data-icon="target"></span>归因分析
     </div>
     <div class="nav-item" data-page="calendar">
-      <span class="nav-icon">📅</span>投资日历
+      <span class="nav-icon" data-icon="calendar"></span>投资日历
     </div>
     <div class="nav-item" data-page="vote">
-      <span class="nav-icon">🎭</span>大师投票席
+      <span class="nav-icon" data-icon="users"></span>大师投票席
     </div>
     <div class="nav-item" data-page="knowledge">
-      <span class="nav-icon">📚</span>个人知识库
+      <span class="nav-icon" data-icon="book"></span>个人知识库
     </div>
   </div>
 
@@ -79,17 +92,18 @@
 <div class="main">
   <div class="topbar">
     <div class="topbar-title">
-      <span id="page-icon">🏦</span>
+      <span id="page-icon" data-icon="landmark"></span>
       <span id="page-title">基金</span>
       <span class="topbar-sub" id="page-sub">全生命周期管理</span>
     </div>
     <div class="topbar-right">
       <div class="topbar-date" id="today-date"></div>
-      <button class="btn btn-secondary" id="btn-export-data" title="导出所有数据">📤 导出</button>
-      <button class="btn btn-secondary" id="btn-import-data" title="从文件恢复数据">📥 导入</button>
+      <button class="btn btn-secondary" id="btn-export-data" title="导出所有数据" data-icon-left="download">导出</button>
+      <button class="btn btn-secondary" id="btn-import-data" title="从文件恢复数据" data-icon-left="upload">导入</button>
       <input type="file" id="import-file-input" accept=".json" style="display:none">
-      <button class="btn btn-primary" id="btn-add-main">＋ 新增</button>
-      <button class="btn btn-secondary" id="btn-ask-ai" style="background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;border:none;margin-left:6px;" onclick="openPortfolioAI()">🧠 问AI</button>
+      <button class="btn btn-primary" id="btn-add-main" data-icon-left="plus">新增</button>
+      <button class="btn btn-secondary" id="btn-ask-ai" onclick="openPortfolioAI()" data-icon-left="sparkles" title="AI 组合诊断">问 AI</button>
+      <button class="theme-toggle" id="theme-toggle" type="button" aria-label="切换主题"></button>
     </div>
   </div>
 
@@ -100,6 +114,8 @@
 
   <!-- ====== PE FUND PAGE ====== -->
   <div class="page" id="page-pe-fund">
+    <!-- 持仓预警条（由 alerts.js 填充） -->
+    <div id="fund-alert-bar"></div>
     <!-- 汇总统计 -->
     <div class="stats-grid" id="pe-stats-grid">
       <div class="stat-card">
@@ -110,7 +126,7 @@
       <div class="stat-card green">
         <div class="stat-label">合计投入本金</div>
         <div class="stat-value" id="stat-total-cost">¥0</div>
-        <div class="stat-sub">万元</div>
+        <div class="stat-sub">人民币</div>
       </div>
       <div class="stat-card red" id="card-net" onclick="openPnlDetail('net')" style="cursor:pointer;">
         <div class="stat-label">综合收益</div>
@@ -122,15 +138,15 @@
     <!-- 阶段Tabs + 批量录入按钮 -->
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
       <div class="tabs" style="flex:1;margin-bottom:0;">
-        <div class="tab active" data-tab="holding">🔵 持仓中</div>
-        <div class="tab" data-tab="tracking">🔍 投前跟踪</div>
-        <div class="tab" data-tab="exited">✅ 已退出</div>
+        <div class="tab active" data-tab="holding">持仓中</div>
+        <div class="tab" data-tab="tracking">投前跟踪</div>
+        <div class="tab" data-tab="exited">已退出</div>
       </div>
-      <button class="btn btn-primary btn-sm" id="btn-batch-nav" style="display:none;">📊 批量录入净值</button>
+      <button class="btn btn-primary btn-sm" id="btn-batch-nav" style="display:none;">批量录入净值</button>
     </div>
 
     <!-- 基金列表 -->
-    <div id="pe-fund-list" style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px;"></div>
+    <div id="pe-fund-list" style="display:flex;flex-direction:column;gap:16px;"></div>
   </div>
 
   <!-- ====== STOCK PAGE ====== -->
@@ -140,34 +156,34 @@
       <div class="stat-card">
         <div class="stat-label">持仓市值</div>
         <div class="stat-value" id="stat-stock-value">¥0</div>
-        <div class="stat-sub">万元</div>
+        <div class="stat-sub">人民币</div>
       </div>
       <div class="stat-card cyan">
         <div class="stat-label">持仓浮动盈亏</div>
         <div class="stat-value" id="stat-stock-float">¥0</div>
-        <div class="stat-sub">万元</div>
+        <div class="stat-sub">人民币</div>
       </div>
       <div class="stat-card green">
         <div class="stat-label">已实现盈亏</div>
         <div class="stat-value" id="stat-stock-realized">¥0</div>
-        <div class="stat-sub">万元</div>
+        <div class="stat-sub">人民币</div>
       </div>
       <div class="stat-card yellow">
         <div class="stat-label">总体净盈亏</div>
         <div class="stat-value" id="stat-stock-pnl">¥0</div>
-        <div class="stat-sub">万元</div>
+        <div class="stat-sub">人民币</div>
       </div>
     </div>
 
     <div class="tabs" id="stock-tabs" style="margin-bottom:12px;">
-      <div class="tab active" data-stock-tab="holding">🔵 持仓中</div>
-      <div class="tab" data-stock-tab="watchlist">⭐ 自选池</div>
-      <div class="tab" data-stock-tab="sold">✅ 已卖出</div>
+      <div class="tab active" data-stock-tab="holding">持仓中</div>
+      <div class="tab" data-stock-tab="watchlist">自选池</div>
+      <div class="tab" data-stock-tab="sold">已卖出</div>
     </div>
     <div id="stock-list-area"></div>
 
     <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border);">
-      <div class="section-title">📋 交易记录</div>
+      <div class="section-title">交易记录</div>
       <div id="stock-trade-list" style="max-height:200px;overflow-y:auto;"></div>
     </div>
   </div>
@@ -179,34 +195,34 @@
       <div class="stat-card">
         <div class="stat-label">持仓保证金</div>
         <div class="stat-value" id="stat-futures-margin">¥0</div>
-        <div class="stat-sub">万元</div>
+        <div class="stat-sub">人民币</div>
       </div>
       <div class="stat-card cyan">
         <div class="stat-label">浮动盈亏</div>
         <div class="stat-value" id="stat-futures-float">¥0</div>
-        <div class="stat-sub">万元</div>
+        <div class="stat-sub">人民币</div>
       </div>
       <div class="stat-card green">
         <div class="stat-label">已平仓盈亏</div>
         <div class="stat-value" id="stat-futures-realized">¥0</div>
-        <div class="stat-sub">万元</div>
+        <div class="stat-sub">人民币</div>
       </div>
       <div class="stat-card yellow">
         <div class="stat-label">总体净盈亏</div>
         <div class="stat-value" id="stat-futures-pnl">¥0</div>
-        <div class="stat-sub">万元</div>
+        <div class="stat-sub">人民币</div>
       </div>
     </div>
 
     <div class="tabs" id="futures-tabs" style="margin-bottom:12px;">
-      <div class="tab active" data-futures-tab="holding">🔵 持仓中</div>
-      <div class="tab" data-futures-tab="watchlist">⭐ 关注品种</div>
-      <div class="tab" data-futures-tab="closed">✅ 已平仓</div>
+      <div class="tab active" data-futures-tab="holding">持仓中</div>
+      <div class="tab" data-futures-tab="watchlist">关注品种</div>
+      <div class="tab" data-futures-tab="closed">已平仓</div>
     </div>
     <div id="futures-list-area"></div>
 
     <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border);">
-      <div class="section-title">📋 成交记录</div>
+      <div class="section-title">成交记录</div>
       <div id="futures-trade-list" style="max-height:200px;overflow-y:auto;"></div>
     </div>
   </div>
@@ -216,13 +232,13 @@
     <!-- 顶部操作栏 -->
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
       <div class="news-tabs" id="news-view-tabs">
-        <div class="tab active" data-news-view="timeline">📅 时间线</div>
-        <div class="tab" data-news-view="source">📂 按来源</div>
-        <div class="tab" data-news-view="list">📋 列表</div>
+        <div class="tab active" data-news-view="timeline">时间线</div>
+        <div class="tab" data-news-view="source">按来源</div>
+        <div class="tab" data-news-view="list">列表</div>
       </div>
       <div style="display:flex;gap:8px;">
-        <button class="btn btn-secondary" id="btn-add-article">＋ 录入文章</button>
-        <button class="btn btn-secondary" id="btn-news-stats">📊 统计</button>
+        <button class="btn btn-secondary" id="btn-add-article">录入文章</button>
+        <button class="btn btn-secondary" id="btn-news-stats">统计</button>
       </div>
     </div>
 
@@ -270,11 +286,12 @@
   <div class="page" id="page-attribution">
     <!-- Tab 切换 -->
     <div class="attr-tabs" style="display:flex;gap:4px;margin-bottom:16px;background:var(--bg3);padding:4px;border-radius:8px;width:fit-content;">
-      <button class="attr-tab active" data-attr-tab="pnl">📊 收益归因</button>
-      <button class="attr-tab" data-attr-tab="correlation">🔗 相关性分析</button>
-      <button class="attr-tab" data-attr-tab="navfit">📈 净值拟合</button>
-      <button class="attr-tab" data-attr-tab="portfolio">📊 组合</button>
-      <button class="attr-tab" data-attr-tab="period">📅 周期收益</button>
+      <button class="attr-tab active" data-attr-tab="pnl">收益归因</button>
+      <button class="attr-tab" data-attr-tab="correlation">相关性分析</button>
+      <button class="attr-tab" data-attr-tab="navfit">净值拟合</button>
+      <button class="attr-tab" data-attr-tab="portfolio">组合</button>
+      <button class="attr-tab" data-attr-tab="period">周期收益</button>
+      <button class="attr-tab" data-attr-tab="compare">基金对比</button>
     </div>
 
     <!-- ====== PNL Tab ====== -->
@@ -282,21 +299,21 @@
       <div id="attribution-overview" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px;"></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
         <div class="card">
-          <div class="card-header"><div class="card-title">📊 收益来源分布</div></div>
+          <div class="card-header"><div class="card-title">收益来源分布</div></div>
           <div class="chart-container" style="height:280px;"><canvas id="attribution-source-chart"></canvas></div>
         </div>
         <div class="card">
-          <div class="card-header"><div class="card-title">🏆 基金/股票/期货净盈亏排名</div></div>
+          <div class="card-header"><div class="card-title">基金/股票/期货净盈亏排名</div></div>
           <div class="chart-container" style="height:280px;"><canvas id="attribution-rank-chart"></canvas></div>
         </div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
         <div class="card">
-          <div class="card-header"><div class="card-title">📈 资产配置占比</div></div>
+          <div class="card-header"><div class="card-title">资产配置占比</div></div>
           <div class="chart-container" style="height:240px;"><canvas id="attribution-allocation-chart"></canvas></div>
         </div>
         <div class="card">
-          <div class="card-header"><div class="card-title">📉 盈亏分布</div></div>
+          <div class="card-header"><div class="card-title">盈亏分布</div></div>
           <div class="chart-container" style="height:240px;"><canvas id="attribution-pnl-chart"></canvas></div>
         </div>
       </div>
@@ -313,7 +330,7 @@
       <div id="corr-summary" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px;"></div>
       <div class="card" style="margin-bottom:16px;">
         <div class="card-header">
-          <div class="card-title">🔥 相关性热力图</div>
+          <div class="card-title">相关性热力图</div>
           <div style="font-size:11px;color:var(--text3);">基于日收益率计算皮尔逊相关系数</div>
         </div>
         <div id="corr-heatmap-container" style="padding:16px;overflow-x:auto;">
@@ -321,7 +338,7 @@
         </div>
       </div>
       <div id="corr-high-pairs" class="card">
-        <div class="card-header"><div class="card-title">⚡ 高相关性组合</div></div>
+        <div class="card-header"><div class="card-title">高相关性组合</div></div>
         <div id="corr-pairs-list" style="padding:12px;"></div>
       </div>
     </div>
@@ -349,6 +366,7 @@
           <select id="navfit-benchmark" class="form-input" style="padding:4px 8px;font-size:12px;min-width:140px;">
             <option value="">-- 请选择基准基金 --</option>
           </select>
+          <button class="btn btn-sm btn-secondary" style="font-size:11px;padding:2px 8px;" onclick="openBenchManager()">指数</button>
         </div>
         <div style="display:flex;gap:2px;margin-left:16px;background:var(--bg3);padding:2px;border-radius:6px;">
           <button class="nav-mode-btn active" id="navfit-mode-unit" onclick="switchNavFitMode('unit')" style="padding:4px 10px;font-size:11px;border:none;background:transparent;color:var(--text2);border-radius:4px;cursor:pointer;">单位净值</button>
@@ -359,7 +377,7 @@
       <div id="navfit-analysis" style="margin-bottom:16px;"></div>
       <div class="card" style="margin-bottom:16px;">
         <div class="card-header">
-          <div class="card-title">📈 净值拟合曲线</div>
+          <div class="card-title">净值拟合曲线</div>
           <div id="navfit-chart-desc" style="font-size:11px;color:var(--text3);">起点归一化至 1.0，可观察相对走势差异</div>
         </div>
         <div class="chart-container" style="height:360px;padding:12px;">
@@ -367,7 +385,7 @@
         </div>
       </div>
       <div id="navfit-stats" class="card">
-        <div class="card-header"><div class="card-title">📋 拟合统计</div></div>
+        <div class="card-header"><div class="card-title">拟合统计</div></div>
         <div id="navfit-stats-table" style="padding:12px;overflow-x:auto;"></div>
       </div>
     </div>
@@ -385,7 +403,7 @@
         <div style="display:grid;grid-template-columns:260px 1fr;gap:16px;">
           <!-- Left: allocation panel -->
           <div class="card">
-            <div class="card-header"><div class="card-title">🎯 基金配置</div></div>
+            <div class="card-header"><div class="card-title">基金配置</div></div>
             <div style="padding:12px;">
               <div style="font-size:11px;color:var(--text3);margin-bottom:10px;">从下方基金列表勾选，点击卡片右上角"加入配置"</div>
               <div id="portfolio-pool" style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:14px;"></div>
@@ -403,13 +421,13 @@
             <div id="portfolio-summary" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px;"></div>
             <div class="card" style="margin-bottom:12px;">
               <div class="card-header">
-                <div class="card-title">📈 组合净值曲线</div>
+                <div class="card-title">组合净值曲线</div>
                 <div id="portfolio-chart-desc" style="font-size:11px;color:var(--text3);">组合净值以各基金按配置权重加权计算，起点归一化至 1.0</div>
               </div>
               <div style="padding:12px;"><canvas id="portfolio-chart" style="height:320px;"></canvas></div>
             </div>
             <div class="card">
-              <div class="card-header"><div class="card-title">📋 组合统计</div></div>
+              <div class="card-header"><div class="card-title">组合统计</div></div>
               <div id="portfolio-stats" style="padding:12px;overflow-x:auto;"></div>
             </div>
           </div>
@@ -476,7 +494,7 @@
       <!-- 图表 -->
       <div class="card" style="margin-bottom:16px;">
         <div class="card-header">
-          <div class="card-title">📊 各基金周期收益率</div>
+          <div class="card-title">各基金周期收益率</div>
           <div id="period-chart-desc" style="font-size:11px;color:var(--text3);">按年度查看每只基金的收益表现</div>
         </div>
         <div class="chart-container" style="height:300px;padding:12px;">
@@ -485,13 +503,20 @@
       </div>
       <!-- 明细表格 -->
       <div class="card">
-        <div class="card-header"><div class="card-title">📋 收益明细</div></div>
+        <div class="card-header"><div class="card-title">收益明细</div></div>
         <!-- 组合年度汇总 -->
         <div id="period-combo-summary" style="padding:0 12px;"></div>
         <div style="margin:0 12px;border-top:1px solid var(--border);"></div>
         <!-- 各基金明细 -->
         <div id="period-table-wrap" style="padding:12px 12px 12px;overflow-x:auto;"></div>
       </div>
+      <!-- 月度收益热力图 -->
+      <div class="card" id="period-heatmap" style="margin-top:16px;"></div>
+    </div>
+
+    <!-- ====== COMPARE Tab ====== -->
+    <div id="attr-tab-compare" style="display:none;">
+      <div id="compare-body"></div>
     </div>
   </div>
 
@@ -502,7 +527,7 @@
   <div class="page" id="page-vote">
     <!-- 输入区 -->
     <div class="vote-input-card">
-      <div class="section-title">🎭 输入你的头寸想法</div>
+      <div class="section-title">输入你的头寸想法</div>
       <div class="form-grid" style="gap:12px;">
         <div class="form-group full">
           <label class="form-label">头寸描述（越详细越好，可包含行业/估值/情绪/地缘等关键词）</label>
@@ -532,7 +557,7 @@
         </div>
         <div class="form-group full" style="align-self:end;">
           <button class="btn btn-primary" id="btn-run-vote" style="width:100%;padding:10px;font-size:14px;">
-            🎭 请大师们基于各自理念投票打分
+            请大师们基于各自理念投票打分
           </button>
         </div>
       </div>
@@ -544,10 +569,10 @@
     <!-- Tab 切换 -->
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
       <div class="tabs" id="vote-tabs">
-        <div class="tab active" data-vote-tab="current">📝 当前投票</div>
-        <div class="tab" data-vote-tab="history">📜 历史记录 <span id="vote-history-count" style="opacity:0.6;font-size:11px;"></span></div>
+        <div class="tab active" data-vote-tab="current">当前投票</div>
+        <div class="tab" data-vote-tab="history">历史记录 <span id="vote-history-count" style="opacity:0.6;font-size:11px;"></span></div>
       </div>
-      <button class="btn btn-secondary btn-sm" id="btn-save-vote" style="display:none;">💾 保存此投票</button>
+      <button class="btn btn-secondary btn-sm" id="btn-save-vote" style="display:none;">保存此投票</button>
     </div>
 
     <!-- 结果区 -->
@@ -565,13 +590,13 @@
     <!-- 顶部操作栏 -->
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
       <div class="tabs" id="knowledge-tabs">
-        <div class="tab active" data-knowledge-tab="all">📋 全部</div>
-        <div class="tab" data-knowledge-tab="category">📁 按分类</div>
-        <div class="tab" data-knowledge-tab="timeline">📅 时间线</div>
-        <div class="tab" data-knowledge-tab="analysis">🧠 AI分析</div>
-        <div class="tab" data-knowledge-tab="advisor">🎯 决策助手</div>
+        <div class="tab active" data-knowledge-tab="all">全部</div>
+        <div class="tab" data-knowledge-tab="category">按分类</div>
+        <div class="tab" data-knowledge-tab="timeline">时间线</div>
+        <div class="tab" data-knowledge-tab="analysis">AI分析</div>
+        <div class="tab" data-knowledge-tab="advisor">决策助手</div>
       </div>
-      <button class="btn btn-primary" id="btn-add-knowledge">＋ 新增知识</button>
+      <button class="btn btn-primary" id="btn-add-knowledge">新增知识</button>
     </div>
 
     <!-- 统计卡片 -->
@@ -671,7 +696,7 @@
 <div class="modal-overlay" id="modal-pnl-detail">
   <div class="modal" style="max-width:700px;">
     <div class="modal-header">
-      <div class="modal-title">📊 盈亏明细拆解</div>
+      <div class="modal-title">盈亏明细拆解</div>
       <button class="modal-close" data-close="modal-pnl-detail">×</button>
     </div>
     <div class="modal-body" id="pnl-detail-body" style="font-size:13px;"></div>
@@ -753,7 +778,7 @@
 <div class="modal-overlay" id="modal-exit-batch">
   <div class="modal">
     <div class="modal-header">
-      <div class="modal-title">📤 标记批次退出</div>
+      <div class="modal-title">标记批次退出</div>
       <button class="modal-close" data-close="modal-exit-batch">✕</button>
     </div>
     <div class="alert-box" id="exit-batch-mode-hint">
@@ -829,7 +854,7 @@
 <div class="modal-overlay" id="modal-nav-history">
   <div class="modal">
     <div class="modal-header">
-      <div class="modal-title">📊 净值历史</div>
+      <div class="modal-title">净值历史</div>
       <button class="modal-close" data-close="modal-nav-history">✕</button>
     </div>
     <div class="alert-box" id="nav-history-hint">
@@ -875,8 +900,8 @@
             <option value="cumulative">累计净值</option>
           </select>
           <button class="btn btn-secondary btn-sm" id="btn-import-nav-excel">选择Excel文件</button>
-          <button class="btn btn-success btn-sm" id="btn-confirm-import-nav" style="display:none;">✓ 确认导入（<span id="import-count">0</span>条）</button>
-          <button class="btn btn-danger btn-sm" id="btn-cancel-import-nav" style="display:none;">✕ 取消</button>
+          <button class="btn btn-success btn-sm" id="btn-confirm-import-nav" style="display:none;">确认导入（<span id="import-count">0</span>条）</button>
+          <button class="btn btn-danger btn-sm" id="btn-cancel-import-nav" style="display:none;">取消</button>
         </div>
       </div>
       <div style="font-size:11px;color:var(--text3);line-height:1.6;">
@@ -903,7 +928,7 @@
     <div id="nav-history-list-wrap" style="margin-top:16px;">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;">
         <div class="section-title" style="margin:0;">当前净值序列（<span id="nav-count">0</span>条）</div>
-        <button class="btn btn-danger btn-sm" id="btn-clear-nav-history" title="清空所有净值历史" style="font-size:11px;padding:3px 8px;">🗑 清空</button>
+        <button class="btn btn-danger btn-sm" id="btn-clear-nav-history" title="清空所有净值历史" style="font-size:11px;padding:3px 8px;">清空</button>
       </div>
       <div class="batch-table-wrap" style="max-height:200px;overflow-y:auto;">
         <table class="batch-table" id="nav-history-table">
@@ -924,7 +949,7 @@
 <div class="modal-overlay" id="modal-batch-nav">
   <div class="modal" style="max-width:700px;">
     <div class="modal-header">
-      <div class="modal-title">📊 批量录入净值</div>
+      <div class="modal-title">批量录入净值</div>
       <button class="modal-close" data-close="modal-batch-nav">✕</button>
     </div>
     <div style="margin-bottom:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
@@ -954,7 +979,7 @@
 <div class="modal-overlay" id="modal-edit-nav">
   <div class="modal" style="max-width:400px;">
     <div class="modal-header">
-      <div class="modal-title">✏️ 编辑净值</div>
+      <div class="modal-title">编辑净值</div>
       <button class="modal-close" data-close="modal-edit-nav">✕</button>
     </div>
     <div class="form-grid">
@@ -991,7 +1016,7 @@
 <div class="modal-overlay" id="modal-stock">
   <div class="modal">
     <div class="modal-header">
-      <div class="modal-title" id="modal-stock-title">📈 新增股票</div>
+      <div class="modal-title" id="modal-stock-title">新增股票</div>
       <button class="modal-close" data-close="modal-stock">✕</button>
     </div>
     <div class="alert-box" id="stock-edit-hint" style="display:none;margin-bottom:12px;"></div>
@@ -1040,7 +1065,7 @@
 <div class="modal-overlay" id="modal-stock-trade">
   <div class="modal">
     <div class="modal-header">
-      <div class="modal-title" id="modal-stock-trade-title">📝 记录交易</div>
+      <div class="modal-title" id="modal-stock-trade-title">记录交易</div>
       <button class="modal-close" data-close="modal-stock-trade">✕</button>
     </div>
     <div class="form-grid">
@@ -1080,12 +1105,12 @@
 <div class="modal-overlay" id="modal-customer">
   <div class="modal" style="max-width:500px;">
     <div class="modal-header">
-      <div class="modal-title">👤 客户管理</div>
+      <div class="modal-title">客户管理</div>
       <button class="modal-close" onclick="closeModal('modal-customer')">✕</button>
     </div>
     <div id="customer-list" style="padding:0 0 12px;"></div>
     <div class="form-actions">
-      <button class="btn btn-primary" onclick="openAddCustomer()">➕ 新增客户</button>
+      <button class="btn btn-primary" onclick="openAddCustomer()">新增客户</button>
       <button class="btn btn-secondary" onclick="closeModal('modal-customer')">关闭</button>
     </div>
   </div>
@@ -1120,7 +1145,7 @@
 <div class="modal-overlay" id="modal-ai-analysis">
   <div class="modal" style="max-width:640px;max-height:80vh;">
     <div class="modal-header">
-      <div class="modal-title" id="ai-analysis-title">🧠 AI 股票分析</div>
+      <div class="modal-title" id="ai-analysis-title">AI 股票分析</div>
       <button class="modal-close" onclick="closeAIAnalysis()">✕</button>
     </div>
     <div class="modal-body" id="ai-analysis-content" style="font-size:13px;line-height:1.8;max-height:60vh;overflow-y:auto;padding:0;">
@@ -1132,14 +1157,14 @@
 <div class="modal-overlay" id="modal-portfolio-ai">
   <div class="modal" style="max-width:680px;max-height:85vh;">
     <div class="modal-header">
-      <div class="modal-title">🧠 AI 组合分析</div>
+      <div class="modal-title">AI 组合分析</div>
       <button class="modal-close" onclick="closeModal('modal-portfolio-ai')">✕</button>
     </div>
     <div id="portfolio-ai-content" style="padding:16px 20px;font-size:13px;line-height:1.8;max-height:65vh;overflow-y:auto;">
       <div style="text-align:center;padding:40px 20px;color:var(--text3);">点击下方"开始分析"生成组合诊断报告</div>
     </div>
     <div class="form-actions" style="border-top:1px solid var(--border);padding:12px 20px;">
-      <button class="btn btn-primary" onclick="startPortfolioAI()">🚀 开始分析</button>
+      <button class="btn btn-primary" onclick="startPortfolioAI()">开始分析</button>
       <button class="btn btn-secondary" onclick="closeModal('modal-portfolio-ai')">关闭</button>
     </div>
   </div>
@@ -1151,7 +1176,7 @@
 <div class="modal-overlay" id="modal-futures">
   <div class="modal">
     <div class="modal-header">
-      <div class="modal-title" id="modal-futures-title">📦 新增期货合约</div>
+      <div class="modal-title" id="modal-futures-title">新增期货合约</div>
       <button class="modal-close" data-close="modal-futures">✕</button>
     </div>
     <div class="alert-box" id="futures-edit-hint" style="display:none;margin-bottom:12px;"></div>
@@ -1207,7 +1232,7 @@
 <div class="modal-overlay" id="modal-futures-trade">
   <div class="modal">
     <div class="modal-header">
-      <div class="modal-title" id="modal-futures-trade-title">📝 记录成交</div>
+      <div class="modal-title" id="modal-futures-trade-title">记录成交</div>
       <button class="modal-close" data-close="modal-futures-trade">✕</button>
     </div>
     <div class="form-grid">
@@ -1247,7 +1272,7 @@
 <div class="modal-overlay" id="modal-article">
   <div class="modal modal-lg">
     <div class="modal-header">
-      <div class="modal-title" id="modal-article-title">📝 录入文章</div>
+      <div class="modal-title" id="modal-article-title">录入文章</div>
       <button class="modal-close" data-close="modal-article">✕</button>
     </div>
 
@@ -1278,7 +1303,7 @@
           <div style="font-size:11px;color:var(--text3);margin-bottom:6px;">📎 粘贴文章链接（自动识别公众号）</div>
           <div style="display:flex;gap:8px;">
             <input id="article-url-quick" class="form-input" style="font-size:12px;flex:1;" placeholder="粘贴微信公众号文章链接 https://mp.weixin.qq.com/..." />
-            <button class="btn btn-secondary btn-sm" id="btn-parse-url" style="flex-shrink:0;">🔍 识别</button>
+            <button class="btn btn-secondary btn-sm" id="btn-parse-url" style="flex-shrink:0;">识别</button>
           </div>
           <div id="url-parse-hint" style="font-size:11px;color:var(--text3);margin-top:5px;display:none;"></div>
         </div>
@@ -1290,7 +1315,7 @@
           placeholder="把公众号文章正文粘贴到这里（不需要全文，有代表性的段落即可）&#10;AI 将自动帮你提取：摘要 · 标签 · 情感倾向 · 行情关联度"></textarea>
         <div style="display:flex;align-items:center;gap:10px;margin-top:10px;">
           <button class="btn btn-primary btn-sm" id="btn-ai-analyze" style="background:linear-gradient(135deg,var(--accent2),var(--accent));">
-            ✨ 一键AI分析
+            一键AI分析
           </button>
           <span id="ai-analyze-status" style="font-size:11px;color:var(--text3);"></span>
         </div>
@@ -1378,7 +1403,7 @@
 <div class="modal-overlay" id="modal-verification">
   <div class="modal">
     <div class="modal-header">
-      <div class="modal-title">🎯 验证观点</div>
+      <div class="modal-title">验证观点</div>
       <button class="modal-close" data-close="modal-verification">✕</button>
     </div>
     <div class="alert-box" id="verification-hint">
@@ -1416,7 +1441,7 @@
 <div class="modal-overlay" id="modal-news-stats">
   <div class="modal modal-lg">
     <div class="modal-header">
-      <div class="modal-title">📊 资讯统计概览</div>
+      <div class="modal-title">资讯统计概览</div>
       <button class="modal-close" data-close="modal-news-stats">✕</button>
     </div>
     <div id="news-stats-content"></div>
@@ -1429,7 +1454,7 @@
 <div class="modal-overlay" id="modal-knowledge">
   <div class="modal modal-lg">
     <div class="modal-header">
-      <div class="modal-title" id="modal-knowledge-title">📝 新增知识</div>
+      <div class="modal-title" id="modal-knowledge-title">新增知识</div>
       <button class="modal-close" data-close="modal-knowledge">✕</button>
     </div>
     <div class="form-grid">
@@ -1487,7 +1512,7 @@
 <div class="modal-overlay" id="modal-knowledge-analysis">
   <div class="modal modal-lg">
     <div class="modal-header">
-      <div class="modal-title">🧠 知识AI分析</div>
+      <div class="modal-title">知识AI分析</div>
       <button class="modal-close" data-close="modal-knowledge-analysis">✕</button>
     </div>
     <div class="alert-box">
@@ -1520,6 +1545,7 @@
 
 
 <!-- JS Modules -->
+<script src="js/ui-kit.js"></script>
 <script src="js/store.js"></script>
 <!-- 导出选择模态框 -->
 <div class="modal-overlay" id="modal-export-select">
@@ -1607,7 +1633,9 @@
 <script src="js/utils.js"></script>
 <script src="js/utils-extra.js"></script>
 <script src="js/fund/calc.js"></script>
+<script src="js/perf-ext.js"></script>
 <script src="js/fund/render.js"></script>
+<script src="js/fund/report.js"></script>
 <script src="js/fund/modal.js"></script>
 <script src="js/fund/customers.js"></script>
 <script src="js/stock/stock.js"></script>
@@ -1615,6 +1643,10 @@
 <script src="js/futures/futures.js"></script>
 <script src="js/attribution.js"></script>
 <script src="js/attribution-contrib.js"></script>
+<script src="js/bench-index.js"></script>
+<script src="js/attribution-compare.js"></script>
+<script src="js/attribution-heatmap.js"></script>
+<script src="js/alerts.js"></script>
 <script src="js/dashboard.js"></script>
 <script src="js/vote.js"></script>
 <script src="js/news.js"></script>

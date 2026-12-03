@@ -428,7 +428,7 @@ function openArticleDetail(articleId) {
 
     ${article.url ? `<div style="margin-bottom:12px;">
       <a href="${article.url}" target="_blank" class="btn btn-secondary btn-sm" style="text-decoration:none;">
-        🔗 打开原文链接
+        打开原文链接
       </a>
     </div>` : ''}
 
@@ -465,9 +465,9 @@ function openArticleDetail(articleId) {
     </div>
 
     <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;">
-      <button class="btn btn-primary btn-sm" onclick="openEditArticle('${article.id}')">✏️ 编辑</button>
-      <button class="btn btn-secondary btn-sm" onclick="openVerificationModal('${article.id}')">🎯 验证观点</button>
-      <button class="btn btn-danger btn-sm" onclick="deleteArticle('${article.id}')">🗑️ 删除</button>
+      <button class="btn btn-primary btn-sm" onclick="openEditArticle('${article.id}')">编辑</button>
+      <button class="btn btn-secondary btn-sm" onclick="openVerificationModal('${article.id}')">验证观点</button>
+      <button class="btn btn-danger btn-sm" onclick="deleteArticle('${article.id}')">删除</button>
     </div>
   `;
 
@@ -483,7 +483,7 @@ function renderVerificationSection(article) {
       <div style="font-size:24px;margin-bottom:8px;">⏳</div>
       <div>该文章观点尚未验证</div>
       <button class="btn btn-primary btn-sm" style="margin-top:12px;" onclick="openVerificationModal('${article.id}')">
-        🎯 开始验证
+        开始验证
       </button>
     </div>`;
   }
@@ -507,7 +507,7 @@ function renderVerificationSection(article) {
       </div>
     </div>
     <button class="btn btn-secondary btn-sm" style="margin-top:10px;" onclick="openVerificationModal('${article.id}')">
-      🔄 更新验证
+      更新验证
     </button>
   `;
 }
@@ -709,7 +709,7 @@ function renderNewsStats() {
     ${rankedSources.length > 0 ? `
     <div class="card" style="margin-bottom:16px;">
       <div class="card-header">
-        <div class="card-title">🏆 来源观点准确率排行榜</div>
+        <div class="card-title">来源观点准确率排行榜</div>
         <div style="font-size:11px;color:var(--text3);">基于你的验证记录自动计算 · 需≥2篇已验证才参与排名</div>
       </div>
       <div class="table-wrap">
@@ -735,7 +735,7 @@ function renderNewsStats() {
     ${topTags.length > 0 ? `
     <div class="card" style="margin-bottom:12px;">
       <div class="card-header">
-        <div class="card-title">🏷️ 高频话题标签</div>
+        <div class="card-title">高频话题标签</div>
       </div>
       <div class="news-tags" style="padding:8px 0;">
         ${topTags.map(([tag, count]) => `

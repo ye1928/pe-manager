@@ -14,6 +14,8 @@ function toggleFundGroup(company) {
 
 function renderPEFund() {
   const stats = getPEStats();
+  const alertBar = document.getElementById('fund-alert-bar');
+  if (alertBar && typeof alertBarHtml === 'function') alertBar.innerHTML = alertBarHtml();
   document.getElementById('stat-fund-count').textContent = stats.holdingCount;
   document.getElementById('stat-total-cost').textContent = fmtWan(stats.totalCost);
   document.getElementById('stat-total-pnl').innerHTML =
@@ -470,79 +472,199 @@ function renderFundDetailBody(fund) {
   // 操作按钮
   const actionsHtml = `
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
-      <button class="btn btn-primary btn-sm" data-action="add-batch" data-fund-id="${fund.id}">＋ 新增申购批次</button>
-      <button class="btn btn-success btn-sm" data-action="add-dividend" data-fund-id="${fund.id}">＋ 记录分红</button>
-      <button class="btn btn-secondary btn-sm" data-action="nav-history" data-fund-id="${fund.id}">📊 净值历史</button>
+      <button class="btn btn-primary btn-sm" data-action="add-batch" data-fund-id="${fund.id}">新增申购批次</button>
+      <button class="btn btn-success btn-sm" data-action="add-dividend" data-fund-id="${fund.id}">记录分红</button>
+      <button class="btn btn-secondary btn-sm" data-action="nav-history" data-fund-id="${fund.id}">净值历史</button>
       ${getCustomerStatus(fund) === 'tracking' ? `<button class="btn btn-secondary btn-sm" data-action="to-holding" data-fund-id="${fund.id}">→ 移入持仓</button>` : ''}
       ${getCustomerStatus(fund) === 'holding' ? `<button class="btn btn-secondary btn-sm" data-action="to-exited" data-fund-id="${fund.id}">→ 标记退出</button>` : ''}
+      <button class="btn btn-secondary btn-sm" onclick="exportFundReport('${fund.id}')">诊断报告</button>
+      <button class="btn btn-secondary btn-sm" onclick="downloadFundReport('${fund.id}')">下载报告</button>
     </div>
   `;
 
-  // 绩效指标
+  // 绩效指标（四组：收益能力 / 投资性价比 / 抗风险能力 / 超额能力）
+  // 数值全部来自 calcPerformance；超额类指标需要先绑定基准，否则显示 --
   let perfHtml = '';
-  const perf = calcPerformance(fund);
+  const benchKey = getFundBenchKey(fund.id);
+  const benchRes = resolveBenchMark(benchKey);
+  const perf = calcPerformance(fund, null, null, benchRes ? benchRes.navs : null);
   if (perf) {
     const rfRate = parseFloat(localStorage.getItem('perf_rf_rate')) || 0.03;
+    const cell = (label, value, note, colorCls) => `
+      <div>
+        <div style="font-size:10px;color:var(--text3);">${label}</div>
+        <div class="${colorCls || ''}" style="font-size:17px;font-weight:700;margin-top:2px;line-height:1.3;">${value}</div>
+        ${note ? `<div style="font-size:10px;color:var(--text3);margin-top:2px;line-height:1.5;">${note}</div>` : ''}
+      </div>`;
+    const group = (title, color, inner) => `
+      <div class="card" style="padding:0;overflow:hidden;margin-bottom:12px;">
+        <div style="padding:7px 12px;border-bottom:1px solid var(--border);background:var(--bg3);font-size:12px;font-weight:600;color:${color};">${title}</div>
+        <div style="padding:12px;display:grid;grid-template-columns:repeat(3,1fr);gap:14px 10px;">${inner}</div>
+      </div>`;
+
+    const numCls = v => v == null ? 'text-gray' : (v >= 0 ? 'text-red' : 'text-green');
+    const r2 = v => (v == null || !isFinite(v)) ? '--' : fmt(v, 2);
+
+    // 基准选择器：写入 fund_bench_map_v1，刷新后仍生效
+    const idxList = (typeof loadBenchIndexes === 'function') ? loadBenchIndexes() : [];
+    const fundOpts = (typeof funds !== 'undefined' ? funds : [])
+      .filter(x => String(x.id) !== String(fund.id) && (x.navHistory || []).length >= 2);
+    let benchOpts = '<option value="">-- 未绑定（超额类指标不可算）--</option>';
+    if (idxList.length) {
+      benchOpts += '<optgroup label="指数">' + idxList.map(b =>
+        `<option value="idx:${b.id}"${benchKey === 'idx:' + b.id ? ' selected' : ''}>${b.name}</option>`).join('') + '</optgroup>';
+    }
+    if (fundOpts.length) {
+      benchOpts += '<optgroup label="其他基金">' + fundOpts.map(f =>
+        `<option value="fund:${f.id}"${benchKey === 'fund:' + f.id ? ' selected' : ''}>${f.name}</option>`).join('') + '</optgroup>';
+    }
+    const benchLine = `
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+        <label style="font-size:12px;color:var(--text3);">对标基准：</label>
+        <select onchange="onFundBenchChange('${fund.id}', this.value)"
+                style="padding:5px 8px;border:1px solid var(--border);border-radius:6px;font-size:12px;background:var(--bg2);color:var(--text);max-width:240px;">
+          ${benchOpts}
+        </select>
+        <button class="btn btn-secondary btn-sm" onclick="openBenchManager()">管理基准数据</button>
+        ${benchRes
+          ? `<span style="font-size:11px;color:var(--text3);">基准 ${benchRes.navs.length} 点 · 与基金对齐 ${perf.alignedCount} 个区间</span>`
+          : `<span style="font-size:11px;color:var(--yellow);">未绑定基准：Beta / Alpha / 捕获率 / 超额指标无法计算 ·
+               <button class="btn btn-sm" style="padding:1px 8px;font-size:11px;border:1px solid var(--border);border-radius:5px;background:var(--bg2);color:var(--accent);cursor:pointer;"
+                       onclick="quickInstallPreset('${fund.id}')">载入内置宽基</button></span>`}
+      </div>`;
+
+    const hasBench = benchRes && perf.alignedCount >= 2;
+
     perfHtml = `
-    <div class="section-title">📈 绩效分析</div>
+    <div class="section-title">绩效分析</div>
     <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px;">
       <label style="font-size:12px;color:var(--text3);">无风险利率：</label>
       <input type="number" id="rf-rate-input" value="${(rfRate * 100).toFixed(2)}" min="0" max="20" step="0.1"
              style="width:68px;padding:4px 6px;border:1px solid var(--border);border-radius:6px;font-size:12px;text-align:center;"
              onchange="onRfRateChange(this.value)" />
-      <span style="font-size:11px;color:var(--text3);">%（用于夏普比率计算，默认 3%）</span>
+      <span style="font-size:11px;color:var(--text3);">%（用于夏普、Alpha 计算，默认 3%）</span>
     </div>
-    <div class="info-grid" style="grid-template-columns: repeat(3, 1fr);">
-      <div class="info-item">
-        <div class="info-label">夏普比率</div>
-        <div class="info-value big ${perf.sharpe == null ? 'text-gray' : (perf.sharpe >= 0 ? 'text-green' : 'text-red')}">${perf.sharpe == null ? 'N/A' : fmt(perf.sharpe, 2)}</div>
-        <div class="info-label" style="margin-top:4px;font-size:10px;">${perf.sharpe == null ? '波动率为0，无法计算' : '（>1 优秀，>2 极佳）'}</div>
+    ${benchLine}
+
+    ${group('① 收益能力', 'var(--red)', [
+      cell('区间总收益', fmtPct(perf.totalReturn), `${perf.startDate} → ${perf.endDate}`, numCls(perf.totalReturn)),
+      cell('年化收益（复利）', fmtPct(perf.annualizedReturn), `区间 ${perf.years} 年 · 365天复利外推`, numCls(perf.annualizedReturn)),
+      cell('年化收益（单利）', perf.annualizedReturnSimple == null ? '--' : fmtPct(perf.annualizedReturnSimple), '区间收益 ÷ 年数，不放大', ''),
+      cell('正收益段占比', perf.positiveRate == null ? '--' : fmt(perf.positiveRate * 100, 1) + '%', `${perf.navCount} 个净值点`, ''),
+      cell('年化分红收益率', perf.divYieldAnnual == null ? '--' : fmtPct(perf.divYieldAnnual), '含已兑现分红', 'text-yellow'),
+      cell('最长连盈天数', perf.maxWinDays == null ? '--' : perf.maxWinDays + ' 天', '连续上涨的最长跨度', ''),
+      cell('基准同期年化', hasBench ? fmtPct(perf.benchAnnRet) : '--', hasBench ? `对标 ${benchRes.name}` : '需绑定基准', hasBench ? numCls(perf.benchAnnRet) : 'text-gray'),
+      cell('基准同期波动', hasBench ? fmtPctU(perf.benchAnnVol) : '--', '基准年化波动率', ''),
+      cell('跟踪误差', hasBench ? fmtPctU(perf.trackingError) : '--', '超额收益的标准差（年化）', '')
+    ].join(''))}
+
+    ${group('② 投资性价比', 'var(--accent)', [
+      cell('夏普比率', perf.sharpe == null ? 'N/A' : fmt(perf.sharpe, 2), perf.sharpe == null ? '波动率为 0，无法计算' : '(年化−无风险利率) ÷ 波动率', numCls(perf.sharpe)),
+      cell('索提诺比率', fmtRatio(perf.sortino), '分母只取下行波动', ''),
+      cell('卡玛比率', Math.abs(perf.maxDrawdown || 0) < 1e-12 ? '无回撤' : fmtRatio(perf.calmar), '年化收益 ÷ |最大回撤|', numCls(perf.calmar)),
+      cell('Omega 比率', fmtRatio(perf.omegaRatio), '上行总和 ÷ 下行总和，>1 为优', ''),
+      cell('盈亏比', fmtRatio(perf.profitLossRatio), '平均上涨段 ÷ 平均下跌段', ''),
+      cell('下行风险', perf.downsideRisk == null ? '--' : fmtPctU(perf.downsideRisk), '只算下跌段的波动', '')
+    ].join(''))}
+
+    ${group('③ 抗风险能力', 'var(--purple)', [
+      cell('最大回撤', fmtPct(perf.maxDrawdown), `${perf.maxDDDate} 触底`, 'text-red'),
+      cell('回撤修复耗时', perf.ddRecoveryDays == null ? '尚未修复' : perf.ddRecoveryDays + ' 天', '回到前高所需天数', ''),
+      cell('年化波动率', perf.annualizedVol == null ? '--' : fmtPctU(perf.annualizedVol), '对数收益率 · 日历天数年化', ''),
+      cell('回撤≥5% 次数', perf.dd5Count == null ? '--' : perf.dd5Count + ' 次', '衡量回撤频度', ''),
+      cell('95% VaR', perf.var95 == null ? '--' : fmtPct(perf.var95), '95% 置信度下的单段最大损失', ''),
+      cell('最长连亏天数', perf.maxLoseDays == null ? '--' : perf.maxLoseDays + ' 天', '连续下跌的最长跨度', ''),
+      cell('最长套牢天数', perf.longestUnderwaterDays == null ? '--' : perf.longestUnderwaterDays + ' 天',
+        perf.underwaterPeakDate ? `自 ${perf.underwaterPeakDate} 起未创新高` : '连续不创新高的最长跨度', ''),
+      cell('当前套牢天数', perf.currentUnderwaterDays ? perf.currentUnderwaterDays + ' 天' : '已创新高',
+        perf.currentUnderwaterDays ? '当前仍在水下' : '净值处于历史最高', ''),
+      cell('回撤集中度', perf.dd5Count == null ? '--' : (perf.dd5Count === 0 ? '无显著回撤'
+        : (parseFloat(perf.years) < 1 ? `共 ${perf.dd5Count} 次` : `${fmt(perf.dd5Count / parseFloat(perf.years), 1)} 次/年`)),
+        parseFloat(perf.years) < 1 ? '区间不足一年，不外推年化' : '5% 以上回撤的年发生频次', '')
+    ].join(''))}
+
+    ${group('④ 超额能力（相对基准）', 'var(--cyan)', [
+      cell('信息比率', perf.infoRatio == null ? '需绑定基准' : r2(perf.infoRatio), '(基金年化 − 基准年化) ÷ 跟踪误差', numCls(perf.infoRatio)),
+      cell('Beta', perf.beta == null ? '--' : r2(perf.beta), '相对基准的波动敏感度，1 为同步', ''),
+      cell('Alpha（年化）', perf.alpha == null ? '--' : fmtPct(perf.alpha), 'Jensen：扣除 Beta 补偿后的超额', numCls(perf.alpha)),
+      cell('上行捕获率', perf.upCapture == null ? '--' : fmt(perf.upCapture * 100, 0) + '%', `基准上涨 ${perf.upPeriods} 个区间里的跟涨幅度`, perf.upCapture >= 1 ? 'text-red' : ''),
+      cell('下行捕获率', perf.downCapture == null ? '--' : fmt(perf.downCapture * 100, 0) + '%', `基准下跌 ${perf.downPeriods} 个区间里的跟跌幅度，越低越好`, perf.downCapture == null ? '' : (perf.downCapture >= 1 ? 'text-green' : 'text-red')),
+      cell('超额收益', perf.excessTotalReturn == null ? '--' : fmtPct(perf.excessTotalReturn), '相对净值口径，非两者相减', numCls(perf.excessTotalReturn)),
+      cell('超额年化', perf.excessAnnualized == null ? '--' : fmtPct(perf.excessAnnualized), '超额净值曲线的年化', numCls(perf.excessAnnualized)),
+      cell('超额最大回撤', perf.excessMaxDrawdown == null ? '--' : fmtPct(perf.excessMaxDrawdown), '超额曲线自身的回撤', 'text-red'),
+      cell('超额夏普 / 卡玛', perf.excessSharpe == null ? '--' : `${r2(perf.excessSharpe)} / ${r2(perf.excessCalmar)}`, '超额收益 ÷ 超额波动 / 超额回撤', numCls(perf.excessSharpe))
+    ].join(''))}
+`;
+
+    // ---- 胜率统计（独立一块，参考排排网口径）----
+    if (typeof calcWinRateStats === 'function') {
+      const wr = calcWinRateStats(fund, benchRes ? benchRes.navs : null);
+      const rowDefs = [
+        { k: 'week', label: '周度' },
+        { k: 'month', label: '月度' },
+        { k: 'quarter', label: '季度' },
+        { k: 'year', label: '年度' },
+      ];
+      const bar = (rate) => {
+        if (rate == null) return '<span style="color:var(--text3);">--</span>';
+        const pct = Math.max(0, Math.min(1, rate)) * 100;
+        const col = rate >= 0.5 ? 'var(--red)' : 'var(--green)';
+        return `<div style="display:flex;align-items:center;gap:6px;">
+          <div style="flex:1;height:5px;background:var(--bg3);border-radius:3px;overflow:hidden;min-width:40px;">
+            <div style="width:${pct.toFixed(0)}%;height:100%;background:${col};border-radius:3px;"></div>
+          </div>
+          <span style="font-size:12px;font-weight:600;color:${col};min-width:46px;text-align:right;">${(rate * 100).toFixed(1)}%</span>
+        </div>`;
+      };
+      const rows = rowDefs.map(d => {
+        const s2 = wr[d.k];
+        const sparse = s2.tooSparse
+          ? `<span title="净值平均 ${s2.avgDays.toFixed(0)} 天一条，样本不足以支撑${d.label}统计" style="color:var(--yellow);font-size:11px;margin-left:4px;cursor:help;">⚠</span>` : '';
+        return `<tr>
+          <td style="padding:7px 9px;border-bottom:1px solid var(--border);font-weight:600;white-space:nowrap;">${d.label}${sparse}</td>
+          <td class="num" style="padding:7px 8px;border-bottom:1px solid var(--border);">${s2.absPeriods}</td>
+          <td class="num" style="padding:7px 8px;border-bottom:1px solid var(--border);color:var(--red);">${s2.absWin}</td>
+          <td class="num" style="padding:7px 8px;border-bottom:1px solid var(--border);color:var(--green);">${s2.absLose}</td>
+          <td style="padding:7px 8px;border-bottom:1px solid var(--border);width:150px;">${bar(s2.absRate)}</td>
+          <td class="num" style="padding:7px 8px;border-bottom:1px solid var(--border);">${s2.exPeriods || '--'}</td>
+          <td class="num" style="padding:7px 8px;border-bottom:1px solid var(--border);color:var(--red);">${s2.exPeriods ? s2.exWin : '--'}</td>
+          <td class="num" style="padding:7px 8px;border-bottom:1px solid var(--border);color:var(--green);">${s2.exPeriods ? s2.exLose : '--'}</td>
+          <td style="padding:7px 8px;border-bottom:1px solid var(--border);width:150px;">${s2.exPeriods
+            ? bar(s2.exRate)
+            : `<span style="color:var(--text3);">${benchRes ? '样本不足' : '需绑定基准'}</span>`}</td>
+        </tr>`;
+      }).join('');
+
+      perfHtml += `
+    <div class="section-title">胜率统计</div>
+    <div class="card" style="padding:0;overflow:hidden;margin-bottom:12px;">
+      <div style="padding:7px 12px;border-bottom:1px solid var(--border);background:var(--bg3);font-size:12px;font-weight:600;color:var(--text2);">
+        按自然周期统计 · 绝对胜率＝周期收益为正的占比 · 超额胜率＝跑赢基准的占比
       </div>
-      <div class="info-item">
-        <div class="info-label">卡玛比率</div>
-        <div class="info-value big ${perf.calmar >= 0 ? 'text-green' : 'text-red'}">${fmt(perf.calmar, 2)}</div>
-        <div class="info-label" style="margin-top:4px;font-size:10px;">（>1 优秀，>2 极佳）</div>
-      </div>
-      <div class="info-item">
-        <div class="info-label">信息比率</div>
-        <div class="info-value big ${perf.infoRatio == null ? 'text-gray' : ''}">${perf.infoRatio == null ? 'N/A' : fmt(perf.infoRatio, 2)}</div>
-        <div class="info-label" style="margin-top:4px;font-size:10px;">${perf.infoRatio == null ? '波动率为0，无法计算' : '年化收益/波动率'}</div>
-      </div>
-      <div class="info-item">
-        <div class="info-label">年化收益率</div>
-        <div class="info-value big ${perf.annualizedReturn >= 0 ? 'text-red' : 'text-green'}">${fmtPct(perf.annualizedReturn)}</div>
-        <div class="info-label" style="margin-top:4px;font-size:10px;">区间 ${perf.years}年</div>
-      </div>
-      <div class="info-item">
-        <div class="info-label">年化波动率</div>
-        <div class="info-value big">${fmtPct(perf.annualizedVol)}</div>
-        <div class="info-label" style="margin-top:4px;font-size:10px;">日历天数标准化</div>
-      </div>
-      <div class="info-item">
-        <div class="info-label">最大回撤</div>
-        <div class="info-value big text-red">${fmtPct(perf.maxDrawdown)}</div>
-        <div class="info-label" style="margin-top:4px;font-size:10px;">${perf.maxDDDate}</div>
-      </div>
-      <div class="info-item">
-        <div class="info-label">正收益段占比</div>
-        <div class="info-value big">${fmt(perf.positiveRate * 100, 1)}%</div>
-        <div class="info-label" style="margin-top:4px;font-size:10px;">${perf.navCount}个净值点</div>
-      </div>
-      <div class="info-item">
-        <div class="info-label">年化分红收益率</div>
-        <div class="info-value big text-yellow">${fmtPct(perf.divYieldAnnual)}</div>
-        <div class="info-label" style="margin-top:4px;font-size:10px;">含已兑现分红</div>
-      </div>
-      <div class="info-item">
-        <div class="info-label">总收益率</div>
-        <div class="info-value big ${perf.totalReturn >= 0 ? 'text-red' : 'text-green'}">${fmtPct(perf.totalReturn)}</div>
-        <div class="info-label" style="margin-top:4px;font-size:10px;">${perf.startDate} → ${perf.endDate}</div>
+      <div style="overflow-x:auto;">
+        <table style="width:100%;border-collapse:collapse;font-size:12px;">
+          <thead>
+            <tr style="color:var(--text3);font-size:11px;background:var(--bg3);">
+              <th style="padding:7px 8px;text-align:left;font-weight:600;">维度</th>
+              <th style="padding:7px 8px;text-align:right;font-weight:600;">周期数</th>
+              <th style="padding:7px 8px;text-align:right;font-weight:600;">正收益</th>
+              <th style="padding:7px 8px;text-align:right;font-weight:600;">负收益</th>
+              <th style="padding:7px 8px;text-align:left;font-weight:600;">绝对胜率</th>
+              <th style="padding:7px 8px;text-align:right;font-weight:600;">超额周期</th>
+              <th style="padding:7px 8px;text-align:right;font-weight:600;">跑赢</th>
+              <th style="padding:7px 8px;text-align:right;font-weight:600;">跑输</th>
+              <th style="padding:7px 8px;text-align:left;font-weight:600;">超额胜率</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
       </div>
     </div>`;
+    }
   } else {
     const navCount = (fund.navHistory || []).length;
     perfHtml = `
-    <div class="section-title">📈 绩效分析</div>
+    <div class="section-title">绩效分析</div>
     <div class="alert-box" style="margin-bottom:0;">
       ${navCount === 0
         ? '📊 暂无净值历史记录。点击"净值历史"添加至少2条净值数据，即可计算夏普、卡玛、最大回撤等绩效指标。'
@@ -683,7 +805,7 @@ function renderFundDetailBody(fund) {
     <div class="section-title">申购批次明细</div>
     ${batchHtml}
     <div class="divider"></div>
-    <div class="section-title">📋 分红记录（已实现盈亏来源之一）</div>
+    <div class="section-title">分红记录（已实现盈亏来源之一）</div>
     ${divHtml}
     ${fund.note ? `<div class="divider"></div><div class="section-title">备注</div><div style="font-size:13px;color:var(--text2);line-height:1.6;">${fund.note}</div>` : ''}
   `;
@@ -739,10 +861,10 @@ function renderStockDetailBody(stock) {
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
-      <button class="btn btn-success btn-sm" data-action="stock-buy" data-stock-id="${stock.id}">📈 买入</button>
-      <button class="btn btn-secondary btn-sm" data-action="stock-sell" data-stock-id="${stock.id}" ${calc.qty <= 0 ? 'disabled' : ''}>📉 卖出</button>
-      <button class="btn btn-secondary btn-sm" data-action="stock-history" data-stock-id="${stock.id}">📋 交易记录</button>
-      <button class="btn btn-secondary btn-sm" data-action="stock-ai" data-stock-id="${stock.id}" style="background:linear-gradient(135deg, #6366f1, #8b5cf6);color:#fff;border:none;">🧠 AI分析</button>
+      <button class="btn btn-success btn-sm" data-action="stock-buy" data-stock-id="${stock.id}">买入</button>
+      <button class="btn btn-secondary btn-sm" data-action="stock-sell" data-stock-id="${stock.id}" ${calc.qty <= 0 ? 'disabled' : ''}>卖出</button>
+      <button class="btn btn-secondary btn-sm" data-action="stock-history" data-stock-id="${stock.id}">交易记录</button>
+      <button class="btn btn-secondary btn-sm" data-action="stock-ai" data-stock-id="${stock.id}">AI 分析</button>
     </div>
   `;
 
@@ -824,9 +946,9 @@ function renderFuturesDetailBody(f) {
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
-      <button class="btn btn-success btn-sm" data-action="futures-open" data-futures-id="${f.id}">📈 开仓</button>
-      <button class="btn btn-secondary btn-sm" data-action="futures-close" data-futures-id="${f.id}" ${calc.qty <= 0 ? 'disabled' : ''}>📉 平仓</button>
-      <button class="btn btn-secondary btn-sm" data-action="futures-history" data-futures-id="${f.id}">📋 成交记录</button>
+      <button class="btn btn-success btn-sm" data-action="futures-open" data-futures-id="${f.id}">开仓</button>
+      <button class="btn btn-secondary btn-sm" data-action="futures-close" data-futures-id="${f.id}" ${calc.qty <= 0 ? 'disabled' : ''}>平仓</button>
+      <button class="btn btn-secondary btn-sm" data-action="futures-history" data-futures-id="${f.id}">成交记录</button>
     </div>
   `;
 
@@ -861,3 +983,10 @@ function renderFuturesDetailBody(f) {
   `;
 }
 
+
+// 详情页切换对标基准：写持久化映射后原地重渲染（不关弹窗）
+function onFundBenchChange(fundId, val) {
+  setFundBenchKey(fundId, val);
+  const f = (typeof funds !== 'undefined' ? funds : []).find(x => String(x.id) === String(fundId));
+  if (f) renderFundDetailBody(f);
+}
