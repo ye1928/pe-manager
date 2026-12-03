@@ -294,18 +294,42 @@ function fundBenchNavs(fundId) {
 // js/bench-preset.js 有 90KB 左右，不做成 <script> 常驻引入，
 // 只有用户真的要用基准时才拉，不拖慢首屏。
 // ============================================================
+// 并发去重：连点两次按钮不应该插两个 <script>
+let _presetLoadPromise = null;
+
 function loadPresetBenchScript() {
-  return new Promise((resolve, reject) => {
-    if (window.BENCH_PRESET_DATA) return resolve(window.BENCH_PRESET_DATA);
+  if (window.BENCH_PRESET_DATA) return Promise.resolve(window.BENCH_PRESET_DATA);
+  if (_presetLoadPromise) return _presetLoadPromise;
+  _presetLoadPromise = new Promise((resolve, reject) => {
     const s = document.createElement('script');
     s.src = 'js/bench-preset.js';
     s.onload = () => window.BENCH_PRESET_DATA
       ? resolve(window.BENCH_PRESET_DATA)
       : reject(new Error('内置数据为空'));
-    s.onerror = () => reject(new Error('内置基准文件加载失败（js/bench-preset.js）'));
+    s.onerror = () => {
+      _presetLoadPromise = null;  // 失败后允许重试
+      reject(new Error('内置基准文件加载失败（js/bench-preset.js）'));
+    };
     document.head.appendChild(s);
   });
+  return _presetLoadPromise;
 }
+
+// 空闲时预取：GitHub Pages 到国内单请求首字节就要 2-3 秒（实测 4.6KB 的
+// ui-kit.js 也要 3.3 秒），体积不是瓶颈、链路延迟才是，所以拆文件无意义。
+// 提前在空闲时把 31KB(gzip) 拉进浏览器缓存，用户点按钮时就是本地读取。
+function prefetchPresetBench() {
+  if (window.BENCH_PRESET_DATA || _presetLoadPromise) return;
+  const run = () => { loadPresetBenchScript().catch(() => {}); };
+  if (window.requestIdleCallback) {
+    window.requestIdleCallback(run, { timeout: 4000 });
+  } else {
+    setTimeout(run, 2500);
+  }
+}
+
+if (document.readyState === 'complete') prefetchPresetBench();
+else window.addEventListener('load', prefetchPresetBench, { once: true });
 
 // 把内置快照写进本地基准库；同 id 的旧记录直接覆盖
 async function installPresetBench(opts = {}) {
@@ -336,6 +360,12 @@ async function installPresetBench(opts = {}) {
 
 // 详情页「未绑定基准」时的快捷入口：装完直接绑当前基金
 async function quickInstallPreset(fundId) {
+  // 首次冷加载在这条链路上要 5-10 秒，必须有可见反馈，否则用户以为按钮坏了
+  const msg = document.getElementById('bench-quick-msg');
+  const btn = document.getElementById('bench-quick-btn');
+  const say = (t, c) => { if (msg) { msg.textContent = t; msg.style.color = c || 'var(--text3)'; } };
+  if (btn) { btn.disabled = true; btn.style.opacity = '0.55'; btn.style.cursor = 'wait'; }
+  say(window.BENCH_PRESET_DATA ? '正在写入…' : '正在下载内置宽基（约 30KB，首次较慢）…');
   try {
     const r = await installPresetBench({ silent: true });
     const list = loadBenchIndexes();
@@ -346,7 +376,9 @@ async function quickInstallPreset(fundId) {
     // 详情页重渲染后下拉框会显示已绑定的基准，不再额外弹提示
     if (typeof showToast === 'function') showToast(`已载入 ${r.count} 条内置宽基（截至 ${r.updated}）`);
   } catch (err) {
-    alert('载入失败：' + err.message);
+    // 不用 alert：弹窗会阻塞后续渲染，内联提示更轻
+    say('载入失败：' + err.message, 'var(--red)');
+    if (btn) { btn.disabled = false; btn.style.opacity = ''; btn.style.cursor = ''; }
   }
 }
 

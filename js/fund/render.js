@@ -529,8 +529,9 @@ function renderFundDetailBody(fund) {
         ${benchRes
           ? `<span style="font-size:11px;color:var(--text3);">基准 ${benchRes.navs.length} 点 · 与基金对齐 ${perf.alignedCount} 个区间</span>`
           : `<span style="font-size:11px;color:var(--yellow);">未绑定基准：Beta / Alpha / 捕获率 / 超额指标无法计算 ·
-               <button class="btn btn-sm" style="padding:1px 8px;font-size:11px;border:1px solid var(--border);border-radius:5px;background:var(--bg2);color:var(--accent);cursor:pointer;"
-                       onclick="quickInstallPreset('${fund.id}')">载入内置宽基</button></span>`}
+               <button id="bench-quick-btn" class="btn btn-sm" style="padding:1px 8px;font-size:11px;border:1px solid var(--border);border-radius:5px;background:var(--bg2);color:var(--accent);cursor:pointer;"
+                       onclick="quickInstallPreset('${fund.id}')">载入内置宽基</button>
+               <span id="bench-quick-msg" style="margin-left:6px;color:var(--text3);"></span></span>`}
       </div>`;
 
     const hasBench = benchRes && perf.alignedCount >= 2;
