@@ -99,6 +99,9 @@ function computeAlerts() {
   return out;
 }
 
+// 收起状态：只存内存，本次会话内保持（阈值保存触发重渲染时不会自己弹回来）
+let alertBarCollapsed = false;
+
 function alertBarHtml() {
   const alerts = computeAlerts();
   if (!alerts.length) return '';
@@ -119,23 +122,28 @@ function alertBarHtml() {
       </div>
     </div>`).join('');
 
-  return `<div style="background:${bg};border:1px solid ${border};border-left:3px solid ${color};border-radius:8px;padding:11px 15px;margin-bottom:14px;">
+  return `<div class="alert-bar-card" style="background:${bg};border:1px solid ${border};border-left:3px solid ${color};border-radius:8px;padding:11px 15px;margin-bottom:14px;">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
       <div style="font-size:13px;font-weight:600;color:${color};">
         ${icon('alert', 14)} ${alerts.length} 条持仓预警${dangerCount ? `（其中 ${dangerCount} 条严重）` : ''}
       </div>
       <div style="display:flex;gap:6px;">
         <button class="btn btn-sm btn-secondary" style="font-size:11px;padding:2px 10px;" onclick="openAlertsSetting()">阈值设置</button>
-        <button class="btn btn-sm btn-secondary" style="font-size:11px;padding:2px 10px;" onclick="hideAlertBar(this)">收起</button>
+        <button class="btn btn-sm btn-secondary" style="font-size:11px;padding:2px 10px;" onclick="toggleAlertBar(this)">${alertBarCollapsed ? '展开' : '收起'}</button>
       </div>
     </div>
-    <div style="margin-top:6px;">${items}</div>
+    <div class="alert-bar-body" style="margin-top:6px;${alertBarCollapsed ? 'display:none;' : ''}">${items}</div>
   </div>`;
 }
 
-function hideAlertBar(btn) {
-  const box = btn.closest('div[style*="border-radius:10px"]');
-  if (box) box.style.display = 'none';
+function toggleAlertBar(btn) {
+  const card = btn.closest('.alert-bar-card');
+  if (!card) return;
+  const body = card.querySelector('.alert-bar-body');
+  if (!body) return;
+  alertBarCollapsed = body.style.display !== 'none';
+  body.style.display = alertBarCollapsed ? 'none' : '';
+  btn.textContent = alertBarCollapsed ? '展开' : '收起';
 }
 
 function openAlertsSetting() {
