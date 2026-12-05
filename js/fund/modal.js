@@ -151,8 +151,8 @@ function openExitAllBatches(fundId) {
   const listEl = document.getElementById('exit-batch-list');
   listEl.style.display = 'block';
   listEl.innerHTML = `
-    <div style="font-size:11px;font-weight:600;color:var(--text2);margin-bottom:6px;">将退出以下批次：</div>
-    <div style="background:var(--bg3);border-radius:6px;padding:8px;font-size:11px;">
+    <div style="font-size:12px;font-weight:600;color:var(--text2);margin-bottom:6px;">将退出以下批次：</div>
+    <div style="background:var(--bg3);border-radius:6px;padding:8px;font-size:12px;">
       ${activeBatches.map(b => {
         const shares = Number(b.amount) / Number(b.costNav);
         return `<div style="display:flex;justify-content:space-between;padding:3px 0;border-bottom:1px solid var(--border);">
@@ -587,9 +587,9 @@ function renderNavHistoryTable(fund) {
     const isCumulative = n.type === 'cumulative';
     return `<tr>
     <td>${n.date}</td>
-    <td style="font-weight:600;">${isCumulative ? '<span style="color:var(--text3);font-size:10px;">-</span>' : fmt(unitNav, 4)}</td>
-    <td style="color:${n.cumNav != null ? 'var(--accent)' : 'var(--text2)'};font-weight:600;">${fmt(cumNav, 4)}${n.cumNav != null ? '' : '<span style="color:var(--text3);font-size:10px;"> *</span>'}</td>
-    <td style="color:var(--text3);font-size:11px;">${n.note || ''}</td>
+    <td style="font-weight:600;">${isCumulative ? '<span style="color:var(--text3);font-size:11px;">-</span>' : fmt(unitNav, 4)}</td>
+    <td style="color:${n.cumNav != null ? 'var(--accent)' : 'var(--text2)'};font-weight:600;">${fmt(cumNav, 4)}${n.cumNav != null ? '' : '<span style="color:var(--text3);font-size:11px;"> *</span>'}</td>
+    <td style="color:var(--text3);font-size:12px;">${n.note || ''}</td>
     <td style="white-space:nowrap;">
       <button class="btn btn-secondary btn-sm" style="margin-right:4px;" onclick="openEditNavHistory('${fund.id}', '${n.id}')">编</button>
       <button class="btn btn-danger btn-sm" data-action="del-nav-hist" data-fund-id="${fund.id}" data-nav-id="${n.id}">删</button>
@@ -874,7 +874,7 @@ function updateDivPreview() {
     const divShares = isFullyExited ? 0 : remainingShares;
     const divAmount = perShare * divShares;
     grandTotal += divAmount;
-    const statusTag = isFullyExited ? ' <span style="color:#666;font-size:11px;">[已退出]</span>' : (exitShares > 0 ? ' <span style="color:#888;font-size:11px;">[部分退出]</span>' : '');
+    const statusTag = isFullyExited ? ' <span style="color:#666;font-size:12px;">[已退出]</span>' : (exitShares > 0 ? ' <span style="color:#888;font-size:12px;">[部分退出]</span>' : '');
     html += `<div style="display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--border);font-size:12px;">
       <span style="color:var(--text2);">批次 ${b.date} · ${b.amount}万${statusTag}</span>
       <span style="color:var(--yellow);">+${fmtWan(divAmount)}</span>
@@ -932,7 +932,7 @@ function renderBatchNavList() {
       <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
         <input type="checkbox" class="batch-nav-cb" data-fund-id="${f.id}" ${checked}>
         <span style="width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;">${f.name}</span>
-        <span style="color:var(--text3);font-size:11px;">上期：单位${displayUnit} / 累计${displayCum}</span>
+        <span style="color:var(--text3);font-size:12px;">上期：单位${displayUnit} / 累计${displayCum}</span>
       </div>
       <div style="display:flex;gap:6px;padding-left:22px;">
         <input type="number" class="form-input batch-nav-unit" data-fund-id="${f.id}"

@@ -43,6 +43,23 @@
   /* 动画 */
   --t-fast: 0.12s ease;
   --t-base: 0.2s ease;
+
+  /* 字号阶梯：12 为可读下限，正文 13，卡片标题 14，页面标题 16，主数字 26。
+     参照 shinnytech 实测：正文 13~16 / h3 24 / h1 77，每级约 1.4~1.7 倍差；
+     这里按后台密度压缩，但保留「主数字 vs 标签」2 倍以上的落差。 */
+  --fs-xs: 12px;    /* 标签、说明、辅助信息 */
+  --fs-sm: 13px;    /* 正文、表格 */
+  --fs-md: 14px;    /* 卡片标题、侧栏项 */
+  --fs-lg: 16px;    /* 页面标题 */
+  --fs-num: 26px;   /* 主数字 */
+  --fs-num-sm: 24px;
+
+  /* 行高与字距：中文一律不加正字距（12px 加 1px 就散），
+     只给数字收紧，大字号继承标题的 -0.01em。 */
+  --lh-tight: 1.25;
+  --lh-body: 1.6;
+  --ls-cn: 0;
+  --ls-num: -0.02em;
 }
 
 /* ---------- A. 深色终端（可选主题，data-theme="dark"） ---------- */
@@ -292,7 +309,7 @@ body {
 /* ========== CARDS ========== */
 .card {
   background: var(--bg2); border: 1px solid var(--border);
-  border-radius: 14px; padding: 18px; margin-bottom: 14px;
+  border-radius: 14px; padding: 16px; margin-bottom: 14px;
   box-shadow: var(--shadow-1);
 }
 .card-header {
@@ -301,9 +318,9 @@ body {
 .card-title { font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 7px; }
 .stats-grid {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 12px; margin-bottom: 20px;
+  gap: 14px; margin-bottom: 20px;
 }
-.stat-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 18px; position: relative; overflow: hidden; transition: border-color 0.15s, box-shadow 0.15s; }
+.stat-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 12px; padding: 16px; position: relative; overflow: hidden; transition: border-color 0.15s, box-shadow 0.15s; }
 .stat-card[onclick] { cursor: pointer; }
 .stat-card[onclick]:hover { border-color: var(--accent); box-shadow: 0 2px 12px var(--accent-soft); }
 .stat-card::before {
@@ -477,9 +494,11 @@ textarea.form-input { resize: vertical; min-height: 70px; }
 }
 .fund-group-body {
   display: grid;
-  /* 窄屏 1 列、常规 2 列、宽屏 3 列，卡片不会被压扁 */
-  grid-template-columns: repeat(auto-fill, minmax(370px, 1fr));
-  gap: 14px;
+  /* 单列通栏：原来 minmax(370px,1fr) 在一组只有 1 只基金时，
+     卡片只占半屏、右侧留一大片空白（分组头却通栏），行不成行。
+     基金卡内部已用「左：总净盈亏 / 右：净值·浮动盈亏」两段式，通栏才排得开。 */
+  grid-template-columns: 1fr;
+  gap: 12px;
   padding: 10px 0 4px 0;
 }
 .fund-group-body.collapsed { display: none; }
@@ -822,13 +841,19 @@ textarea.form-input { resize: vertical; min-height: 70px; }
 .vote-investor-card.neutral {
   border-color: var(--gray-line);
 }
-.vote-investor-header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.vote-investor-header { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 12px; }
+/* 字号从 11 提到 12 后，第三列的长风格描述会把右侧「待分析」标签挤成两行。
+   让中间文字块可收缩 + 单行省略，标签保持自然宽度不换行。 */
+.vote-investor-header > div:nth-child(2) { flex: 1; min-width: 0; }
 .vote-investor-avatar {
   width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center;
   justify-content: center; font-size: 22px; flex-shrink: 0;
 }
 .vote-investor-name { font-weight: 700; font-size: 14px; }
-.vote-investor-style { font-size: 12px; color: var(--text3); margin-top: 2px; }
+.vote-investor-style {
+  font-size: 12px; color: var(--text3); margin-top: 2px;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
 .vote-investor-verdict { font-size: 14px; font-weight: 600; margin-bottom: 10px; line-height: 1.5; }
 .vote-investor-score-wrap { display: flex; align-items: center; gap: 8px; }
 .vote-investor-score-bar {
@@ -844,7 +869,7 @@ textarea.form-input { resize: vertical; min-height: 70px; }
 }
 .vote-investor-tag {
   display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 12px;
-  font-weight: 600; margin-right: 4px; margin-top: 8px;
+  font-weight: 600; margin: 0 4px 0 0; white-space: nowrap; line-height: 1.6;
 }
 .vote-summary-bar {
   display: flex; align-items: center; gap: 20px; background: var(--bg2);
@@ -1004,7 +1029,7 @@ textarea.form-input { resize: vertical; min-height: 70px; }
 .dash-stat-row {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
+  gap: 14px;
   margin-bottom: 18px;
 }
 .dash-stat-card {
@@ -1017,7 +1042,7 @@ textarea.form-input { resize: vertical; min-height: 70px; }
 }
 .dash-stat-card:hover { box-shadow: var(--shadow-2); border-color: var(--accent); }
 .dash-stat-card[onclick]:hover { cursor: pointer; transform: translateY(-1px); }
-.dash-stat-inner { padding: 14px 16px; }
+.dash-stat-inner { padding: 16px; }
 .dash-stat-label {
   font-size: 12px;
   font-weight: 600;
@@ -1048,7 +1073,7 @@ textarea.form-input { resize: vertical; min-height: 70px; }
 .dash-stat-row2 {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 12px;
+  gap: 14px;
   margin-bottom: 18px;
 }
 
@@ -1320,9 +1345,9 @@ textarea.form-input { resize: vertical; min-height: 70px; }
 html { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
 body {
   font-family: var(--font-ui);
-  font-size: 14px;
-  line-height: 1.55;
-  letter-spacing: 0.01em;
+  font-size: var(--fs-md);
+  line-height: var(--lh-body);
+  letter-spacing: var(--ls-cn);
   background: var(--bg);
   transition: background var(--t-base), color var(--t-base);
 }
@@ -1377,15 +1402,15 @@ body, table, .stat-value, .dash-stat-value, [class*="num"], [class*="amount"] {
 }
 .nav-section { padding: 8px 10px 2px; }
 .nav-label {
-  font-size: 12px; font-weight: 600;
-  letter-spacing: 0.14em; text-transform: uppercase;
+  font-size: var(--fs-xs); font-weight: 500;
+  letter-spacing: 0; text-transform: uppercase;
   color: var(--sb-label, var(--text3)); padding: 10px 10px 6px;
 }
 .nav-item {
   display: flex; align-items: center; gap: 10px;
   padding: 8px 10px; margin-bottom: 1px;
   border-radius: var(--r-md);
-  font-size: 13px; font-weight: 450;
+  font-size: var(--fs-md); font-weight: 450; line-height: 1.4;
   color: var(--sb-item, var(--text2)); cursor: pointer;
   position: relative;
   transition: background var(--t-fast), color var(--t-fast);
@@ -1425,8 +1450,8 @@ body, table, .stat-value, .dash-stat-value, [class*="num"], [class*="amount"] {
 .customer-selector { padding: 10px 14px 12px; border-bottom: 1px solid var(--sb-border, var(--border)); }
 .customer-selector-label {
   display: flex; align-items: center; justify-content: space-between;
-  font-size: 12px; font-weight: 600;
-  letter-spacing: 0.12em; text-transform: uppercase;
+  font-size: var(--fs-xs); font-weight: 500;
+  letter-spacing: 0; text-transform: uppercase;
   color: var(--sb-label, var(--text3)); margin-bottom: 7px;
 }
 .customer-manage-link { color: var(--sb-link, var(--accent)); cursor: pointer; font-size: 12px; letter-spacing: 0; }
@@ -1449,7 +1474,7 @@ body, table, .stat-value, .dash-stat-value, [class*="num"], [class*="amount"] {
   display: flex; align-items: center;
   position: relative; z-index: 20;
 }
-.topbar-title { font-size: 14px; font-weight: 600; letter-spacing: 0.01em; }
+.topbar-title { font-size: var(--fs-lg); font-weight: 600; letter-spacing: 0; line-height: var(--lh-tight); }
 #page-icon { display: inline-flex; color: var(--accent); }
 #page-icon svg { width: 17px; height: 17px; stroke-width: 1.6; }
 .topbar-sub {
@@ -1478,16 +1503,16 @@ body, table, .stat-value, .dash-stat-value, [class*="num"], [class*="amount"] {
 }
 .card:hover { border-color: var(--border-strong); }
 .card-header {
-  padding: 13px 16px;
+  padding: 14px 16px;
   border-bottom: 1px solid var(--border);
   display: flex; align-items: center; justify-content: space-between;
 }
-.card-title { font-size: 13px; font-weight: 600; letter-spacing: 0.02em; gap: 8px; }
+.card-title { font-size: var(--fs-md); font-weight: 600; letter-spacing: 0; line-height: var(--lh-tight); gap: 8px; }
 .section-title {
-  font-size: 13px; font-weight: 600;
-  letter-spacing: 0.10em; text-transform: uppercase;
+  font-size: var(--fs-xs); font-weight: 600;
+  letter-spacing: 0; text-transform: uppercase;
   color: var(--text3);
-  margin: 22px 0 12px;
+  margin: 26px 0 12px;
   display: flex; align-items: center; gap: 8px;
 }
 .section-title::after {
@@ -1515,8 +1540,8 @@ body, table, .stat-value, .dash-stat-value, [class*="num"], [class*="amount"] {
   cursor: pointer;
 }
 .stat-label, .dash-stat-label {
-  font-size: 12px; font-weight: 500;
-  letter-spacing: 0.09em; text-transform: uppercase;
+  font-size: var(--fs-xs); font-weight: 500;
+  letter-spacing: 0; text-transform: uppercase;
   color: var(--text3);
 }
 .stat-value, .dash-stat-value {
@@ -1525,8 +1550,14 @@ body, table, .stat-value, .dash-stat-value, [class*="num"], [class*="amount"] {
   letter-spacing: -0.02em;
   color: var(--text);
 }
-.stat-value { font-size: 25px; }
-.dash-stat-value { font-size: 25px; line-height: 1.2; }
+.stat-value { font-size: var(--fs-num); line-height: 1.15; }
+/* 文字型「统计值」（如热门分类名）不能吃数字的字号：中文 26px 比旁边的 2/0/1
+   重一倍，会把视觉重心带偏。降到 20px 并单行省略。 */
+.stat-value.text {
+  font-size: 20px; font-weight: 600; line-height: 1.4;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.dash-stat-value { font-size: var(--fs-num); line-height: 1.15; }
 .stat-sub, .dash-stat-sub, .dash-stat-sub2 { font-size: 12px; color: var(--text3); }
 
 /* ---------- 7. 表格：金融终端式 ---------- */
@@ -1535,8 +1566,8 @@ table { font-size: 13px; border-collapse: separate; border-spacing: 0; }
 thead th {
   position: sticky; top: 0; z-index: 2;
   background: var(--bg3);
-  font-size: 12px; font-weight: 600;
-  letter-spacing: 0.08em; text-transform: uppercase;
+  font-size: var(--fs-xs); font-weight: 500;
+  letter-spacing: 0; text-transform: uppercase;
   color: var(--text3);
   padding: 9px 11px;
   border-bottom: 1px solid var(--border-strong) !important;
@@ -1742,7 +1773,7 @@ input::placeholder, textarea::placeholder { color: var(--text3); opacity: 0.75; 
 
 /* ---------- 16. 基金卡片精修 ---------- */
 .fund-card {
-  padding: 16px 18px;
+  padding: 16px;
   border-radius: var(--r-lg);
   background: var(--bg2);
   border: 1px solid var(--border);
@@ -1754,18 +1785,22 @@ input::placeholder, textarea::placeholder { color: var(--text3); opacity: 0.75; 
   box-shadow: var(--shadow-2);
   transform: translateY(-1px);
 }
-.fund-name { font-size: 14px; font-weight: 600; letter-spacing: 0.01em; }
+.fund-name { font-size: 15px; font-weight: 600; letter-spacing: 0; line-height: 1.3; }
 .fund-card-header { margin-bottom: 14px; }
 .fund-card-body {
   display: grid;
-  grid-template-columns: minmax(0, auto) minmax(0, 1fr);
-  gap: 20px;
-  align-items: end;
+  /* 通栏后若还用「左主指标 + 右字段」，中间会空出 600px。
+     改成等分三列（总净盈亏 / 最新净值 / 浮动盈亏 各 1 列），
+     子块 display:contents 提到同一层，标签天然对齐、数值左对齐成一行。
+     只有浮动盈亏为 0 时列数变 2，auto-fit 自动收拢不留空列。 */
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 24px;
+  align-items: start;
 }
 .fund-card-main-label,
 .fund-card-sub-label {
   font-size: 12px; font-weight: 500;
-  letter-spacing: 0.08em; text-transform: uppercase;
+  letter-spacing: 0; text-transform: uppercase;
   color: var(--text3); margin-bottom: 4px;
 }
 .fund-card-main-value {
@@ -1774,10 +1809,7 @@ input::placeholder, textarea::placeholder { color: var(--text3); opacity: 0.75; 
   letter-spacing: -0.02em; line-height: 1.15;
 }
 .fund-card-main-pct { font-size: 12px; margin-top: 3px; font-family: var(--font-num); }
-.fund-card-sub {
-  display: flex; justify-content: flex-end; gap: 24px;
-  padding-bottom: 2px;
-}
+.fund-card-sub { display: contents; }
 .fund-card-sub-value { font-size: 14px; font-weight: 500; font-family: var(--font-num); }
 .fund-card-footer {
   margin-top: 14px; padding-top: 10px;

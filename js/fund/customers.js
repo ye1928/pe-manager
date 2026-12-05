@@ -44,7 +44,7 @@ function renderCustomerList() {
     return `<div class="customer-row" data-customer-id="${c.id}">
       <div style="flex:1;">
         <div style="font-weight:600;font-size:14px;">${c.name}</div>
-        <div style="font-size:11px;color:var(--text3);">${fundCount} 只基金 · ${c.note || ''}</div>
+        <div style="font-size:12px;color:var(--text3);">${fundCount} 只基金 · ${c.note || ''}</div>
       </div>
       <button class="btn btn-secondary btn-sm" onclick="editCustomer('${c.id}')" style="margin-right:4px;">编辑</button>
       <button class="btn btn-danger btn-sm" onclick="deleteCustomer('${c.id}')">删除</button>

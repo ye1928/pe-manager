@@ -116,9 +116,9 @@ function alertBarHtml() {
       <span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:${a.level === 'danger' ? 'var(--red)' : 'var(--yellow)'};margin-top:6px;flex-shrink:0;"></span>
       <div style="min-width:0;">
         <span style="font-size:12px;font-weight:600;cursor:pointer;color:var(--text);" onclick="openDetail('${a.fundId}')">${a.fundName}</span>
-        <span style="font-size:11px;color:var(--text3);margin-left:6px;">${a.kind}</span>
+        <span style="font-size:12px;color:var(--text3);margin-left:6px;">${a.kind}</span>
         <div style="font-size:12px;color:${color};">${a.text}</div>
-        <div style="font-size:10px;color:var(--text3);">${a.detail}</div>
+        <div style="font-size:11px;color:var(--text3);">${a.detail}</div>
       </div>
     </div>`).join('');
 
@@ -128,8 +128,8 @@ function alertBarHtml() {
         ${icon('alert', 14)} ${alerts.length} 条持仓预警${dangerCount ? `（其中 ${dangerCount} 条严重）` : ''}
       </div>
       <div style="display:flex;gap:6px;">
-        <button class="btn btn-sm btn-secondary" style="font-size:11px;padding:2px 10px;" onclick="openAlertsSetting()">阈值设置</button>
-        <button class="btn btn-sm btn-secondary" style="font-size:11px;padding:2px 10px;" onclick="toggleAlertBar(this)">${alertBarCollapsed ? '展开' : '收起'}</button>
+        <button class="btn btn-sm btn-secondary" style="font-size:12px;padding:2px 10px;" onclick="openAlertsSetting()">阈值设置</button>
+        <button class="btn btn-sm btn-secondary" style="font-size:12px;padding:2px 10px;" onclick="toggleAlertBar(this)">${alertBarCollapsed ? '展开' : '收起'}</button>
       </div>
     </div>
     <div class="alert-bar-body" style="margin-top:6px;${alertBarCollapsed ? 'display:none;' : ''}">${items}</div>

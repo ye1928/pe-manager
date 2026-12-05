@@ -63,28 +63,28 @@ function renderStockList() {
         <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
           <div>
             <div style="font-weight:700;font-size:14px;">${s.name}</div>
-            <div style="font-size:11px;color:var(--text3);margin-top:2px;">${s.code} · ${s.market}</div>
+            <div style="font-size:12px;color:var(--text3);margin-top:2px;">${s.code} · ${s.market}</div>
           </div>
           <div style="text-align:right;">
             <div style="font-size:12px;font-weight:600;">¥${fmt(s.price, 2)}</div>
-            <div style="font-size:11px;color:var(--text3);">成本 ¥${fmt(calc.avgCost, 2)}</div>
+            <div style="font-size:12px;color:var(--text3);">成本 ¥${fmt(calc.avgCost, 2)}</div>
           </div>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px;">
           <div style="text-align:center;padding:6px;background:var(--bg3);border-radius:6px;">
-            <div style="font-size:10px;color:var(--text3);">持仓</div>
+            <div style="font-size:11px;color:var(--text3);">持仓</div>
             <div style="font-size:13px;font-weight:600;">${calc.qty}</div>
           </div>
           <div style="text-align:center;padding:6px;background:var(--bg3);border-radius:6px;">
-            <div style="font-size:10px;color:var(--text3);">市值</div>
+            <div style="font-size:11px;color:var(--text3);">市值</div>
             <div style="font-size:13px;font-weight:600;">${fmtYuan(marketVal)}</div>
           </div>
           <div style="text-align:center;padding:6px;background:var(--bg3);border-radius:6px;">
-            <div style="font-size:10px;color:var(--text3);">浮动</div>
+            <div style="font-size:11px;color:var(--text3);">浮动</div>
             <div style="font-size:13px;font-weight:600;" class="${pnlClass(floatGain)}">${floatGain >= 0 ? '+' : ''}${fmtYuan(floatGain)}</div>
           </div>
         </div>
-        ${calc.qty > 0 ? `<div style="font-size:11px;color:${floatGain >= 0 ? 'var(--red)' : 'var(--green)'};">${floatGain >= 0 ? '+' : ''}${fmtPct(floatPct)}</div>` : ''}
+        ${calc.qty > 0 ? `<div style="font-size:12px;color:${floatGain >= 0 ? 'var(--red)' : 'var(--green)'};">${floatGain >= 0 ? '+' : ''}${fmtPct(floatPct)}</div>` : ''}
         <div style="display:flex;gap:6px;margin-top:8px;">
           <button class="btn btn-success btn-sm" style="flex:1;" data-action="stock-buy" data-stock-id="${s.id}">买入</button>
           <button class="btn btn-secondary btn-sm" style="flex:1;" data-action="stock-sell" data-stock-id="${s.id}" ${calc.qty <= 0 ? 'disabled' : ''}>卖出</button>
@@ -108,7 +108,7 @@ function renderStockList() {
         <td>¥${fmt(t.price, 2)}</td>
         <td>${t.qty}</td>
         <td>${fmtYuan(t.price * t.qty)}</td>
-        <td style="color:var(--text3);font-size:11px;">${t.note || '--'}</td>
+        <td style="color:var(--text3);font-size:12px;">${t.note || '--'}</td>
       </tr>`).join('') + '</tbody></table>';
   }
 }

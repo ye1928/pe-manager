@@ -167,10 +167,10 @@ function renderSourceView(articles) {
     const posCount = sourceArticles.filter(a => a.sentiment === 1).length;
     const negCount = sourceArticles.filter(a => a.sentiment === -1).length;
     const sentimentBadge = posCount > negCount
-      ? `<span style="color:var(--red);font-size:10px;background:var(--red-bg);padding:2px 6px;border-radius:10px;">偏多</span>`
+      ? `<span style="color:var(--red);font-size:11px;background:var(--red-bg);padding:2px 6px;border-radius:10px;">偏多</span>`
       : negCount > posCount
-      ? `<span style="color:var(--green);font-size:10px;background:var(--green-bg);padding:2px 6px;border-radius:10px;">偏空</span>`
-      : `<span style="color:var(--text3);font-size:10px;background:var(--bg4);padding:2px 6px;border-radius:10px;">中性</span>`;
+      ? `<span style="color:var(--green);font-size:11px;background:var(--green-bg);padding:2px 6px;border-radius:10px;">偏空</span>`
+      : `<span style="color:var(--text3);font-size:11px;background:var(--bg4);padding:2px 6px;border-radius:10px;">中性</span>`;
     const urgentCount = sourceArticles.filter(a => {
       if (a.verification?.verified) return false;
       if ((a.relevance || 3) < 4) return false;
@@ -183,7 +183,7 @@ function renderSourceView(articles) {
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <div class="news-source-name">${source}</div>
             ${sentimentBadge}
-            ${urgentCount > 0 ? `<span style="color:var(--yellow);font-size:10px;background:var(--yellow-bg);padding:2px 6px;border-radius:10px;">⏰ ${urgentCount}篇待验证</span>` : ''}
+            ${urgentCount > 0 ? `<span style="color:var(--yellow);font-size:11px;background:var(--yellow-bg);padding:2px 6px;border-radius:10px;">⏰ ${urgentCount}篇待验证</span>` : ''}
           </div>
           <div class="news-source-count" style="margin-top:4px;display:flex;gap:12px;flex-wrap:wrap;">
             <span>${sourceArticles.length}篇文章</span>
@@ -192,7 +192,7 @@ function renderSourceView(articles) {
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;">
-          <span style="color:var(--text3);font-size:11px;">查看</span>
+          <span style="color:var(--text3);font-size:12px;">查看</span>
           <span class="source-toggle-icon">▼</span>
         </div>
       </div>
@@ -235,14 +235,14 @@ function renderArticleCard(a) {
   if (!a.verification?.verified && (a.relevance || 3) >= 4) {
     const daysAgo = Math.floor((Date.now() - new Date(a.date).getTime()) / 86400000);
     if (daysAgo >= 7 && daysAgo < 30) {
-      urgencyBanner = `<div style="background:var(--yellow-bg);border:1px solid var(--yellow-line);border-radius:6px;padding:5px 10px;font-size:11px;color:var(--yellow);margin-bottom:8px;display:flex;align-items:center;gap:5px;">
+      urgencyBanner = `<div style="background:var(--yellow-bg);border:1px solid var(--yellow-line);border-radius:6px;padding:5px 10px;font-size:12px;color:var(--yellow);margin-bottom:8px;display:flex;align-items:center;gap:5px;">
         ⏰ 发布已 <strong>${daysAgo}</strong> 天，高关联文章观点可以验证了
-        <button class="btn btn-sm" style="margin-left:auto;padding:2px 8px;font-size:10px;background:var(--yellow-bg);border:1px solid var(--yellow-line);color:var(--yellow);" onclick="event.stopPropagation();openVerificationModal('${a.id}')">去验证</button>
+        <button class="btn btn-sm" style="margin-left:auto;padding:2px 8px;font-size:11px;background:var(--yellow-bg);border:1px solid var(--yellow-line);color:var(--yellow);" onclick="event.stopPropagation();openVerificationModal('${a.id}')">去验证</button>
       </div>`;
     } else if (daysAgo >= 30) {
-      urgencyBanner = `<div style="background:var(--red-bg);border:1px solid var(--red-line);border-radius:6px;padding:5px 10px;font-size:11px;color:var(--red);margin-bottom:8px;display:flex;align-items:center;gap:5px;">
+      urgencyBanner = `<div style="background:var(--red-bg);border:1px solid var(--red-line);border-radius:6px;padding:5px 10px;font-size:12px;color:var(--red);margin-bottom:8px;display:flex;align-items:center;gap:5px;">
         🔔 发布已 <strong>${daysAgo}</strong> 天，高关联文章长期未验证
-        <button class="btn btn-sm" style="margin-left:auto;padding:2px 8px;font-size:10px;background:var(--red-bg);border:1px solid var(--red-line);color:var(--red);" onclick="event.stopPropagation();openVerificationModal('${a.id}')">去验证</button>
+        <button class="btn btn-sm" style="margin-left:auto;padding:2px 8px;font-size:11px;background:var(--red-bg);border:1px solid var(--red-line);color:var(--red);" onclick="event.stopPropagation();openVerificationModal('${a.id}')">去验证</button>
       </div>`;
     }
   }
@@ -261,7 +261,7 @@ function renderArticleCard(a) {
     </div>
     <div class="news-article-meta">
       <span>📅 ${a.date}</span>
-      <span class="${sentimentClass[a.sentiment + ''] || ''}" style="padding:1px 6px;border-radius:10px;font-size:10px;">
+      <span class="${sentimentClass[a.sentiment + ''] || ''}" style="padding:1px 6px;border-radius:10px;font-size:11px;">
         ${sentimentLabels[a.sentiment + ''] || '⚪ 中性'}
       </span>
       ${a.related ? `<span>🔗 ${a.related}</span>` : ''}
@@ -437,7 +437,7 @@ function openArticleDetail(articleId) {
       <div class="info-grid">
         <div class="info-item">
           <div class="info-label">行情关联度</div>
-          <div class="info-value">${getRelevanceDots(article.relevance || 3)} <span style="font-size:11px;color:var(--text3);margin-left:8px;">${article.relevance || 3}/5</span></div>
+          <div class="info-value">${getRelevanceDots(article.relevance || 3)} <span style="font-size:12px;color:var(--text3);margin-left:8px;">${article.relevance || 3}/5</span></div>
         </div>
         <div class="info-item">
           <div class="info-label">情感倾向</div>
@@ -501,7 +501,7 @@ function renderVerificationSection(article) {
       <div style="font-size:24px;">${r.icon}</div>
       <div style="flex:1;">
         <div style="font-weight:600;color:var(--text);">${r.label}</div>
-        <div style="font-size:11px;color:var(--text3);margin-top:4px;">
+        <div style="font-size:12px;color:var(--text3);margin-top:4px;">
           验证日期：${v.date || '未记录'} ${v.notes ? '· ' + v.notes : ''}
         </div>
       </div>
@@ -520,7 +520,7 @@ function openVerificationModal(articleId) {
 
   document.getElementById('verification-original-point').innerHTML = `
     <div style="background:var(--bg3);border-radius:8px;padding:12px;font-size:12px;">
-      <div style="font-size:11px;color:var(--text3);margin-bottom:6px;">📌 原文核心观点</div>
+      <div style="font-size:12px;color:var(--text3);margin-bottom:6px;">📌 原文核心观点</div>
       <div style="color:var(--text2);line-height:1.6;">${article.summary || article.title}</div>
     </div>
   `;
@@ -634,9 +634,9 @@ function renderNewsStats() {
     const rankEmoji = idx === 0 && s.verified >= 2 ? '🥇' :
                       idx === 1 && s.verified >= 2 ? '🥈' :
                       idx === 2 && s.verified >= 2 ? '🥉' : (idx + 1) + '.';
-    const sentimentText = s.posCount > s.negCount ? `<span style="color:var(--red);font-size:10px;">偏多 +${s.posCount}</span>` :
-                          s.negCount > s.posCount ? `<span style="color:var(--green);font-size:10px;">偏空 -${s.negCount}</span>` :
-                          `<span style="color:var(--text3);font-size:10px;">中性</span>`;
+    const sentimentText = s.posCount > s.negCount ? `<span style="color:var(--red);font-size:11px;">偏多 +${s.posCount}</span>` :
+                          s.negCount > s.posCount ? `<span style="color:var(--green);font-size:11px;">偏空 -${s.negCount}</span>` :
+                          `<span style="color:var(--text3);font-size:11px;">中性</span>`;
     const highRelPct = s.total > 0 ? Math.round(s.highRelevance / s.total * 100) : 0;
     const progressBar = s.verified >= 1 ? `
       <div style="height:4px;background:var(--bg4);border-radius:2px;margin-top:4px;overflow:hidden;">
@@ -646,19 +646,19 @@ function renderNewsStats() {
       <td style="font-size:13px;font-weight:600;padding:10px 6px;">${rankEmoji}</td>
       <td style="padding:10px 6px;">
         <div style="font-weight:600;font-size:13px;">${src}</div>
-        <div style="font-size:10px;color:var(--text3);margin-top:2px;">${s.total}篇 · 高关联 ${highRelPct}%</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:2px;">${s.total}篇 · 高关联 ${highRelPct}%</div>
       </td>
       <td style="padding:10px 6px;text-align:center;">
         <div style="font-size:16px;font-weight:700;color:${accColor};">${accRate}</div>
         ${progressBar}
-        <div style="font-size:10px;color:var(--text3);margin-top:3px;">${s.verified}篇已验证</div>
+        <div style="font-size:11px;color:var(--text3);margin-top:3px;">${s.verified}篇已验证</div>
       </td>
       <td style="padding:10px 6px;text-align:center;">
-        ${s.verified >= 1 ? `<span style="color:var(--green);font-size:11px;">✅${s.correct}</span>
-          <span style="color:var(--text3);margin:0 3px;font-size:11px;">/</span>
-          <span style="color:var(--red);font-size:11px;">❌${s.wrong}</span>
-          ${s.partial > 0 ? `<span style="color:var(--yellow);font-size:11px;"> ⚠️${s.partial}</span>` : ''}`
-          : `<span style="color:var(--text3);font-size:11px;">待跟踪</span>`}
+        ${s.verified >= 1 ? `<span style="color:var(--green);font-size:12px;">✅${s.correct}</span>
+          <span style="color:var(--text3);margin:0 3px;font-size:12px;">/</span>
+          <span style="color:var(--red);font-size:12px;">❌${s.wrong}</span>
+          ${s.partial > 0 ? `<span style="color:var(--yellow);font-size:12px;"> ⚠️${s.partial}</span>` : ''}`
+          : `<span style="color:var(--text3);font-size:12px;">待跟踪</span>`}
       </td>
       <td style="padding:10px 6px;text-align:center;">${sentimentText}</td>
     </tr>`;
@@ -692,17 +692,17 @@ function renderNewsStats() {
       <div class="info-item">
         <div class="info-label">🔴 负面（看空）观点</div>
         <div class="info-value" style="color:var(--red);">${sentimentCount['-1'] || 0}</div>
-        <div style="font-size:10px;color:var(--text3);">占比 ${totalArticles ? Math.round(sentimentCount['-1']/totalArticles*100) : 0}%</div>
+        <div style="font-size:11px;color:var(--text3);">占比 ${totalArticles ? Math.round(sentimentCount['-1']/totalArticles*100) : 0}%</div>
       </div>
       <div class="info-item">
         <div class="info-label">⚪ 中性观点</div>
         <div class="info-value">${sentimentCount['0'] || 0}</div>
-        <div style="font-size:10px;color:var(--text3);">占比 ${totalArticles ? Math.round(sentimentCount['0']/totalArticles*100) : 0}%</div>
+        <div style="font-size:11px;color:var(--text3);">占比 ${totalArticles ? Math.round(sentimentCount['0']/totalArticles*100) : 0}%</div>
       </div>
       <div class="info-item">
         <div class="info-label">🟢 正面（看多）观点</div>
         <div class="info-value" style="color:var(--green);">${sentimentCount['1'] || 0}</div>
-        <div style="font-size:10px;color:var(--text3);">占比 ${totalArticles ? Math.round(sentimentCount['1']/totalArticles*100) : 0}%</div>
+        <div style="font-size:11px;color:var(--text3);">占比 ${totalArticles ? Math.round(sentimentCount['1']/totalArticles*100) : 0}%</div>
       </div>
     </div>
 
@@ -710,7 +710,7 @@ function renderNewsStats() {
     <div class="card" style="margin-bottom:16px;">
       <div class="card-header">
         <div class="card-title">来源观点准确率排行榜</div>
-        <div style="font-size:11px;color:var(--text3);">基于你的验证记录自动计算 · 需≥2篇已验证才参与排名</div>
+        <div style="font-size:12px;color:var(--text3);">基于你的验证记录自动计算 · 需≥2篇已验证才参与排名</div>
       </div>
       <div class="table-wrap">
         <table>
@@ -726,7 +726,7 @@ function renderNewsStats() {
           <tbody>${rankRows}</tbody>
         </table>
       </div>
-      <div class="alert-box" style="margin-top:12px;font-size:11px;">
+      <div class="alert-box" style="margin-top:12px;font-size:12px;">
         💡 <strong>使用建议：</strong>积累≥5篇文章 + 持续验证观点，准确率排行会越来越准，帮你识别哪些来源值得重点关注
       </div>
     </div>

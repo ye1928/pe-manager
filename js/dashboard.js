@@ -143,7 +143,7 @@ function renderDashboard() {
           <div class="dash-stat-sub">
             基金 ${fmtWan(fundAssets)}<br>股票 ${fmtWan(stockAssets)}<br>期货 ${fmtWan(futuresAssets)}
           </div>
-          <div style="font-size:11px;color:var(--text3);margin-top:8px;">点击查看资产配置 →</div>
+          <div style="font-size:12px;color:var(--text3);margin-top:8px;">点击查看资产配置 →</div>
         </div>
       </div>
 
@@ -155,7 +155,7 @@ function renderDashboard() {
             ${netGain >= 0 ? '+' : ''}${fmtWan(netGain)}
           </div>
           <div class="dash-stat-sub">浮动 ${fmtWan(totalFloating)}<br>已实现 ${fmtWan(totalRealized)}</div>
-          <div style="font-size:11px;color:var(--text3);margin-top:8px;">点击查看收益归因 →</div>
+          <div style="font-size:12px;color:var(--text3);margin-top:8px;">点击查看收益归因 →</div>
         </div>
       </div>
 
@@ -165,7 +165,7 @@ function renderDashboard() {
           <div class="dash-stat-label">基金资产</div>
           <div class="dash-stat-value">¥${fmtWan(fundAssets)}</div>
           <div class="dash-stat-sub">持仓 ${holdingFunds.length} 只基金<br>总投入 ${fmtWan(totalInvested)}</div>
-          <div style="font-size:11px;color:var(--text3);margin-top:8px;">点击查看已投基金 →</div>
+          <div style="font-size:12px;color:var(--text3);margin-top:8px;">点击查看已投基金 →</div>
         </div>
       </div>
     </div>
@@ -178,7 +178,7 @@ function renderDashboard() {
           <div class="dash-stat-label">股票资产</div>
           <div class="dash-stat-value">¥${fmtWan(stockAssets)}</div>
           <div class="dash-stat-sub">持仓 ${holdingStocks.length} 只股票</div>
-          <div style="font-size:11px;color:var(--text3);margin-top:8px;">点击查看股票池 →</div>
+          <div style="font-size:12px;color:var(--text3);margin-top:8px;">点击查看股票池 →</div>
         </div>
       </div>
 
@@ -188,7 +188,7 @@ function renderDashboard() {
           <div class="dash-stat-label">期货资产</div>
           <div class="dash-stat-value">¥${fmtWan(futuresAssets)}</div>
           <div class="dash-stat-sub">持仓 ${holdingFutures.length} 个品种</div>
-          <div style="font-size:11px;color:var(--text3);margin-top:8px;">点击查看期货持仓 →</div>
+          <div style="font-size:12px;color:var(--text3);margin-top:8px;">点击查看期货持仓 →</div>
         </div>
       </div>
 
@@ -198,7 +198,7 @@ function renderDashboard() {
           <div class="dash-stat-label">投资知识库</div>
           <div class="dash-stat-value">${knowledgeCount}<span class="dash-stat-unit"> 条</span></div>
           <div class="dash-stat-sub">投资理念 · 交易策略</div>
-          <div style="font-size:11px;color:var(--text3);margin-top:8px;">点击查看知识库 →</div>
+          <div style="font-size:12px;color:var(--text3);margin-top:8px;">点击查看知识库 →</div>
         </div>
       </div>
     </div>

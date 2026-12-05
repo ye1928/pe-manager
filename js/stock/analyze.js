@@ -107,7 +107,7 @@ function renderAnalysisResult(stock, result) {
     .replace(/<br>\s*-/g, '<br>•');
 
   html += `
-    <div style="margin-top:20px;padding:12px;background:var(--bg2);border-radius:8px;font-size:11px;color:var(--text3);display:flex;justify-content:space-between;align-items:center;">
+    <div style="margin-top:20px;padding:12px;background:var(--bg2);border-radius:8px;font-size:12px;color:var(--text3);display:flex;justify-content:space-between;align-items:center;">
       <span>模型：${result.model} · ${new Date(result.timestamp).toLocaleString("zh-CN")}</span>
       <button class="btn btn-secondary btn-sm" onclick="closeAIAnalysis()">关闭</button>
     </div>

@@ -202,21 +202,21 @@ function renderContribution() {
     const sharpeColor = sharpeChange > 0.1 ? 'var(--green)' : sharpeChange < -0.1 ? 'var(--red)' : 'var(--text2)';
 
     document.getElementById('contrib-summary').innerHTML = `
-      <div class="card" style="text-align:center;padding:14px;">
-        <div style="font-size:11px;color:var(--text3);margin-bottom:6px;">加入前平均相关</div>
-        <div style="font-size:18px;font-weight:700;color:var(--text1);">${avgCorrBefore !== null ? avgCorrBefore.toFixed(3) : '—'}</div>
+      <div class="stat-card">
+        <div class="stat-label">加入前平均相关</div>
+        <div class="stat-value" style="font-size:20px;">${avgCorrBefore !== null ? avgCorrBefore.toFixed(3) : '—'}</div>
       </div>
-      <div class="card" style="text-align:center;padding:14px;">
-        <div style="font-size:11px;color:var(--text3);margin-bottom:6px;">加入后平均相关</div>
-        <div style="font-size:18px;font-weight:700;color:var(--text1);">${avgCorrAfter !== null ? avgCorrAfter.toFixed(3) : '—'}</div>
+      <div class="stat-card">
+        <div class="stat-label">加入后平均相关</div>
+        <div class="stat-value" style="font-size:20px;">${avgCorrAfter !== null ? avgCorrAfter.toFixed(3) : '—'}</div>
       </div>
-      <div class="card" style="text-align:center;padding:14px;">
-        <div style="font-size:11px;color:var(--text3);margin-bottom:6px;">相关性变化</div>
-        <div style="font-size:18px;font-weight:700;color:${corrColor};">${corrArrow} ${corrChange >= 0 ? '+' : ''}${corrChange.toFixed(3)}</div>
+      <div class="stat-card">
+        <div class="stat-label">相关性变化</div>
+        <div class="stat-value" style="font-size:20px;color:${corrColor};">${corrArrow} ${corrChange >= 0 ? '+' : ''}${corrChange.toFixed(3)}</div>
       </div>
-      <div class="card" style="text-align:center;padding:14px;">
-        <div style="font-size:11px;color:var(--text3);margin-bottom:6px;">夏普变化</div>
-        <div style="font-size:18px;font-weight:700;color:${sharpeColor};">${sharpeChange !== null ? (sharpeChange >= 0 ? '+' : '') + sharpeChange.toFixed(3) : '—'}</div>
+      <div class="stat-card">
+        <div class="stat-label">夏普变化</div>
+        <div class="stat-value" style="font-size:20px;color:${sharpeColor};">${sharpeChange !== null ? (sharpeChange >= 0 ? '+' : '') + sharpeChange.toFixed(3) : '—'}</div>
       </div>
     `;
 
@@ -230,10 +230,10 @@ function renderContribution() {
         const v = result.corr[hid][candId];
         const disp = v !== null ? v.toFixed(3) : '—';
         const c = v !== null ? (v > 0 ? 'var(--red)' : 'var(--green)') : 'var(--text3)';
-        corrDetail += `<div>📌 ${hf?.name || hid}：<b style="color:${c};">${disp}</b>${v !== null ? (Math.abs(v) > 0.7 ? ' <span style="color:var(--orange);font-size:11px;">⚠️ 高相关</span>' : '') : ''}</div>`;
+        corrDetail += `<div>📌 ${hf?.name || hid}：<b style="color:${c};">${disp}</b>${v !== null ? (Math.abs(v) > 0.7 ? ' <span style="color:var(--orange);font-size:12px;">⚠️ 高相关</span>' : '') : ''}</div>`;
       }
     });
-    corrDetail += `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border);font-size:11px;color:var(--text3);">💡 相关性越低，分散化效果越好。建议候选基金与持仓平均相关 < 0.5。</div>`;
+    corrDetail += `<div style="margin-top:10px;padding-top:8px;border-top:1px solid var(--border);font-size:12px;color:var(--text3);">💡 相关性越低，分散化效果越好。建议候选基金与持仓平均相关 < 0.5。</div>`;
     document.getElementById('contrib-corr-detail').innerHTML = corrDetail;
 
     // 绩效详情
@@ -242,7 +242,7 @@ function renderContribution() {
       const candName = candFund?.name || candId;
       perfDetail = `
         <table style="width:100%;font-size:12px;border-collapse:collapse;">
-          <tr style="color:var(--text3);font-size:11px;">
+          <tr style="color:var(--text3);font-size:12px;">
             <th style="text-align:left;padding:4px 8px;">指标</th>
             <th style="text-align:center;padding:4px 8px;">原组合</th>
             <th style="text-align:center;padding:4px 8px;">+ ${candName}</th>
@@ -267,7 +267,7 @@ function renderContribution() {
             <td style="text-align:center;padding:4px 8px;color:var(--text3);">${(perfCandidate.maxDD * 100).toFixed(1)}%</td>
           </tr>
         </table>
-        <div style="margin-top:10px;padding:8px;background:var(--bg2);border-radius:6px;font-size:11px;color:var(--text3);line-height:1.6;">
+        <div style="margin-top:10px;padding:8px;background:var(--bg2);border-radius:6px;font-size:12px;color:var(--text3);line-height:1.6;">
           💡 解读：夏普比率上升 = 风险调整后收益改善；最大回撤下降 = 组合更稳健。
           ${perfAfter.sharpe > perfBefore.sharpe ? '✅ 加入后夏普上升，建议纳入组合。' : '⚠️ 加入后夏普下降，需谨慎评估。'}
         </div>

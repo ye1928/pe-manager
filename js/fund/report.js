@@ -52,7 +52,7 @@ function rptRow(label, value, note, cls) {
   return `<tr>
     <td style="padding:7px 10px;border-bottom:1px solid #eef2f7;font-size:12px;color:#475569;">${label}</td>
     <td style="padding:7px 10px;border-bottom:1px solid #eef2f7;font-size:13px;font-weight:600;text-align:right;${cls ? `color:${cls};` : 'color:#0f172a;'}">${value}</td>
-    <td style="padding:7px 10px;border-bottom:1px solid #eef2f7;font-size:10px;color:#94a3b8;">${note || ''}</td>
+    <td style="padding:7px 10px;border-bottom:1px solid #eef2f7;font-size:11px;color:#94a3b8;">${note || ''}</td>
   </tr>`;
 }
 
@@ -107,13 +107,13 @@ function buildFundReportHtml(fund) {
   body { margin:0; padding:32px 28px; font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif; color:#0f172a; background:#f8fafc; }
   .page { max-width:760px; margin:0 auto; background:#fff; border-radius:12px; padding:28px 30px 34px; box-shadow:0 1px 3px rgba(15,23,42,0.08); }
   h1 { font-size:20px; margin:0 0 4px; font-weight:600; }
-  .sub { font-size:11px; color:#94a3b8; }
+  .sub { font-size:12px; color:#94a3b8; }
   .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin:18px 0 22px; }
   .cell { background:#f8fafc; border-radius:8px; padding:10px 12px; }
-  .cell .k { font-size:10px; color:#94a3b8; }
+  .cell .k { font-size:11px; color:#94a3b8; }
   .cell .v { font-size:15px; font-weight:600; margin-top:2px; }
   .sec { font-size:13px; font-weight:600; margin:22px 0 10px; padding-bottom:6px; border-bottom:1px solid #eef2f7; }
-  .note { font-size:10px; color:#94a3b8; line-height:1.8; margin-top:22px; padding-top:12px; border-top:1px solid #eef2f7; }
+  .note { font-size:11px; color:#94a3b8; line-height:1.8; margin-top:22px; padding-top:12px; border-top:1px solid #eef2f7; }
   .commentary { font-size:12px; line-height:1.9; color:#334155; }
   .commentary b { color:#0f172a; }
   .toolbar { max-width:760px; margin:0 auto 14px; display:flex; gap:8px; justify-content:flex-end; }
@@ -142,7 +142,7 @@ function buildFundReportHtml(fund) {
 
     <div class="grid">
       <div class="cell"><div class="k">合计投入本金</div><div class="v">${fmtWan(c.totalCost)}</div></div>
-      <div class="cell"><div class="k">最新净值</div><div class="v">${latestNav ? fmt(latestNav, 4) : '--'}<span style="font-size:10px;color:#94a3b8;font-weight:400;"> ${fund.navDate || ''}</span></div></div>
+      <div class="cell"><div class="k">最新净值</div><div class="v">${latestNav ? fmt(latestNav, 4) : '--'}<span style="font-size:11px;color:#94a3b8;font-weight:400;"> ${fund.navDate || ''}</span></div></div>
       <div class="cell"><div class="k">净盈亏</div><div class="v" style="color:${c.netGain >= 0 ? '#ef4444' : '#10b981'};">${c.netGain >= 0 ? '+' : ''}${fmtWan(c.netGain)}</div></div>
     </div>
 

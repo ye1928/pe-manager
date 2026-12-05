@@ -93,7 +93,7 @@ function renderMonthlyHeatmap() {
 
   const yearBtns = ['all', ...years].map(y => {
     const on = hmYear === y;
-    return `<button class="btn btn-sm ${on ? 'btn-primary' : 'btn-secondary'}" style="font-size:11px;padding:3px 10px;"
+    return `<button class="btn btn-sm ${on ? 'btn-primary' : 'btn-secondary'}" style="font-size:12px;padding:3px 10px;"
       onclick="hmSetYear('${y}')">${y === 'all' ? '全部' : y + '年'}</button>`;
   }).join('');
 
@@ -103,21 +103,21 @@ function renderMonthlyHeatmap() {
     <th style="position:sticky;left:0;background:var(--bg2);z-index:1;border-bottom:1px solid var(--border);"></th>
     ${shownYears.map(y => {
       const cnt = shownMonths.filter(m => m.startsWith(y)).length;
-      return `<th colspan="${cnt}" style="padding:4px 6px;border-bottom:1px solid var(--border);border-left:1px solid var(--border);font-size:10px;font-weight:600;color:var(--text2);text-align:center;white-space:nowrap;">${y} 年</th>`;
+      return `<th colspan="${cnt}" style="padding:4px 6px;border-bottom:1px solid var(--border);border-left:1px solid var(--border);font-size:11px;font-weight:600;color:var(--text2);text-align:center;white-space:nowrap;">${y} 年</th>`;
     }).join('')}
-    <th colspan="3" style="padding:4px 6px;border-bottom:1px solid var(--border);border-left:1px solid var(--border);font-size:10px;font-weight:600;color:var(--text2);text-align:center;">汇总</th>
+    <th colspan="3" style="padding:4px 6px;border-bottom:1px solid var(--border);border-left:1px solid var(--border);font-size:11px;font-weight:600;color:var(--text2);text-align:center;">汇总</th>
   </tr>`;
 
   const head = yearRow + `<tr>
-    <th style="padding:6px 8px;border-bottom:1px solid var(--border);font-size:11px;text-align:left;position:sticky;left:0;background:var(--bg2);z-index:1;">基金</th>
+    <th style="padding:6px 8px;border-bottom:1px solid var(--border);font-size:12px;text-align:left;position:sticky;left:0;background:var(--bg2);z-index:1;">基金</th>
     ${shownMonths.map((m, i) => {
       const [, mm] = m.split('-');
       const isYearStart = i === 0 || m.slice(0, 4) !== shownMonths[i - 1].slice(0, 4);
-      return `<th style="padding:6px 4px;border-bottom:1px solid var(--border);font-size:10px;font-weight:500;color:var(--text3);text-align:center;white-space:nowrap;${isYearStart ? 'border-left:1px solid var(--border);' : ''}">${mm}月</th>`;
+      return `<th style="padding:6px 4px;border-bottom:1px solid var(--border);font-size:11px;font-weight:500;color:var(--text3);text-align:center;white-space:nowrap;${isYearStart ? 'border-left:1px solid var(--border);' : ''}">${mm}月</th>`;
     }).join('')}
-    <th style="padding:6px 8px;border-bottom:1px solid var(--border);font-size:11px;text-align:right;white-space:nowrap;border-left:1px solid var(--border);">年度</th>
-    <th style="padding:6px 8px;border-bottom:1px solid var(--border);font-size:11px;text-align:right;white-space:nowrap;">最佳</th>
-    <th style="padding:6px 8px;border-bottom:1px solid var(--border);font-size:11px;text-align:right;white-space:nowrap;">最差</th>
+    <th style="padding:6px 8px;border-bottom:1px solid var(--border);font-size:12px;text-align:right;white-space:nowrap;border-left:1px solid var(--border);">年度</th>
+    <th style="padding:6px 8px;border-bottom:1px solid var(--border);font-size:12px;text-align:right;white-space:nowrap;">最佳</th>
+    <th style="padding:6px 8px;border-bottom:1px solid var(--border);font-size:12px;text-align:right;white-space:nowrap;">最差</th>
   </tr>`;
 
   // 只有一年的数据时，年度列就是该年收益
@@ -133,7 +133,7 @@ function renderMonthlyHeatmap() {
       const txt = v == null ? '' : (v >= 0 ? '+' : '') + (v * 100).toFixed(1);
       const isYearStart = i === 0 || m.slice(0, 4) !== shownMonths[i - 1].slice(0, 4);
       return `<td title="${m}：${v == null ? '无数据' : (v * 100).toFixed(2) + '%'}"
-        style="padding:6px 4px;border-bottom:1px solid var(--border);font-size:11px;text-align:center;white-space:nowrap;
+        style="padding:6px 4px;border-bottom:1px solid var(--border);font-size:12px;text-align:center;white-space:nowrap;
         background:${hmColor(v)};color:${hmTextColor(v)};font-variant-numeric:tabular-nums;${isYearStart ? 'border-left:1px solid var(--border);' : ''}">${txt}</td>`;
     }).join('');
 
@@ -165,8 +165,8 @@ function renderMonthlyHeatmap() {
       </td>
       ${cells}
       <td style="padding:6px 8px;border-bottom:1px solid var(--border);font-size:12px;text-align:right;white-space:nowrap;border-left:1px solid var(--border);">${yearCell}</td>
-      <td style="padding:6px 8px;border-bottom:1px solid var(--border);font-size:11px;text-align:right;white-space:nowrap;color:var(--red);">${best == null ? '--' : '+' + (best * 100).toFixed(1) + '%'}</td>
-      <td style="padding:6px 8px;border-bottom:1px solid var(--border);font-size:11px;text-align:right;white-space:nowrap;color:var(--green);">${worst == null ? '--' : (worst * 100).toFixed(1) + '%'}</td>
+      <td style="padding:6px 8px;border-bottom:1px solid var(--border);font-size:12px;text-align:right;white-space:nowrap;color:var(--red);">${best == null ? '--' : '+' + (best * 100).toFixed(1) + '%'}</td>
+      <td style="padding:6px 8px;border-bottom:1px solid var(--border);font-size:12px;text-align:right;white-space:nowrap;color:var(--green);">${worst == null ? '--' : (worst * 100).toFixed(1) + '%'}</td>
     </tr>`;
   }).join('');
 
@@ -179,11 +179,11 @@ function renderMonthlyHeatmap() {
   host.innerHTML = `
     <div class="card-header" style="padding-bottom:0;">
       <div class="card-title">月度收益热力图</div>
-      <div style="font-size:11px;color:var(--text3);">红=上涨 绿=下跌 · 颜色越深幅度越大 · 悬停看精确值</div>
+      <div style="font-size:12px;color:var(--text3);">红=上涨 绿=下跌 · 颜色越深幅度越大 · 悬停看精确值</div>
     </div>
     <div style="display:flex;gap:6px;align-items:center;padding:12px;flex-wrap:wrap;">
       ${yearBtns}
-      <span style="font-size:11px;color:var(--text3);margin-left:12px;">
+      <span style="font-size:12px;color:var(--text3);margin-left:12px;">
         共 ${allVals.length} 个「基金×月份」观测，上涨 ${winCount} 个，胜率 <b style="color:${winCount / (allVals.length || 1) >= 0.5 ? 'var(--red)' : 'var(--green)'};">${winRate}%</b>
       </span>
     </div>
@@ -193,7 +193,7 @@ function renderMonthlyHeatmap() {
         <tbody>${body}</tbody>
       </table>
     </div>
-    <div style="padding:0 12px 12px;font-size:10px;color:var(--text3);line-height:1.7;">
+    <div style="padding:0 12px 12px;font-size:11px;color:var(--text3);line-height:1.7;">
       * 月度收益 = 当月末累计净值 ÷ 上月末累计净值 − 1，已含期间分红再投效果。<br>
       * 首月无上月基准故留空；某月无净值记录则该格为空，不计入胜率。<br>
       * 年度列：选定年份时为该自然年收益；「全部」时为区间内各月收益连乘结果。

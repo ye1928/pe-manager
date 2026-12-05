@@ -62,8 +62,8 @@ function renderCalendarMonth(year, month) {
     const isWeekend = (startPad + d - 1) % 7 >= 5;
     gridHtml += `<div style="min-height:70px;background:${isToday ? 'var(--accent-soft)' : 'var(--bg2)'};border:1px solid ${isToday ? 'var(--accent-line)' : 'var(--border)'};border-radius:8px;padding:6px;">
       <div style="font-size:12px;font-weight:${isToday ? '700' : '400'};color:${isToday ? 'var(--accent)' : isWeekend ? 'var(--text3)' : 'var(--text)'};margin-bottom:3px;">${d}</div>
-      ${dayEvents.map(e => `<div data-action="cal-event-detail" data-event-id="${e.id}" onclick="event.stopPropagation();showCalEventDetail('${e.id}')" style="font-size:10px;background:${e.color || 'var(--accent)'};color:white;border-radius:3px;padding:2px 4px;margin-bottom:2px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${e.title}">${e.title}</div>`).join('')}
-      <button data-action="add-cal-event" data-date="${dateStr}" onclick="openAddCalEvent('${dateStr}')" style="width:100%;margin-top:2px;background:none;border:1px dashed var(--border);border-radius:3px;color:var(--text3);font-size:10px;padding:1px 2px;cursor:pointer;opacity:0;">+</button>
+      ${dayEvents.map(e => `<div data-action="cal-event-detail" data-event-id="${e.id}" onclick="event.stopPropagation();showCalEventDetail('${e.id}')" style="font-size:11px;background:${e.color || 'var(--accent)'};color:white;border-radius:3px;padding:2px 4px;margin-bottom:2px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${e.title}">${e.title}</div>`).join('')}
+      <button data-action="add-cal-event" data-date="${dateStr}" onclick="openAddCalEvent('${dateStr}')" style="width:100%;margin-top:2px;background:none;border:1px dashed var(--border);border-radius:3px;color:var(--text3);font-size:11px;padding:1px 2px;cursor:pointer;opacity:0;">+</button>
     </div>`;
   }
 
@@ -74,7 +74,7 @@ function renderCalendarMonth(year, month) {
           <div style="width:8px;height:8px;border-radius:50%;background:${e.color || 'var(--accent)'};flex-shrink:0;"></div>
           <div style="font-size:12px;">${e.title}</div>
         </div>
-        <div style="font-size:11px;color:var(--text3);">${e.date}</div>
+        <div style="font-size:12px;color:var(--text3);">${e.date}</div>
       </div>`).join('')
     : `<div style="color:var(--text3);font-size:12px;text-align:center;padding:16px;">暂无近期事件</div>`;
 
@@ -85,7 +85,7 @@ function renderCalendarMonth(year, month) {
       <button class="btn btn-secondary btn-sm" onclick="renderCalendarMonth(${nextY},${nextM})">下月 →</button>
     </div>
     <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:8px;">
-      ${['周一','周二','周三','周四','周五','周六','周日'].map(d => `<div style="text-align:center;font-size:11px;color:var(--text3);font-weight:600;padding:6px 0;">${d}</div>`).join('')}
+      ${['周一','周二','周三','周四','周五','周六','周日'].map(d => `<div style="text-align:center;font-size:12px;color:var(--text3);font-weight:600;padding:6px 0;">${d}</div>`).join('')}
     </div>
     <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">
       ${gridHtml}

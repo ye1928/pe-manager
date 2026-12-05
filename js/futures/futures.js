@@ -76,28 +76,28 @@ function renderFuturesList() {
         <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
           <div>
             <div style="font-weight:700;font-size:14px;">${f.name}</div>
-            <div style="font-size:11px;color:var(--text3);margin-top:2px;">${f.code} · ×${f.multiplier || 1} · <span style="color:${dirColor};font-weight:600;">${dirLabel}</span></div>
+            <div style="font-size:12px;color:var(--text3);margin-top:2px;">${f.code} · ×${f.multiplier || 1} · <span style="color:${dirColor};font-weight:600;">${dirLabel}</span></div>
           </div>
           <div style="text-align:right;">
             <div style="font-size:12px;font-weight:600;">¥${fmt(f.price || 0, 2)}</div>
-            <div style="font-size:11px;color:var(--text3);">保证金率 ${f.marginRate || 10}%</div>
+            <div style="font-size:12px;color:var(--text3);">保证金率 ${f.marginRate || 10}%</div>
           </div>
         </div>
         <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px;">
           <div style="text-align:center;padding:6px;background:var(--bg3);border-radius:6px;">
-            <div style="font-size:10px;color:var(--text3);">持仓</div>
+            <div style="font-size:11px;color:var(--text3);">持仓</div>
             <div style="font-size:13px;font-weight:600;">${calc.qty}手</div>
           </div>
           <div style="text-align:center;padding:6px;background:var(--bg3);border-radius:6px;">
-            <div style="font-size:10px;color:var(--text3);">保证金</div>
+            <div style="font-size:11px;color:var(--text3);">保证金</div>
             <div style="font-size:13px;font-weight:600;">${fmtYuan(calc.margin)}</div>
           </div>
           <div style="text-align:center;padding:6px;background:var(--bg3);border-radius:6px;">
-            <div style="font-size:10px;color:var(--text3);">浮动</div>
+            <div style="font-size:11px;color:var(--text3);">浮动</div>
             <div style="font-size:13px;font-weight:600;" class="${pnlClass(calc.floatGain)}">${calc.floatGain >= 0 ? '+' : ''}${fmtYuan(calc.floatGain)}</div>
           </div>
         </div>
-        ${calc.qty > 0 ? `<div style="font-size:11px;color:${calc.floatGain >= 0 ? 'var(--red)' : 'var(--green)'};">开仓均价 ¥${fmt(calc.avgCost, 2)}</div>` : ''}
+        ${calc.qty > 0 ? `<div style="font-size:12px;color:${calc.floatGain >= 0 ? 'var(--red)' : 'var(--green)'};">开仓均价 ¥${fmt(calc.avgCost, 2)}</div>` : ''}
         <div style="display:flex;gap:6px;margin-top:8px;">
           <button class="btn btn-success btn-sm" style="flex:1;" data-action="futures-open" data-futures-id="${f.id}">开仓</button>
           <button class="btn btn-secondary btn-sm" style="flex:1;" data-action="futures-close" data-futures-id="${f.id}" ${calc.qty <= 0 ? 'disabled' : ''}>平仓</button>
@@ -125,7 +125,7 @@ function renderFuturesList() {
           <td>¥${fmt(t.price, 2)}</td>
           <td>${t.qty}</td>
           <td>${fmtYuan(t.price * t.qty * m)}</td>
-          <td style="color:var(--text3);font-size:11px;">${t.note || '--'}</td>
+          <td style="color:var(--text3);font-size:12px;">${t.note || '--'}</td>
         </tr>`;
       }).join('') + '</tbody></table>';
   }

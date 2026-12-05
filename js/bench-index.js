@@ -137,12 +137,12 @@ function renderBenchManager() {
       <td style="padding:6px 8px;border-bottom:1px solid var(--border);color:var(--text3);">${b.points[0]?.date || ''} ~ ${b.points[b.points.length - 1]?.date || ''}</td>
       <td style="padding:6px 8px;border-bottom:1px solid var(--border);color:var(--text3);">${b.source === 'proxy' ? '代理拉取' : '手工导入'}</td>
       <td style="padding:6px 8px;border-bottom:1px solid var(--border);text-align:right;">
-        <button class="btn btn-sm btn-secondary" style="color:var(--red);padding:2px 8px;font-size:11px;" onclick="onDeleteBench('${b.id}')">删除</button>
+        <button class="btn btn-sm btn-secondary" style="color:var(--red);padding:2px 8px;font-size:12px;" onclick="onDeleteBench('${b.id}')">删除</button>
       </td>
     </tr>`).join('');
 
   const presets = BENCH_PRESETS.map(p => `
-    <button class="btn btn-sm btn-secondary" style="margin:0 6px 6px 0;font-size:11px;"
+    <button class="btn btn-sm btn-secondary" style="margin:0 6px 6px 0;font-size:12px;"
       onclick="onFetchBench('${p.secid}','${p.name}')">↓ ${p.name}</button>`).join('');
 
   box.innerHTML = `
@@ -153,7 +153,7 @@ function renderBenchManager() {
 
     <div class="section-title" style="margin-top:0;">已存基准（${saved.length}）</div>
     ${saved.length ? `<div style="overflow-x:auto;margin-bottom:16px;"><table style="width:100%;border-collapse:collapse;font-size:12px;">
-      <thead><tr style="text-align:left;color:var(--text3);font-size:11px;">
+      <thead><tr style="text-align:left;color:var(--text3);font-size:12px;">
         <th style="padding:6px 8px;border-bottom:1px solid var(--border);">名称</th>
         <th style="padding:6px 8px;border-bottom:1px solid var(--border);">数据量</th>
         <th style="padding:6px 8px;border-bottom:1px solid var(--border);">区间</th>
@@ -175,7 +175,7 @@ function renderBenchManager() {
 
     <div class="section-title">从本地代理拉取</div>
     <div style="margin-bottom:6px;">${presets}</div>
-    <div style="font-size:11px;color:var(--text3);margin-bottom:16px;">
+    <div style="font-size:12px;color:var(--text3);margin-bottom:16px;">
       需先在项目目录执行 <code style="background:var(--bg3);padding:1px 4px;border-radius:3px;">node worker/local-server.js</code>
     </div>
 

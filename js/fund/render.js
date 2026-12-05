@@ -92,7 +92,7 @@ function renderPEFund() {
             ? '<span class="tag tag-yellow">跟踪中</span>'
             : '<span class="tag tag-gray">已退出</span>';
 
-          const strategyTags = (f.strategy || '其他').split('|').map(s => `<span style="font-size:11px;color:var(--text3);background:var(--bg3);padding:1px 6px;border-radius:4px;">${s.trim()}</span>`).join('');
+          const strategyTags = (f.strategy || '其他').split('|').map(s => `<span style="font-size:12px;color:var(--text3);background:var(--bg3);padding:1px 6px;border-radius:4px;">${s.trim()}</span>`).join('');
 
           return `<div class="fund-card" data-fund-id="${f.id}">
             <div class="fund-card-header">
@@ -175,9 +175,9 @@ function renderBatchRows(f, type) {
     const netVal = grossVal - perfFeeVal;
     const isExitedRow = b.exitNav != null;
     const shares = (b.amount / b.costNav).toFixed(2);
-    return `<tr style="background:var(--bg2);font-size:11px;">
+    return `<tr style="background:var(--bg2);font-size:12px;">
       <td style="padding:5px 8px 5px 24px;text-align:left;">
-        <span style="color:var(--text3);font-size:10px;">${b.date}</span>
+        <span style="color:var(--text3);font-size:11px;">${b.date}</span>
         ${isExitedRow
           ? `<span style="background:var(--green-bg);color:var(--green);padding:1px 5px;border-radius:3px;font-size:9px;margin-left:6px;">退出</span>`
           : `<span style="background:var(--accent-soft);color:var(--accent);padding:1px 5px;border-radius:3px;font-size:9px;margin-left:6px;">持仓</span>`}
@@ -234,7 +234,7 @@ function openPnlDetail(type) {
     const isExpanded = pnlDetailExpanded[f.id + '_' + type];
     const expandIcon = (f.batches && f.batches.length > 0) ? (isExpanded ? '▼' : '▶') : '';
     return `<tr style="cursor:pointer;">
-      <td style="text-align:left;padding:8px 12px;" onclick="toggleFundBatches('${f.id}','${type}',this)">${statusLabel} ${f.name} <span style="color:var(--text3);font-size:10px;">${expandIcon}</span></td>
+      <td style="text-align:left;padding:8px 12px;" onclick="toggleFundBatches('${f.id}','${type}',this)">${statusLabel} ${f.name} <span style="color:var(--text3);font-size:11px;">${expandIcon}</span></td>
       <td style="text-align:right;padding:8px 12px;">${pnlSpan(grossVal)}</td>
       <td style="text-align:right;padding:8px 12px;color:var(--yellow);">${rowPerfFee > 0 ? '-' + fmtWan(rowPerfFee) : '-'}</td>
       <td style="text-align:right;padding:8px 12px;font-weight:600;">${pnlSpan(netVal)}</td>
@@ -261,15 +261,15 @@ function openPnlDetail(type) {
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-bottom:20px;">
       <div style="background:var(--bg3);border-radius:8px;padding:14px;text-align:center;">
-        <div style="font-size:11px;color:var(--text3);margin-bottom:4px;">${type === 'floating' ? '浮动盈亏' : type === 'realized' ? '已实现盈亏' : '总费前收益'}</div>
+        <div style="font-size:12px;color:var(--text3);margin-bottom:4px;">${type === 'floating' ? '浮动盈亏' : type === 'realized' ? '已实现盈亏' : '总费前收益'}</div>
         <div style="font-size:20px;font-weight:700;${pnlColor(topGross)}">${pnlSign(topGross)}${fmtWan(topGross)}</div>
       </div>
       <div style="background:var(--bg3);border-radius:8px;padding:14px;text-align:center;">
-        <div style="font-size:11px;color:var(--text3);margin-bottom:4px;">${type === 'floating' ? '预估业绩报酬' : '业绩报酬'}</div>
+        <div style="font-size:12px;color:var(--text3);margin-bottom:4px;">${type === 'floating' ? '预估业绩报酬' : '业绩报酬'}</div>
         <div style="font-size:20px;font-weight:700;color:var(--yellow);">${statsPerfFee > 0 ? '-' + fmtWan(statsPerfFee) : '-'}</div>
       </div>
       <div style="background:var(--accent-soft);border-radius:8px;padding:14px;text-align:center;border:1px solid var(--accent-line);">
-        <div style="font-size:11px;color:var(--text3);margin-bottom:4px;">${type === 'floating' ? '扣业报后净值' : '费后净收益'}</div>
+        <div style="font-size:12px;color:var(--text3);margin-bottom:4px;">${type === 'floating' ? '扣业报后净值' : '费后净收益'}</div>
         <div style="font-size:20px;font-weight:700;${pnlColor(topNet)}">${pnlSign(topNet)}${fmtWan(topNet)}</div>
       </div>
     </div>
@@ -292,7 +292,7 @@ function openPnlDetail(type) {
         </tr>
       </tbody>
     </table>
-    <div style="margin-top:12px;font-size:11px;color:var(--text3);text-align:center;">
+    <div style="margin-top:12px;font-size:12px;color:var(--text3);text-align:center;">
       💡 点击基金名称展开批次明细
     </div>
   `;
@@ -444,7 +444,7 @@ function renderFundDetailBody(fund) {
       </div>
       <div class="info-item">
         <div class="info-label">最新净值</div>
-        <div class="info-value">${latestNav ? fmt(latestNav, 4) : '--'} <span style="font-size:11px;color:var(--text3);">${fund.navDate || ''}</span></div>
+        <div class="info-value">${latestNav ? fmt(latestNav, 4) : '--'} <span style="font-size:12px;color:var(--text3);">${fund.navDate || ''}</span></div>
       </div>
       <div class="info-item">
         <div class="info-label">浮动盈亏</div>
@@ -492,9 +492,9 @@ function renderFundDetailBody(fund) {
     const rfRate = parseFloat(localStorage.getItem('perf_rf_rate')) || 0.03;
     const cell = (label, value, note, colorCls) => `
       <div>
-        <div style="font-size:10px;color:var(--text3);">${label}</div>
+        <div style="font-size:11px;color:var(--text3);">${label}</div>
         <div class="${colorCls || ''}" style="font-size:17px;font-weight:700;margin-top:2px;line-height:1.3;">${value}</div>
-        ${note ? `<div style="font-size:10px;color:var(--text3);margin-top:2px;line-height:1.5;">${note}</div>` : ''}
+        ${note ? `<div style="font-size:11px;color:var(--text3);margin-top:2px;line-height:1.5;">${note}</div>` : ''}
       </div>`;
     const group = (title, color, inner) => `
       <div class="card" style="padding:0;overflow:hidden;margin-bottom:12px;">
@@ -527,9 +527,9 @@ function renderFundDetailBody(fund) {
         </select>
         <button class="btn btn-secondary btn-sm" onclick="openBenchManager()">管理基准数据</button>
         ${benchRes
-          ? `<span style="font-size:11px;color:var(--text3);">基准 ${benchRes.navs.length} 点 · 与基金对齐 ${perf.alignedCount} 个区间</span>`
-          : `<span style="font-size:11px;color:var(--yellow);">未绑定基准：Beta / Alpha / 捕获率 / 超额指标无法计算 ·
-               <button id="bench-quick-btn" class="btn btn-sm" style="padding:1px 8px;font-size:11px;border:1px solid var(--border);border-radius:5px;background:var(--bg2);color:var(--accent);cursor:pointer;"
+          ? `<span style="font-size:12px;color:var(--text3);">基准 ${benchRes.navs.length} 点 · 与基金对齐 ${perf.alignedCount} 个区间</span>`
+          : `<span style="font-size:12px;color:var(--yellow);">未绑定基准：Beta / Alpha / 捕获率 / 超额指标无法计算 ·
+               <button id="bench-quick-btn" class="btn btn-sm" style="padding:1px 8px;font-size:12px;border:1px solid var(--border);border-radius:5px;background:var(--bg2);color:var(--accent);cursor:pointer;"
                        onclick="quickInstallPreset('${fund.id}')">载入内置宽基</button>
                <span id="bench-quick-msg" style="margin-left:6px;color:var(--text3);"></span></span>`}
       </div>`;
@@ -543,7 +543,7 @@ function renderFundDetailBody(fund) {
       <input type="number" id="rf-rate-input" value="${(rfRate * 100).toFixed(2)}" min="0" max="20" step="0.1"
              style="width:68px;padding:4px 6px;border:1px solid var(--border);border-radius:6px;font-size:12px;text-align:center;"
              onchange="onRfRateChange(this.value)" />
-      <span style="font-size:11px;color:var(--text3);">%（用于夏普、Alpha 计算，默认 3%）</span>
+      <span style="font-size:12px;color:var(--text3);">%（用于夏普、Alpha 计算，默认 3%）</span>
     </div>
     ${benchLine}
 
@@ -620,7 +620,7 @@ function renderFundDetailBody(fund) {
       const rows = rowDefs.map(d => {
         const s2 = wr[d.k];
         const sparse = s2.tooSparse
-          ? `<span title="净值平均 ${s2.avgDays.toFixed(0)} 天一条，样本不足以支撑${d.label}统计" style="color:var(--yellow);font-size:11px;margin-left:4px;cursor:help;">⚠</span>` : '';
+          ? `<span title="净值平均 ${s2.avgDays.toFixed(0)} 天一条，样本不足以支撑${d.label}统计" style="color:var(--yellow);font-size:12px;margin-left:4px;cursor:help;">⚠</span>` : '';
         return `<tr>
           <td style="padding:7px 9px;border-bottom:1px solid var(--border);font-weight:600;white-space:nowrap;">${d.label}${sparse}</td>
           <td class="num" style="padding:7px 8px;border-bottom:1px solid var(--border);">${s2.absPeriods}</td>
@@ -645,7 +645,7 @@ function renderFundDetailBody(fund) {
       <div style="overflow-x:auto;">
         <table style="width:100%;border-collapse:collapse;font-size:12px;">
           <thead>
-            <tr style="color:var(--text3);font-size:11px;background:var(--bg3);">
+            <tr style="color:var(--text3);font-size:12px;background:var(--bg3);">
               <th style="padding:7px 8px;text-align:left;font-weight:600;">维度</th>
               <th style="padding:7px 8px;text-align:right;font-weight:600;">周期数</th>
               <th style="padding:7px 8px;text-align:right;font-weight:600;">正收益</th>
@@ -691,9 +691,9 @@ function renderFundDetailBody(fund) {
     <div class="section-title">净值走势</div>
     <div style="display:flex;align-items:center;gap:16px;margin-bottom:10px;">
       <div style="text-align:center;">
-        <div style="font-size:11px;color:var(--text3);">起始净值</div>
+        <div style="font-size:12px;color:var(--text3);">起始净值</div>
         <div style="font-size:14px;font-weight:700;">${fmt(oldestNav.nav, 4)}</div>
-        <div style="font-size:11px;color:var(--text3);">${oldestNav.date}</div>
+        <div style="font-size:12px;color:var(--text3);">${oldestNav.date}</div>
       </div>
       <div style="flex:1;display:flex;align-items:center;gap:8px;">
         <div style="flex:1;height:3px;background:var(--border);border-radius:2px;position:relative;">
@@ -702,12 +702,12 @@ function renderFundDetailBody(fund) {
         </div>
       </div>
       <div style="text-align:center;">
-        <div style="font-size:11px;color:var(--text3);">最新净值</div>
+        <div style="font-size:12px;color:var(--text3);">最新净值</div>
         <div style="font-size:14px;font-weight:700;${navChange >= 0 ? 'color:var(--red)' : 'color:var(--green)'}">${fmt(recentNav.nav, 4)}</div>
-        <div style="font-size:11px;color:var(--text3);">${recentNav.date}</div>
+        <div style="font-size:12px;color:var(--text3);">${recentNav.date}</div>
       </div>
       <div style="text-align:center;padding:8px 12px;background:var(--bg3);border-radius:8px;">
-        <div style="font-size:11px;color:var(--text3);">区间涨跌</div>
+        <div style="font-size:12px;color:var(--text3);">区间涨跌</div>
         <div style="font-size:14px;font-weight:700;${navChange >= 0 ? 'color:var(--red)' : 'color:var(--green)'}">${fmtPct(navChange)}</div>
       </div>
       <button class="btn btn-secondary btn-sm" data-action="nav-history" data-fund-id="${fund.id}">管理净值</button>
@@ -733,8 +733,8 @@ function renderFundDetailBody(fund) {
       const exitTag = batchExited
         ? `<span class="tag tag-gray" style="margin-right:4px;">已退出</span><button class="btn btn-warning btn-sm" data-action="restore-batch" data-fund-id="${fund.id}" data-batch-id="${b.id}" title="撤销退出，恢复持仓">恢复</button>`
         : `<button class="btn btn-success btn-sm" data-action="exit-batch" data-fund-id="${fund.id}" data-batch-id="${b.id}">退出</button>`;
-      const exitInfo = batchExited ? `<br><span style="font-size:10px;color:var(--text3);">退出净值:${fmt(b.exitNav || latestNav,4)} 资本利得:${fmtWan(r.realizedGain - r.divGain)}</span>` : '';
-      const divInfo = r.divGain > 0 ? `<br><span style="font-size:10px;color:var(--green);">分红:${fmtWan(r.divGain)}</span>` : '';
+      const exitInfo = batchExited ? `<br><span style="font-size:11px;color:var(--text3);">退出净值:${fmt(b.exitNav || latestNav,4)} 资本利得:${fmtWan(r.realizedGain - r.divGain)}</span>` : '';
+      const divInfo = r.divGain > 0 ? `<br><span style="font-size:11px;color:var(--green);">分红:${fmtWan(r.divGain)}</span>` : '';
       return `<tr data-batch-id="${b.id}">
         <td class="editable ${!b.date ? 'empty' : ''}" data-field="date" data-placeholder="日期" contenteditable="true">${b.date || ''}</td>
         <td class="editable" data-field="amount" contenteditable="true">${b.amount}</td>
@@ -742,7 +742,7 @@ function renderFundDetailBody(fund) {
         <td class="readonly">${fmt(r.shares, 4)}万份</td>
         <td class="${pnlClass(r.floatingGain)}">${batchExited ? '-' : (r.floatingGain >= 0 ? '+' : '') + fmtWan(Math.abs(r.floatingGain))}</td>
         <td class="${pnlClass(r.realizedGain)}">${r.realizedGain >= 0 ? '+' : ''}${fmtWan(r.realizedGain)}${exitInfo}${divInfo}</td>
-        ${fund.perfFee > 0 ? `<td style="color:var(--yellow);font-size:11px;">${r.perfFee > 0 ? '-' + fmtWan(r.perfFee) : '-'}</td>` : ''}
+        ${fund.perfFee > 0 ? `<td style="color:var(--yellow);font-size:12px;">${r.perfFee > 0 ? '-' + fmtWan(r.perfFee) : '-'}</td>` : ''}
         <td class="${pnlClass(r.netGain)}">${r.netGain >= 0 ? '+' : ''}${fmtWan(r.netGain)}</td>
         <td class="${pnlClass(r.totalGainPct)}">${fmtPct(r.totalGainPct)}</td>
         <td>
@@ -783,7 +783,7 @@ function renderFundDetailBody(fund) {
       return `<div class="dividend-item" data-div-id="${d.id}">
         <div>
           <div class="dividend-date editable ${!d.date ? 'empty' : ''}" data-field="date" data-placeholder="日期" contenteditable="true">${d.date || ''}</div>
-          <div class="dividend-note editable ${!d.note ? 'empty' : ''}" data-field="note" data-placeholder="备注" contenteditable="true" style="font-size:11px;color:var(--text3);margin-top:2px;outline:none;border-radius:3px;padding:2px 4px;">${d.note || ''}</div>
+          <div class="dividend-note editable ${!d.note ? 'empty' : ''}" data-field="note" data-placeholder="备注" contenteditable="true" style="font-size:12px;color:var(--text3);margin-top:2px;outline:none;border-radius:3px;padding:2px 4px;">${d.note || ''}</div>
         </div>
         <div style="text-align:right;">
           <div class="dividend-amount editable" data-field="perShare" contenteditable="true">${fmt(d.perShare, 4)}</div>
@@ -884,7 +884,7 @@ function renderStockDetailBody(stock) {
           <td>¥${fmt(t.price, 2)}</td>
           <td>${t.qty}</td>
           <td>${fmtWan(t.price * t.qty)}</td>
-          <td style="color:var(--text3);font-size:11px;">${t.note || '--'}</td>
+          <td style="color:var(--text3);font-size:12px;">${t.note || '--'}</td>
         </tr>`).join('')}</tbody>
       </table>
     </div>`;
@@ -969,7 +969,7 @@ function renderFuturesDetailBody(f) {
           <td>¥${fmt(t.price, 2)}</td>
           <td>${t.qty}</td>
           <td>${fmtWan(t.price * t.qty * m)}</td>
-          <td style="color:var(--text3);font-size:11px;">${t.note || '--'}</td>
+          <td style="color:var(--text3);font-size:12px;">${t.note || '--'}</td>
         </tr>`).join('')}</tbody>
       </table>
     </div>`;

@@ -51,22 +51,22 @@ function renderAttribution() {
   // 概览卡片
   const overviewEl = document.getElementById('attribution-overview');
   overviewEl.innerHTML = `
-    <div class="card" style="text-align:center;padding:16px;">
-      <div style="font-size:11px;color:var(--text3);margin-bottom:6px;">累计投入本金</div>
-      <div style="font-size:20px;font-weight:700;">${fmtWan(totalCost)}</div>
+    <div class="stat-card">
+      <div class="stat-label">累计投入本金</div>
+      <div class="stat-value">${fmtWan(totalCost)}</div>
     </div>
-    <div class="card" style="text-align:center;padding:16px;">
-      <div style="font-size:11px;color:var(--text3);margin-bottom:6px;">净盈亏合计</div>
-      <div style="font-size:20px;font-weight:700;${pnlClass(totalGain)}">${totalGain >= 0 ? '+' : ''}${fmtWan(totalGain)}</div>
+    <div class="stat-card">
+      <div class="stat-label">净盈亏合计</div>
+      <div class="stat-value ${pnlClass(totalGain)}">${totalGain >= 0 ? '+' : ''}${fmtWan(totalGain)}</div>
     </div>
-    <div class="card" style="text-align:center;padding:16px;">
-      <div style="font-size:11px;color:var(--text3);margin-bottom:6px;">累计收益率</div>
-      <div style="font-size:20px;font-weight:700;${pnlClass(totalGain)}">${totalCost > 0 ? fmtPct(totalGain / totalCost) : '--'}</div>
+    <div class="stat-card">
+      <div class="stat-label">累计收益率</div>
+      <div class="stat-value ${pnlClass(totalGain)}">${totalCost > 0 ? fmtPct(totalGain / totalCost) : '--'}</div>
     </div>
-    <div class="card" style="text-align:center;padding:16px;">
-      <div style="font-size:11px;color:var(--text3);margin-bottom:6px;">投资标的数</div>
-      <div style="font-size:20px;font-weight:700;">${totalCount}</div>
-      <div style="font-size:11px;color:var(--text3);margin-top:4px;">私募${totalFundCount} · 股${totalStockCount} · 期${totalFuturesCount}</div>
+    <div class="stat-card">
+      <div class="stat-label">投资标的数</div>
+      <div class="stat-value">${totalCount}</div>
+      <div class="stat-sub">私募${totalFundCount} · 股${totalStockCount} · 期${totalFuturesCount}</div>
     </div>
   `;
 
@@ -491,19 +491,19 @@ function renderCorrelation() {
   const avgAbs = vals.length > 0 ? vals.reduce((a, b) => a + Math.abs(b), 0) / vals.length : 0;
   document.getElementById('corr-summary').innerHTML = `
     <div class="card" style="text-align:center;padding:14px;">
-      <div style="font-size:11px;color:var(--text3);margin-bottom:6px;">平均相关性</div>
+      <div style="font-size:12px;color:var(--text3);margin-bottom:6px;">平均相关性</div>
       <div style="font-size:18px;font-weight:700;color:var(--accent);">${avgCorr >= 0 ? '+' : ''}${avgCorr.toFixed(3)}</div>
     </div>
     <div class="card" style="text-align:center;padding:14px;">
-      <div style="font-size:11px;color:var(--text3);margin-bottom:6px;">最大相关度</div>
+      <div style="font-size:12px;color:var(--text3);margin-bottom:6px;">最大相关度</div>
       <div style="font-size:18px;font-weight:700;color:${maxCorr > 0.7 ? 'var(--red)' : 'var(--green)'};">${maxCorr.toFixed(3)}</div>
     </div>
     <div class="card" style="text-align:center;padding:14px;">
-      <div style="font-size:11px;color:var(--text3);margin-bottom:6px;">相关组合数</div>
+      <div style="font-size:12px;color:var(--text3);margin-bottom:6px;">相关组合数</div>
       <div style="font-size:18px;font-weight:700;">${vals.length}</div>
     </div>
     <div class="card" style="text-align:center;padding:14px;">
-      <div style="font-size:11px;color:var(--text3);margin-bottom:6px;">高相关对（|r|>0.6）</div>
+      <div style="font-size:12px;color:var(--text3);margin-bottom:6px;">高相关对（|r|>0.6）</div>
       <div style="font-size:18px;font-weight:700;color:${highCorrPairs.length > 0 ? 'var(--yellow)' : 'var(--green)'};">${highCorrPairs.length}</div>
     </div>
   `;
@@ -556,7 +556,7 @@ function renderCorrelation() {
   let diagHtml = '';
   diagHtml += '<div class="card" style="margin-top:16px;padding:0;overflow:hidden;">';
   diagHtml += '<div id="corr-diag-toggle" style="padding:12px 16px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;background:var(--bg2);border-bottom:1px solid transparent;transition:border-color 0.2s;" onclick="toggleCorrDiag()">';
-  diagHtml += '<div><span style="font-size:13px;font-weight:600;color:var(--text);">📊 相关性诊断</span><span style="font-size:11px;color:var(--text3);margin-left:8px;">以下信息帮助你判断相关性低是「样本不足」还是「走势确实不同」</span></div>';
+  diagHtml += '<div><span style="font-size:13px;font-weight:600;color:var(--text);">📊 相关性诊断</span><span style="font-size:12px;color:var(--text3);margin-left:8px;">以下信息帮助你判断相关性低是「样本不足」还是「走势确实不同」</span></div>';
   diagHtml += '<span id="corr-diag-arrow" style="font-size:14px;color:var(--text3);transition:transform 0.2s;">▶</span>';
   diagHtml += '</div>';
   diagHtml += '<div id="corr-diag-content" style="display:none;padding:12px;">';
@@ -603,7 +603,7 @@ function renderCorrelation() {
       return `<div class="corr-pair-card">
         <div>
           <div class="corr-pair-names" style="color:var(--accent);">${p.fi.name}</div>
-          <div style="font-size:11px;color:var(--text3);margin-top:2px;">${p.fi.status === 'tracking' ? '🔍跟踪' : '🏦持仓'} vs ${p.fj.status === 'tracking' ? '🔍跟踪' : '🏦持仓'} · ${direction}</div>
+          <div style="font-size:12px;color:var(--text3);margin-top:2px;">${p.fi.status === 'tracking' ? '🔍跟踪' : '🏦持仓'} vs ${p.fj.status === 'tracking' ? '🔍跟踪' : '🏦持仓'} · ${direction}</div>
         </div>
         <div>
           <div class="corr-pair-val" style="color:${Math.abs(p.v) > 0.8 ? 'var(--red)' : 'var(--yellow)'};">${p.v > 0 ? '+' : ''}${p.v.toFixed(3)}</div>
@@ -688,7 +688,7 @@ function renderPortfolioSim() {
   const allocDiv = document.getElementById('portfolio-allocations');
   const allocEntries = Object.entries(portfolioAlloc).filter(([id, amt]) => amt > 0);
   if (allocEntries.length === 0) {
-    allocDiv.innerHTML = '<div style="font-size:11px;color:var(--text3);text-align:center;padding:8px;">点击上方基金名称加入配置</div>';
+    allocDiv.innerHTML = '<div style="font-size:12px;color:var(--text3);text-align:center;padding:8px;">点击上方基金名称加入配置</div>';
   } else {
     const totalAmount = allocEntries.reduce((s, [, a]) => s + a, 0);
     document.getElementById('portfolio-total-bar').style.display = 'block';
@@ -706,7 +706,7 @@ function renderPortfolioSim() {
         <div class="portfolio-alloc-input-wrap">
           <input class="portfolio-alloc-input" type="number" min="0" step="10" value="${amt}"
             data-pf-id="${id}" />
-          <span style="font-size:11px;color:var(--text3);">万</span>
+          <span style="font-size:12px;color:var(--text3);">万</span>
         </div>
         <span class="portfolio-alloc-pct">${pct}%</span>
         <button class="portfolio-alloc-remove" data-pf-remove="${id}" title="移除">✕</button>
@@ -850,23 +850,23 @@ function renderPortfolioSim() {
 
   document.getElementById('portfolio-summary').innerHTML = `
     <div class="card" style="text-align:center;padding:14px;">
-      <div style="font-size:11px;color:var(--text3);margin-bottom:6px;">区间收益率</div>
+      <div style="font-size:12px;color:var(--text3);margin-bottom:6px;">区间收益率</div>
       <div style="font-size:18px;font-weight:700;color:${totalReturn >= 0 ? 'var(--red)' : 'var(--green)'};">${totalReturn >= 0 ? '+' : ''}${(totalReturn * 100).toFixed(1)}%</div>
     </div>
     <div class="card" style="text-align:center;padding:14px;">
-      <div style="font-size:11px;color:var(--text3);margin-bottom:6px;">复利年化（CAGR）</div>
+      <div style="font-size:12px;color:var(--text3);margin-bottom:6px;">复利年化（CAGR）</div>
       <div style="font-size:18px;font-weight:700;color:${annualizedCAGR >= 0 ? 'var(--red)' : 'var(--green)'};">${annualizedCAGR >= 0 ? '+' : ''}${(annualizedCAGR * 100).toFixed(1)}%</div>
     </div>
     <div class="card" style="text-align:center;padding:14px;">
-      <div style="font-size:11px;color:var(--text3);margin-bottom:6px;">单利年化</div>
+      <div style="font-size:12px;color:var(--text3);margin-bottom:6px;">单利年化</div>
       <div style="font-size:28px;font-weight:700;color:${annualizedSimple >= 0 ? 'var(--red)' : 'var(--green)'};">${annualizedSimple >= 0 ? '+' : ''}${(annualizedSimple * 100).toFixed(1)}%</div>
     </div>
     <div class="card" style="text-align:center;padding:14px;">
-      <div style="font-size:11px;color:var(--text3);margin-bottom:6px;">最大回撤</div>
+      <div style="font-size:12px;color:var(--text3);margin-bottom:6px;">最大回撤</div>
       <div style="font-size:18px;font-weight:700;color:var(--red);">-${(maxDD * 100).toFixed(1)}%</div>
-      <div style="font-size:10px;color:var(--text3);margin-top:4px;">组合净值最低 ${(1 - maxDD).toFixed(3)}</div>
+      <div style="font-size:11px;color:var(--text3);margin-top:4px;">组合净值最低 ${(1 - maxDD).toFixed(3)}</div>
     </div>
-    <div style="grid-column:1/-1;text-align:center;font-size:11px;color:var(--text3);padding-top:4px;">📅 计算区间：${firstDate} 至 ${lastDate}（共 ${days.toFixed(0)} 天）</div>
+    <div style="grid-column:1/-1;text-align:center;font-size:12px;color:var(--text3);padding-top:4px;">📅 计算区间：${firstDate} 至 ${lastDate}（共 ${days.toFixed(0)} 天）</div>
   `;
 
   // Stats table
@@ -1173,21 +1173,21 @@ function renderNavFit() {
     const cagrStr = v >= 0 ? `+${(v * 100).toFixed(1)}%` : `${(v * 100).toFixed(1)}%`;
     if (simple != null) {
       const simStr = simple >= 0 ? `+${(simple * 100).toFixed(1)}%` : `${(simple * 100).toFixed(1)}%`;
-      return `${cagrStr}<br><span style="font-size:10px;color:var(--text3);">单利:${simStr}</span>`;
+      return `${cagrStr}<br><span style="font-size:11px;color:var(--text3);">单利:${simStr}</span>`;
     }
     return cagrStr;
   };
   document.getElementById('navfit-summary').innerHTML = `
     <div class="card" style="text-align:center;padding:14px;">
-      <div style="font-size:11px;color:var(--text3);margin-bottom:6px;">最优年化收益</div>
+      <div style="font-size:12px;color:var(--text3);margin-bottom:6px;">最优年化收益</div>
       <div style="font-size:18px;font-weight:700;color:${hasValid ? (maxReturnPerf.perf.annualizedReturn >= 0 ? 'var(--red)' : 'var(--green)') : 'var(--text3)'};">${hasValid ? fmtSign(maxReturnPerf.perf.annualizedReturn, maxReturnPerf.perf.annualizedReturnSimple) : '--'}</div>
     </div>
     <div class="card" style="text-align:center;padding:14px;">
-      <div style="font-size:11px;color:var(--text3);margin-bottom:6px;">最差年化收益</div>
+      <div style="font-size:12px;color:var(--text3);margin-bottom:6px;">最差年化收益</div>
       <div style="font-size:18px;font-weight:700;color:${hasValid ? (minReturnPerf.perf.annualizedReturn >= 0 ? 'var(--red)' : 'var(--green)') : 'var(--text3)'};">${hasValid ? fmtSign(minReturnPerf.perf.annualizedReturn, minReturnPerf.perf.annualizedReturnSimple) : '--'}</div>
     </div>
     <div class="card" style="text-align:center;padding:14px;">
-      <div style="font-size:11px;color:var(--text3);margin-bottom:6px;">最大回撤控制最优</div>
+      <div style="font-size:12px;color:var(--text3);margin-bottom:6px;">最大回撤控制最优</div>
       <div style="font-size:18px;font-weight:700;color:var(--red);">${hasValid ? fmtSign(bestMaxDD) : '--'}</div>
     </div>
   `;
@@ -1226,7 +1226,7 @@ function renderNavFit() {
         </tbody>
       </table>
       </div>
-      <div style="font-size:10px;color:var(--text3);margin-top:8px;line-height:1.6;">
+      <div style="font-size:11px;color:var(--text3);margin-top:8px;line-height:1.6;">
         * 绩效基于累计净值计算（含分红再投资）${navFitStartDate || navFitEndDate ? `，区间：${navFitStartDate || '最早'} ~ ${navFitEndDate || '最新'}` : ''}。夏普比率假设无风险利率为 ${((parseFloat(localStorage.getItem('perf_rf_rate')) || 0.03) * 100).toFixed(1)}%。
         <br>
         <b>指标释义：</b><br>
@@ -1674,20 +1674,20 @@ function renderPeriodAnalysis() {
 
   document.getElementById('period-summary').innerHTML = `
     <div class="card" style="text-align:center;padding:14px;">
-      <div style="font-size:11px;color:var(--text3);margin-bottom:6px;">分析基金数</div>
+      <div style="font-size:12px;color:var(--text3);margin-bottom:6px;">分析基金数</div>
       <div style="font-size:18px;font-weight:700;color:var(--accent);">${allFunds.length}</div>
-      <div style="font-size:10px;color:var(--text3);margin-top:4px;">共 ${allFunds.length} 只基金</div>
+      <div style="font-size:11px;color:var(--text3);margin-top:4px;">共 ${allFunds.length} 只基金</div>
     </div>
     <div class="card" style="text-align:center;padding:14px;">
-      <div style="font-size:11px;color:var(--text3);margin-bottom:6px;">基金资产</div>
+      <div style="font-size:12px;color:var(--text3);margin-bottom:6px;">基金资产</div>
       <div style="font-size:18px;font-weight:700;color:var(--text);">${fmtWan(fundAssets)}<span style="font-size:12px;font-weight:400;"> 万</span></div>
     </div>
     <div class="card" style="text-align:center;padding:14px;">
-      <div style="font-size:11px;color:var(--text3);margin-bottom:6px;">综合收益</div>
+      <div style="font-size:12px;color:var(--text3);margin-bottom:6px;">综合收益</div>
       <div style="font-size:18px;font-weight:700;color:${netGainAll >= 0 ? 'var(--red)' : 'var(--green)'};">${(netGainAll >= 0 ? '+' : '') + fmtWan(netGainAll)}<span style="font-size:12px;font-weight:400;"> 万</span></div>
     </div>
     <div class="card" style="text-align:center;padding:14px;">
-      <div style="font-size:11px;color:var(--text3);margin-bottom:6px;">${periodMode === 'all' ? '最优基金收益' : '最优年度收益'}</div>
+      <div style="font-size:12px;color:var(--text3);margin-bottom:6px;">${periodMode === 'all' ? '最优基金收益' : '最优年度收益'}</div>
       <div style="font-size:18px;font-weight:700;color:${bestYearReturn == null ? 'var(--text3)' : (bestYearReturn >= 0 ? 'var(--red)' : 'var(--green)')};">${bestYearReturn != null ? fmtSign(bestYearReturn) : '--'}</div>
     </div>
   `;
@@ -1828,7 +1828,7 @@ function renderPeriodAnalysis() {
 
   // ---- 渲染各基金明细表格 ----
   let tableHtml = `<div style="padding-top:4px;font-size:12px;font-weight:600;color:var(--text2);">📋 各基金明细</div>`;
-  tableHtml += `<div style="overflow-x:auto;"><table style="min-width:1030px;font-size:11px;">
+  tableHtml += `<div style="overflow-x:auto;"><table style="min-width:1030px;font-size:12px;">
     <thead><tr>
       <th>基金</th><th>周期</th><th style="text-align:right;">累计本金</th><th style="text-align:right;">${periodMode === 'all' ? '累计投入' : '当年新增'}</th><th>净值收益</th><th>分红收益</th><th>退出利得</th><th>业绩报酬</th><th>总收益率</th><th style="text-align:right;">盈亏金额</th><th>复利年化</th><th>单利年化</th>
     </tr></thead><tbody>`;
@@ -1855,7 +1855,7 @@ function renderPeriodAnalysis() {
     });
   });
   tableHtml += '</tbody></table></div>';
-  tableHtml += '<div style="font-size:10px;color:var(--text3);margin-top:6px;line-height:1.7;">* 累计本金=截止该周期所有未退出批次的总投入；当年新增=该周期内建仓的批次投入（「全部历史」模式下该列为累计投入，即全部批次原始申购金额）；净值收益基于单位净值涨跌；分红收益按持仓份额计算；退出利得为期间退出批次的资本利得。<br>* 三列收益率均<b>不扣业绩报酬</b>，三者之和即「总收益率」。金额的核对关系：<b>净值盈亏 + 分红收益 + 退出利得 − 业绩报酬 = 总盈亏</b>（总盈亏与总览页一致，为计提后净额）。<br>* 「全部历史」模式的收益率分母为当前未退出批次成本（若已全部退出则退回原始投入），该模式不计算年化（跨期不一、且含分红与退出利得的复合收益率无统一年化口径）。</div>';
+  tableHtml += '<div style="font-size:11px;color:var(--text3);margin-top:6px;line-height:1.7;">* 累计本金=截止该周期所有未退出批次的总投入；当年新增=该周期内建仓的批次投入（「全部历史」模式下该列为累计投入，即全部批次原始申购金额）；净值收益基于单位净值涨跌；分红收益按持仓份额计算；退出利得为期间退出批次的资本利得。<br>* 三列收益率均<b>不扣业绩报酬</b>，三者之和即「总收益率」。金额的核对关系：<b>净值盈亏 + 分红收益 + 退出利得 − 业绩报酬 = 总盈亏</b>（总盈亏与总览页一致，为计提后净额）。<br>* 「全部历史」模式的收益率分母为当前未退出批次成本（若已全部退出则退回原始投入），该模式不计算年化（跨期不一、且含分红与退出利得的复合收益率无统一年化口径）。</div>';
   document.getElementById('period-table-wrap').innerHTML = tableHtml;
 }
 

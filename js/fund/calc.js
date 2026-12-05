@@ -710,11 +710,11 @@ function generateNavFitAnalysis(selFundStats, benchFund) {
     }
     parts.push(`<div style="margin-top:10px;padding:10px;background:var(--bg2);border-radius:8px;font-size:13px;">
       <div style="margin-bottom:8px;font-weight:700;color:var(--text);">多维评级</div>
-      <span style="display:inline-block;padding:2px 7px;border-radius:4px;font-size:11px;font-weight:700;color:#fff;background:${_rCol[_rR]};margin-right:5px;">收益力:${_rR}</span>
-      <span style="display:inline-block;padding:2px 7px;border-radius:4px;font-size:11px;font-weight:700;color:#fff;background:${_rCol[_rkR]};margin-right:5px;">抗风险:${_rkR}</span>
-      <span style="display:inline-block;padding:2px 7px;border-radius:4px;font-size:11px;font-weight:700;color:#fff;background:${_rCol[_spR]};margin-right:5px;">性价比:${_spR}</span>
-      <span style="display:inline-block;padding:2px 7px;border-radius:4px;font-size:11px;font-weight:700;color:#fff;background:${_rCol[_stR]}">稳定性:${_stR}</span>
-      ${_exRating ? `<br><span style="display:inline-block;margin-top:6px;padding:2px 7px;border-radius:4px;font-size:11px;font-weight:700;color:#fff;background:${_rCol[_exRating]};">超额能力(${_exLabel}):${_exRating}</span>` : ''}
+      <span style="display:inline-block;padding:2px 7px;border-radius:4px;font-size:12px;font-weight:700;color:#fff;background:${_rCol[_rR]};margin-right:5px;">收益力:${_rR}</span>
+      <span style="display:inline-block;padding:2px 7px;border-radius:4px;font-size:12px;font-weight:700;color:#fff;background:${_rCol[_rkR]};margin-right:5px;">抗风险:${_rkR}</span>
+      <span style="display:inline-block;padding:2px 7px;border-radius:4px;font-size:12px;font-weight:700;color:#fff;background:${_rCol[_spR]};margin-right:5px;">性价比:${_spR}</span>
+      <span style="display:inline-block;padding:2px 7px;border-radius:4px;font-size:12px;font-weight:700;color:#fff;background:${_rCol[_stR]}">稳定性:${_stR}</span>
+      ${_exRating ? `<br><span style="display:inline-block;margin-top:6px;padding:2px 7px;border-radius:4px;font-size:12px;font-weight:700;color:#fff;background:${_rCol[_exRating]};">超额能力(${_exLabel}):${_exRating}</span>` : ''}
     </div>`);
     
     // ③ 持有建议（根据基金状态）

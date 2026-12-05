@@ -156,7 +156,7 @@ function renderFundCompare() {
   const seen = {};
   CMP_COLS.forEach(c => { seen[c.group] = (seen[c.group] || 0) + 1; });
   Object.keys(seen).forEach(g => {
-    groupRow += `<th colspan="${seen[g]}" style="padding:7px 8px;border-bottom:1px solid var(--border);font-size:10px;font-weight:600;letter-spacing:0.10em;color:var(--accent);text-align:center;background:var(--bg3);">${g}</th>`;
+    groupRow += `<th colspan="${seen[g]}" style="padding:7px 8px;border-bottom:1px solid var(--border);font-size:11px;font-weight:600;letter-spacing:0.10em;color:var(--accent);text-align:center;background:var(--bg3);">${g}</th>`;
   });
   groupRow += '</tr>';
 
@@ -167,7 +167,7 @@ function renderFundCompare() {
     const cursor = c.dir ? 'cursor:pointer;' : '';
     const bg = active ? 'background:var(--accent-soft);' : '';
     headRow += `<th onclick="${c.dir ? `cmpSetSort('${c.key}')` : ''}"
-      style="padding:8px;border-bottom:1px solid var(--border);font-size:11px;font-weight:600;color:${active ? 'var(--accent)' : 'var(--text2)'};white-space:nowrap;text-align:right;${cursor}${bg}">${c.label}${arrow}</th>`;
+      style="padding:8px;border-bottom:1px solid var(--border);font-size:12px;font-weight:600;color:${active ? 'var(--accent)' : 'var(--text2)'};white-space:nowrap;text-align:right;${cursor}${bg}">${c.label}${arrow}</th>`;
   });
   headRow += '</tr>';
 
@@ -188,7 +188,7 @@ function renderFundCompare() {
 
   const chips = pool.map(f => {
     const on = cmpSelected.has(f.id);
-    return `<label style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:14px;font-size:11px;cursor:pointer;
+    return `<label style="display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:14px;font-size:12px;cursor:pointer;
       border:1px solid ${on ? 'var(--accent)' : 'var(--border)'};background:${on ? 'var(--accent-soft)' : 'transparent'};
       color:${on ? 'var(--accent)' : 'var(--text2)'};margin:0 6px 6px 0;">
       <input type="checkbox" ${on ? 'checked' : ''} onchange="cmpToggleFund('${f.id}', this.checked)" style="margin:0;" />
@@ -211,7 +211,7 @@ function renderFundCompare() {
             ${idxOpts}${fundOpts}
           </select>
           <button class="btn btn-sm btn-secondary" onclick="openBenchManager()">管理基准指数</button>
-          <span style="font-size:11px;color:${benchLen ? 'var(--text3)' : 'var(--yellow)'};">
+          <span style="font-size:12px;color:${benchLen ? 'var(--text3)' : 'var(--yellow)'};">
             ${cmpBenchId ? (benchLen ? `基准 ${benchLen} 个数据点` : '基准无数据，信息比率将为空') : '未设基准时信息比率不计算'}
           </span>
         </div>
@@ -222,7 +222,7 @@ function renderFundCompare() {
     <div class="card">
       <div class="card-header">
         <div class="card-title">指标横向对比（${withPerf.length} 只）</div>
-        <div style="font-size:11px;color:var(--text3);">点列名排序 · 高亮为同列最优 · 缺失值排最后</div>
+        <div style="font-size:12px;color:var(--text3);">点列名排序 · 高亮为同列最优 · 缺失值排最后</div>
       </div>
       <div style="overflow-x:auto;padding:0 12px 12px;">
         ${withPerf.length ? `<table style="width:100%;border-collapse:collapse;">
@@ -230,10 +230,10 @@ function renderFundCompare() {
           <tbody>${bodyRows}</tbody>
         </table>` : '<div class="alert-box">没有选中任何基金</div>'}
       </div>
-      ${noPerf.length ? `<div style="padding:0 12px 12px;font-size:11px;color:var(--text3);">
+      ${noPerf.length ? `<div style="padding:0 12px 12px;font-size:12px;color:var(--text3);">
         另有 ${noPerf.length} 只基金净值点不足，无法计算指标：${noPerf.map(r => r.fund.name).join('、')}
       </div>` : ''}
-      <div style="padding:0 12px 12px;font-size:10px;color:var(--text3);line-height:1.7;">
+      <div style="padding:0 12px 12px;font-size:11px;color:var(--text3);line-height:1.7;">
         * 年化复利=按 365/持有天数 复利外推；年化单利=区间收益 ÷ 年数，不做复利放大。<br>
         * 最大回撤为负值，越接近 0 越好；回撤修复天数为空表示尚未修复到前高。<br>
         * 信息比率依赖基准，且基准频率与基金不同时会按日期就近配对（非索引对齐）。

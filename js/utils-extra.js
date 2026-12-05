@@ -185,7 +185,7 @@ function runAiAnalysis() {
         <div><span style="color:var(--text3);">负面信号：</span><span style="color:var(--green);">-${result.details.negScore}</span></div>
       </div>
       <div style="margin-bottom:6px;"><span style="color:var(--text3);">识别主题：</span>${topicsHtml || '<span style="color:var(--text3);">无明显主题</span>'}</div>
-      <div style="font-size:11px;color:var(--text3);margin-top:8px;">💡 以上结果已填入下方表单，可以手动修改后保存</div>
+      <div style="font-size:12px;color:var(--text3);margin-top:8px;">💡 以上结果已填入下方表单，可以手动修改后保存</div>
     `;
     previewEl.style.display = 'block';
     statusEl.textContent = '✅ 分析完成';

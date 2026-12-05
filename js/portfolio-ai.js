@@ -110,7 +110,7 @@ async function startPortfolioAI() {
       .replace(/<br>\s*[-•]/g, '<br>•');
 
     html += `
-      <div style="margin-top:20px;padding:12px;background:var(--bg2);border-radius:8px;font-size:11px;color:var(--text3);text-align:center;">
+      <div style="margin-top:20px;padding:12px;background:var(--bg2);border-radius:8px;font-size:12px;color:var(--text3);text-align:center;">
         模型：${data.model} · ${new Date(data.timestamp).toLocaleString("zh-CN")}
       </div>
     `;

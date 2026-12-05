@@ -130,7 +130,7 @@ function renderKnowledgeStats() {
     </div>
     <div class="stat-card purple">
       <div class="stat-label">热门分类</div>
-      <div class="stat-value">${mostUsedCategory ? mostUsedCategory[0].slice(0, 4) : '--'}</div>
+      <div class="stat-value text">${mostUsedCategory ? mostUsedCategory[0].slice(0, 6) : '--'}</div>
       <div class="stat-sub">${mostUsedCategory ? mostUsedCategory[1] + '条' : '暂无数据'}</div>
     </div>
     <div class="stat-card yellow">
@@ -194,7 +194,7 @@ function renderKnowledgeCategoryView() {
             <div style="display:flex;align-items:center;justify-content:space-between;">
               <div>
                 <div style="font-weight:600;font-size:13px;">${k.title}</div>
-                <div style="font-size:11px;color:var(--text3);margin-top:4px;">${k.createdAt}</div>
+                <div style="font-size:12px;color:var(--text3);margin-top:4px;">${k.createdAt}</div>
               </div>
               <div style="display:flex;gap:6px;" onclick="event.stopPropagation()">
                 <button class="btn btn-secondary btn-sm" onclick="editKnowledge('${k.id}')" title="编辑">${icon('edit', 12)}</button>
@@ -228,10 +228,10 @@ function renderKnowledgeTimelineView(items) {
         <div class="knowledge-card" onclick="viewKnowledgeDetail('${k.id}')" style="margin-bottom:8px;">
           <div style="display:flex;align-items:center;justify-content:space-between;">
             <div>
-              <span class="knowledge-category-badge ${getCategoryClass(k.category)}" style="font-size:10px;padding:2px 6px;">${k.category}</span>
+              <span class="knowledge-category-badge ${getCategoryClass(k.category)}" style="font-size:11px;padding:2px 6px;">${k.category}</span>
               <span style="font-weight:600;font-size:14px;margin-left:8px;">${k.title}</span>
             </div>
-            <div style="font-size:11px;color:var(--text3);">${k.createdAt}</div>
+            <div style="font-size:12px;color:var(--text3);">${k.createdAt}</div>
           </div>
           <div style="font-size:12px;color:var(--text2);margin-top:8px;">${k.content.slice(0, 100)}${k.content.length > 100 ? '...' : ''}</div>
         </div>
@@ -309,15 +309,15 @@ function renderKnowledgeAnalysisView() {
         <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px;">
           <div style="text-align:center;padding:12px;background:var(--bg2);border-radius:8px;">
             <div style="font-size:20px;font-weight:700;">${knowledgeBase.length}</div>
-            <div style="font-size:11px;color:var(--text3);">总条目</div>
+            <div style="font-size:12px;color:var(--text3);">总条目</div>
           </div>
           <div style="text-align:center;padding:12px;background:var(--bg2);border-radius:8px;">
             <div style="font-size:20px;font-weight:700;">${Object.keys(categoryStats).length}</div>
-            <div style="font-size:11px;color:var(--text3);">覆盖分类</div>
+            <div style="font-size:12px;color:var(--text3);">覆盖分类</div>
           </div>
           <div style="text-align:center;padding:12px;background:var(--bg2);border-radius:8px;">
             <div style="font-size:20px;font-weight:700;">${Object.keys(tagStats).length}</div>
-            <div style="font-size:11px;color:var(--text3);">使用标签</div>
+            <div style="font-size:12px;color:var(--text3);">使用标签</div>
           </div>
         </div>
         <div style="font-size:12px;color:var(--text2);line-height:1.8;">
@@ -351,7 +351,7 @@ function renderKnowledgeAnalysisView() {
           <span class="knowledge-insight-text">
             <strong>${pair.k1.title}</strong> 与 <strong>${pair.k2.title}</strong>
             <br>
-            <span style="color:var(--text3);font-size:11px;">共享标签：${pair.sharedTags.join('、')}</span>
+            <span style="color:var(--text3);font-size:12px;">共享标签：${pair.sharedTags.join('、')}</span>
           </span>
         </div>
       `).join('')}
@@ -647,7 +647,7 @@ function renderDecisionResult(question, category, relatedKnowledge, analysis) {
   area.innerHTML = `
     <!-- 问题摘要 -->
     <div class="decision-question-box">
-      <div style="font-size:11px;color:var(--text3);margin-bottom:4px;">你的问题</div>
+      <div style="font-size:12px;color:var(--text3);margin-bottom:4px;">你的问题</div>
       <div style="font-size:13px;color:var(--text2);line-height:1.6;">${escapeHtml(question)}</div>
     </div>
 
@@ -659,7 +659,7 @@ function renderDecisionResult(question, category, relatedKnowledge, analysis) {
         <div class="decision-knowledge-card" onclick="viewKnowledgeDetail('${k.id}')">
           <div class="decision-knowledge-header">
             <span class="knowledge-category-badge ${getCategoryClass(k.category)}">${k.category}</span>
-            <span style="color:var(--text3);font-size:11px;">相关度 ${k.relevance.toFixed(1)}</span>
+            <span style="color:var(--text3);font-size:12px;">相关度 ${k.relevance.toFixed(1)}</span>
           </div>
           <div class="decision-knowledge-title">${k.title}</div>
           <div class="decision-knowledge-content">${k.content.slice(0, 120)}${k.content.length > 120 ? '...' : ''}</div>
@@ -926,7 +926,7 @@ function viewKnowledgeDetail(id) {
       <div style="display:flex;gap:8px;align-items:center;margin-bottom:12px;">
         <span class="knowledge-category-badge ${getCategoryClass(k.category)}">${k.category}</span>
         <span style="font-size:12px;color:var(--text3);">📅 ${k.createdAt}</span>
-        ${k.updatedAt !== k.createdAt ? `<span style="font-size:11px;color:var(--text3);">（更新于${k.updatedAt}）</span>` : ''}
+        ${k.updatedAt !== k.createdAt ? `<span style="font-size:12px;color:var(--text3);">（更新于${k.updatedAt}）</span>` : ''}
       </div>
       ${k.source ? `<div style="font-size:12px;color:var(--text2);margin-bottom:12px;">📖 来源：${k.source}</div>` : ''}
     </div>

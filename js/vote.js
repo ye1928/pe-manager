@@ -1121,7 +1121,7 @@ function runVote() {
         ${tiltBar}
         <span style="color:var(--green);">${bearCount}空</span>
       </div>
-      <div style="font-size:11px;color:var(--text3);min-width:60px;text-align:right;">${results.length}位大师投票</div>
+      <div style="font-size:12px;color:var(--text3);min-width:60px;text-align:right;">${results.length}位大师投票</div>
     </div>
   `;
   // 容器在 index.html 里是 display:none，开始投票时被置 none（loading 态）。
@@ -1347,7 +1347,7 @@ function renderVoteInvestorsFromHistory(record) {
         ${tiltBar}
         <span style="color:var(--green);">${bearCount}空</span>
       </div>
-      <div style="font-size:11px;color:var(--text3);min-width:60px;text-align-right;">${record.investors.length}位大师投票</div>
+      <div style="font-size:12px;color:var(--text3);min-width:60px;text-align-right;">${record.investors.length}位大师投票</div>
     </div>
   `;
   document.getElementById('vote-summary-bar').style.display = '';

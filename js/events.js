@@ -470,14 +470,14 @@ function initExcelImport() {
             : '<span style="color:var(--text3);">单位净值</span>';
           const cumDisplay = n.cumNav !== null
             ? fmt(n.cumNav, 4)
-            : '<span style="color:var(--text3);font-size:11px;">-</span>';
+            : '<span style="color:var(--text3);font-size:12px;">-</span>';
           return `
           <tr>
             <td>${n.date}</td>
             <td style="font-weight:600;">${fmt(n.nav, 4)}</td>
             <td>${label}</td>
             <td style="color:var(--accent);font-weight:600;">${cumDisplay}</td>
-            <td style="color:var(--text3);font-size:11px;">${n.note || '-'}</td>
+            <td style="color:var(--text3);font-size:12px;">${n.note || '-'}</td>
           </tr>
         `}).join('');
 
