@@ -1041,6 +1041,288 @@ const INVESTORS = [
 
       return reason;
     }
+  },
+  // ============================================================
+  // 期货公司研究条线：4 位品种首席
+  // 与前面几位不同，首席不评判"这个故事动不动人"，只问三件事：
+  //   ① 驱动能不能落到可跟踪的指标上；② 当前价格是否已经反映；
+  //   ③ 什么条件下这个判断会被证伪。
+  // ============================================================
+  {
+    id: 'macro_chief',
+    name: '宏观首席',
+    avatar: '🌐',
+    avatarBg: 'linear-gradient(135deg,#1d4ed8,#1e3a8a)',
+    style: '宏观周期 · 三因子框架',
+    // 决策框架：周期定位 → 政策路径 → 流动性 → 大类资产映射
+    judge(text, type, horizon) {
+      let score = 5;
+      const hasPolicy = /降息|降准|宽松|加息|缩表|财政发力|专项债|赤字率|稳增长|刺激|政治局|中央经济工作|国常会/i.test(text);
+      const hasCycle = /复苏|衰退|滞胀|过热|再通胀|PMI|社融|信贷|CPI|PPI|通胀|库存周期|基钦|美林|信用周期|产出缺口/i.test(text);
+      const hasLiquidity = /流动性|资金面|利率|利差|汇率|美元指数|人民币|中美利差|无风险利率|DR007|shibor/i.test(text);
+      const hasExternal = /美联储|FOMC|降息预期|关税|大选|地缘|OPEC|非农|美债/i.test(text);
+
+      if (hasPolicy) score += 1.2;
+      if (hasCycle) score += 1;
+      if (hasLiquidity) score += 0.8;
+      if (hasExternal) score += 0.5;
+
+      // 纯产业细节、没有宏观锚：方向可能对，但不是宏观能背书的理由
+      const industryOnly = /库存|开工|检修|加工费|基差|月差|升贴水|持仓|表需/i.test(text)
+        && !(hasPolicy || hasCycle || hasLiquidity || hasExternal);
+      if (industryOnly) score -= 1;
+
+      // 无路径的赌方向
+      if (/必涨|必跌|稳赚|梭哈|满仓|赌一把|消息面|听说/i.test(text)) score -= 1.5;
+      // 左侧抄底但拿不出政策路径
+      if (/抄底|左侧/.test(text) && !hasPolicy) score -= 0.8;
+
+      if (type === 'macro' || type === 'arbitrage') score += 0.8;
+      if (type === 'futures_long' || type === 'futures_short') score += 0.3;
+      if (horizon === 'long') score += 0.4;
+      if (horizon === 'short') score -= 0.5; // 宏观因子在周度尺度上基本被资金面噪音覆盖
+
+      return Math.max(1, Math.min(10, score));
+    },
+    getVerdict(score) {
+      if (score >= 8) return '宏观顺风 · 周期位置与方向一致';
+      if (score >= 6) return '逻辑成立 · 等数据确认后再加仓';
+      if (score >= 4) return '宏观无指向 · 不宜用宏观逻辑下注';
+      return '宏观逆风 · 建议压缩方向性暴露';
+    },
+    getReason(text, score, type, horizon) {
+      const hasPolicy = /降息|降准|宽松|财政发力|专项债|稳增长|刺激/i.test(text);
+      const hasCycle = /复苏|衰退|滞胀|PMI|社融|CPI|PPI|库存周期/i.test(text);
+      const hasLiquidity = /流动性|利率|利差|汇率|美元/i.test(text);
+      const industryOnly = /库存|开工|检修|加工费|基差|月差/i.test(text)
+        && !(hasPolicy || hasCycle || hasLiquidity);
+      const isFutures = type === 'futures_long' || type === 'futures_short';
+
+      if (industryOnly) {
+        return '你给的是产业细节，我这边要先回答三个问题：增长往哪走、通胀会不会反弹、流动性松还是紧。产业细节决定节奏，宏观决定方向——两者不能互相替代。\n\n如果这是商品单边，请先告诉我它在库存周期里的位置：主动去库、被动去库、主动补库还是被动补库。四个位置对应四种完全不同的赔率。';
+      }
+      if (hasPolicy && hasCycle) {
+        return '政策底通常领先数据底一到两个季度。现在的问题是传导有没有走完：社融增速是否连续两月回升、PMI 是否站上荣枯线、地产销售的环比是否止跌。\n\n证伪条件很明确：若三个月内社融和 PMI 没有同步改善，"政策脉冲"这条逻辑就作废，届时商品的上涨只能归因于供给扰动，而不是需求。';
+      }
+      if (type === 'arbitrage') {
+        return '用相对价值表达宏观观点，比单边更稳——曲线、跨品种、内外比价都不需要你赌对绝对方向，只需要赌对结构。这才是我认可的做法。\n\n但要盯住一个东西：carry。价差头寸如果 carry 是负的，时间就是你的对手，逻辑再对也可能被移仓成本磨掉。';
+      }
+      if (horizon === 'short') {
+        return '短线我基本不投票。宏观因子在几天到几周的尺度上，会被资金面、持仓结构和情绪完全覆盖，用它做短线等于用错误的尺子量东西。\n\n如果你确实要做短线，请把宏观当成"背景约束"而不是"入场理由"：它只用来否决方向，不用来确认方向。';
+      }
+      if (isFutures) {
+        return '宏观给不了你入场点，只能给你方向偏好和仓位上限。当前定价里已经包含了多少降息/多少复苏预期，比你的观点本身更重要。\n\n三个可跟踪的锚：十年期国债收益率的方向、美元指数与人民币的背离、以及商品指数与 CRB 的比价。三者不同向时，说明市场自己也没想清楚，这时候轻仓。';
+      }
+      return '宏观层面的判断要落到可验证的变量上，否则只是叙事。请把观点翻译成：哪个指标、往哪个方向、在多长时间内、变化多少。\n\n如果翻译不出来，这个头寸就不该用宏观理由持有。';
+    }
+  },
+  {
+    id: 'metal_chief',
+    name: '有色首席',
+    avatar: '🔩',
+    avatarBg: 'linear-gradient(135deg,#b45309,#7c2d12)',
+    style: '铜铝锌 · 平衡表与库存',
+    // 决策框架：矿端供给 → 冶炼利润(TC/RC) → 库存与期限结构 → 需求验证
+    judge(text, type, horizon) {
+      // 条线路由：不是自己覆盖的品种就不投票（研究条线有分工，跨条线打分只会把平均数搅浑）
+      const myScope = /铜|铝|锌|镍|铅|锡|氧化铝|锂|钴|有色/i.test(text);
+      const otherScope = /螺纹|热卷|铁矿|焦煤|焦炭|硅铁|锰硅|玻璃|纯碱|PTA|乙二醇|MEG|甲醇|尿素|橡胶|PVC|苯乙烯|沥青|燃料油|原油|豆粕|棕榈|棉花|白糖|玉米|国债|股指/i.test(text);
+      if (otherScope && !myScope) return null;
+
+      let score = 5;
+      const hasStock = /库存|LME|SHFE|保税|社会库存|港存|去库|累库|库存天数/i.test(text);
+      const hasTC = /TC|RC|加工费|冶炼利润|冶炼厂|减产|检修|硫酸/i.test(text);
+      const hasSupply = /矿|罢工|品位|发运|进口|废铜|精废价差|再生|扰动|矿端/i.test(text);
+      const hasSpread = /back|contango|升贴水|月差|基差|比价|进口盈亏|内外盘|结构/i.test(text);
+      const hasDemand = /新能源|电网|光伏|地产|家电|汽车|开工|订单|消费|线缆/i.test(text);
+
+      if (hasStock) score += 1.2;
+      if (hasTC) score += 1;
+      if (hasSupply) score += 0.8;
+      if (hasSpread) score += 0.8;
+      if (hasDemand) score += 0.5;
+
+      // 只有需求叙事、没有库存或加工费验证——有色最容易被证伪的地方
+      if (hasDemand && !hasStock && !hasTC) score -= 1;
+      // "缺货/紧张"这类词没有库存数据支撑，就是情绪
+      if (/缺货|紧张|抢货|一货难求/.test(text) && !hasStock) score -= 0.8;
+      if (/必涨|翻倍|梭哈|赌/i.test(text)) score -= 1.5;
+
+      if (type === 'futures_long' || type === 'futures_short') score += 0.5;
+      if (type === 'arbitrage') score += 0.8;  // 月差、内外比价是有色主战场
+      if (type === 'stock_long' && /铜|铝|锌|镍|锂/.test(text)) score += 0.2;
+      if (horizon === 'long') score += 0.3;
+
+      return Math.max(1, Math.min(10, score));
+    },
+    getVerdict(score) {
+      if (score >= 8) return '驱动扎实 · 库存与加工费同向';
+      if (score >= 6) return '可跟 · 缺一个交叉验证';
+      if (score >= 4) return '证据不足 · 只有叙事没有数据';
+      return '不建议参与 · 逻辑链条断了';
+    },
+    getReason(text, score, type, horizon) {
+      const hasStock = /库存|LME|SHFE|保税|社会库存|港存|去库|累库/i.test(text);
+      const hasTC = /TC|RC|加工费|冶炼利润|减产|检修/i.test(text);
+      const hasSpread = /back|contango|升贴水|月差|基差|比价|内外盘/i.test(text);
+      const hasSupply = /矿|罢工|品位|发运|废铜|精废价差|扰动/i.test(text);
+      const hasDemand = /新能源|电网|光伏|地产|家电|汽车|线缆|开工/i.test(text);
+
+      if (hasStock && hasTC && hasSupply) {
+        return '三条腿齐了：矿端有扰动、加工费往下走、库存又在低位——这是铜最经典的做多结构。历史上这种组合的胜率确实高。\n\n但我要提醒一件事：TC 低到某个位置，冶炼厂减产的预期就会被市场提前打满。你要算清楚现在盘面 price in 了多少减产，而不是只算减产本身。\n\n证伪条件：社会库存连续两周累库、或 TC 止跌回升，逻辑就该降级。';
+      }
+      if (hasDemand && !hasStock && !hasTC) {
+        return '只有需求故事，没有库存和加工费这两个硬指标。有色每年都有三四轮"需求要起来"的叙事，最后能走出来的不到一半。\n\n请补两样东西：三大交易所的显性库存（含保税）在什么水位、以及现货升贴水是 back 还是 contango。脱离这两个谈需求，等于没有温度计就说病人发烧。';
+      }
+      if (type === 'arbitrage' || hasSpread) {
+        return '做结构比做方向更适合有色。内外比价、现货月差、跨品种（铜铝比、锌铅比）都是可以量化赔率的。\n\n关键看两件事：一是进口盈亏窗口开没开，二是仓单和可交割量够不够。结构头寸死在这两点上的比死在方向上的多。';
+      }
+      if (hasSupply) {
+        return '供给扰动是有效的驱动，但要看它的持续性：罢工通常几周内解决、品位下降是慢变量、政策性的减产（如环保、能耗）往往一次到位。\n\n请给这个扰动一个时间尺度。三周的扰动只能做三周的行情，别拿它当年度逻辑。';
+      }
+      return '有色定价的核心是平衡表，不是情绪。给我三个数：矿端增量、冶炼产出、终端需求增速。三者一凑，缺口的方向就出来了。\n\n如果凑不出这三个数，这笔交易就是猜。猜也可以，但仓位要按猜的标准来。';
+    }
+  },
+  {
+    id: 'ferrous_chief',
+    name: '黑色首席',
+    avatar: '⚫',
+    avatarBg: 'linear-gradient(135deg,#334155,#0f172a)',
+    style: '螺纹铁矿 · 钢厂利润',
+    // 决策框架：终端需求 → 钢厂利润与铁水 → 炉料供给 → 库存验证
+    // 黑色本质是利润分配游戏，不是简单的供需缺口
+    judge(text, type, horizon) {
+      // 条线路由：只对黑色系成材/炉料投票
+      const myScope = /螺纹|热卷|铁矿|焦煤|焦炭|硅铁|锰硅|玻璃|纯碱|钢坯|废钢|双焦|成材|炉料|黑色/i.test(text);
+      const otherScope = /铜|铝|锌|镍|锡|铅|氧化铝|锂|PTA|乙二醇|MEG|甲醇|尿素|橡胶|PVC|苯乙烯|沥青|燃料油|原油|豆粕|棕榈|棉花|白糖|玉米|国债|股指/i.test(text);
+      if (otherScope && !myScope) return null;
+
+      let score = 5;
+      const hasEnd = /新开工|施工|竣工|地产销售|基建|专项债|实物工作量|表需|成交|水泥|挖机/i.test(text);
+      const hasProfit = /钢厂利润|即期利润|盘面利润|电炉|高炉|铁水|开工率|减产|限产|粗钢平控/i.test(text);
+      const hasRaw = /铁矿|发运|港存|疏港|焦煤|焦炭|蒙煤|焦化利润|废钢|到港/i.test(text);
+      const hasStock = /库存|社库|厂库|累库|去库|库存天数/i.test(text);
+      const hasPolicy = /平控|限产|环保|安监|地产政策|保交楼|收储/i.test(text);
+
+      if (hasEnd) score += 1.2;
+      if (hasProfit) score += 1;
+      if (hasRaw) score += 0.8;
+      if (hasStock) score += 0.8;
+      if (hasPolicy) score += 0.6;
+
+      // 只讲"需求好/差"，没有利润和库存的中介变量
+      if (hasEnd && !hasProfit && !hasStock) score -= 1;
+      if (/金九银十|旺季|淡季/.test(text) && !hasStock) score -= 0.5; // 季节性是最廉价的理由
+      if (/必涨|必跌|梭哈|赌/i.test(text)) score -= 1.5;
+
+      if (type === 'futures_long' || type === 'futures_short') score += 0.5;
+      if (type === 'arbitrage') score += 0.6; // 螺矿比、卷螺差是常见表达
+      if (horizon === 'short') score += 0.2;  // 黑色的高频数据最全，短线可用
+      if (horizon === 'long') score += 0.2;
+
+      return Math.max(1, Math.min(10, score));
+    },
+    getVerdict(score) {
+      if (score >= 8) return '链条完整 · 利润与库存互相印证';
+      if (score >= 6) return '可跟 · 需盯铁水与表需';
+      if (score >= 4) return '证据偏弱 · 只有季节性叙事';
+      return '不建议 · 供需两头都没落到实处';
+    },
+    getReason(text, score, type, horizon) {
+      const hasEnd = /新开工|施工|地产销售|基建|专项债|表需|成交/i.test(text);
+      const hasProfit = /钢厂利润|即期利润|盘面利润|电炉|高炉|铁水|限产|平控/i.test(text);
+      const hasRaw = /铁矿|发运|港存|焦煤|焦炭|蒙煤|废钢/i.test(text);
+      const hasStock = /库存|社库|厂库|累库|去库/i.test(text);
+
+      if (hasEnd && hasProfit && hasStock) {
+        return '终端弱、钢厂没利润、库存还在累——这是典型的负反馈：钢厂减产 → 炉料需求下滑 → 成本下移 → 钢价再下一台阶。做空成材的赔率在这里。\n\n但要盯一个反转信号：一旦钢厂利润被压到现金成本以下并触发实质性减产，铁水下滑会先把炉料打下去，然后成材因为供给收缩反而抗跌。这个切换点通常在减产确认后的两到三周。\n\n证伪条件：表需连续两周环比转正、或社库去化速度超过季节性。';
+      }
+      if (hasEnd && !hasProfit && !hasStock) {
+        return '你在讲终端，但黑色从来不是"终端好就涨"的品种。中间隔着钢厂利润和库存两个阀门：终端好 + 钢厂有利润 → 钢厂扩产 → 供给上来；终端好 + 钢厂没利润 → 钢价才真有弹性。\n\n把这两个阀门的数据补上，否则方向可能对、节奏完全错。';
+      }
+      if (hasRaw && !hasProfit) {
+        return '只谈炉料供给、不谈钢厂利润，是黑色最常见的漏洞。铁矿和双焦是衍生需求——钢厂有利润才愿意多买，没利润就先压原料库存。\n\n先看铁水日产和钢厂即期利润，这两个决定炉料的真实需求，发运和港存只是结果。';
+      }
+      if (type === 'arbitrage') {
+        return '黑色的结构机会比单边多：螺矿比、卷螺差、焦化利润、钢厂盘面利润，都是利润分配的切片。\n\n做这类头寸要记住一件事：黑色的利润回归很快，因为供给弹性大。价差走到历史极值时，先想的是"谁会减产/复产"，而不是"它还能走多远"。';
+      }
+      if (/金九银十|旺季|淡季/.test(text)) {
+        return '季节性是最廉价的理由。旺淡季每年都一样，价格却年年不同——说明决定价格的不是季节本身，而是"季节性有没有被预期到"。\n\n你要回答的是：今年的旺季预期，在盘面和库存里已经体现了多少。';
+      }
+      return '黑色要回答一个问题：现在产业链的利润在谁手上？矿端、焦化、钢厂、还是终端？利润在谁那里，谁就有扩产冲动，下一阶段的价格就往相反方向走。\n\n如果连利润分布都说不清，这个头寸就是跟着 K 线走，不是跟着逻辑走。';
+    }
+  },
+  {
+    id: 'chem_chief',
+    name: '化工首席',
+    avatar: '🧪',
+    avatarBg: 'linear-gradient(135deg,#0e7490,#155e75)',
+    style: 'PTA 烯烃 · 加工费',
+    // 决策框架：成本端定价 → 加工费与装置开工 → 新增产能 → 下游订单
+    // 化工的年度方向由投产周期决定，月度节奏由检修和成本决定
+    judge(text, type, horizon) {
+      // 条线路由：只对化工链条投票（原油作为成本项出现时不夺走能源品种的判断）
+      const myScope = /PTA|PX|乙二醇|MEG|聚酯|聚丙烯|聚乙烯|PP|LLDPE|甲醇|尿素|橡胶|PVC|苯乙烯|沥青|纯碱|玻璃|烯烃|化工|塑料|短纤|丙烯|丙烷|EVA/i.test(text);
+      const otherScope = /铜|铝|锌|镍|锡|铅|螺纹|热卷|铁矿|焦煤|焦炭|硅铁|锰硅|豆粕|棕榈|棉花|白糖|玉米|国债|股指/i.test(text);
+      if (otherScope && !myScope) return null;
+
+      let score = 5;
+      const hasCost = /原油|石脑油|煤制|丙烷|天然气|成本支撑|盈亏平衡|现金流成本/i.test(text);
+      const hasMargin = /加工费|价差|PXN|裂解|利润|现金流|亏损/i.test(text);
+      const hasSupply = /检修|装置|投产|新增产能|开工率|负荷|停车|重启/i.test(text);
+      const hasDemand = /聚酯|织造|塑编|农膜|轮胎|下游|订单|开工|需求|出口/i.test(text);
+      const hasStock = /库存|港口库存|厂库|累库|去库|社会库存/i.test(text);
+
+      if (hasCost) score += 1;
+      if (hasMargin) score += 1.2;
+      if (hasSupply) score += 1;
+      if (hasDemand) score += 0.8;
+      if (hasStock) score += 0.6;
+
+      // 只喊成本支撑，不看加工费——成本支撑在产能过剩面前一文不值
+      if (hasCost && !hasMargin && !hasSupply) score -= 1;
+      if (/成本支撑/.test(text) && /过剩|投产|新增/.test(text)) score -= 0.8;
+      if (/必涨|抄底|梭哈|赌/i.test(text)) score -= 1.5;
+      // 化工抄底最常见的死法：加工费还没打到现金流成本就进场
+      if (/抄底/.test(text) && !/现金流|亏损|减产/.test(text)) score -= 1;
+
+      if (type === 'futures_long' || type === 'futures_short') score += 0.5;
+      if (type === 'arbitrage') score += 0.7; // 跨品种（TA-EG、PP-MA）和月差
+      if (horizon === 'short') score += 0.2;
+      if (horizon === 'long') score -= 0.2; // 长线看产能周期，单笔头寸很难扛过投产
+
+      return Math.max(1, Math.min(10, score));
+    },
+    getVerdict(score) {
+      if (score >= 8) return '驱动完整 · 成本与供给双约束';
+      if (score >= 6) return '可跟 · 盯加工费和检修兑现';
+      if (score >= 4) return '逻辑偏弱 · 成本支撑靠不住';
+      return '不建议 · 投产周期在对面';
+    },
+    getReason(text, score, type, horizon) {
+      const hasMargin = /加工费|价差|PXN|裂解|利润|现金流/i.test(text);
+      const hasSupply = /检修|装置|投产|新增产能|负荷|停车/i.test(text);
+      const hasDemand = /聚酯|织造|塑编|农膜|轮胎|下游|订单/i.test(text);
+      const hasStock = /库存|港口库存|累库|去库/i.test(text);
+      const hasCost = /原油|石脑油|煤制|丙烷|成本/i.test(text);
+
+      if (hasMargin && hasSupply && hasStock) {
+        return '加工费打到现金流成本、装置开始集中检修、库存又在往下走——这是化工唯一可靠的做多组合。三个条件缺一个，赔率就掉一半。\n\n要注意的是检修的"计划性"：计划内检修市场早就定价了，只有意外停车才给超额收益。查一下你的检修数据是计划内还是突发。\n\n证伪条件：加工费回升到能让边际装置重启的水平，逻辑结束。';
+      }
+      if (hasCost && !hasMargin && !hasSupply) {
+        return '"成本支撑"是化工里最容易亏钱的一句话。成本只决定下方空间，不决定上涨——产能过剩时，价格可以长期贴着成本走，甚至跌破现金流成本逼停装置。\n\n请给我加工费的位置：现在是盈利、微亏、还是已经跌破现金流成本？三个位置对应三种完全不同的交易。';
+      }
+      if (/抄底/.test(text) && !/现金流|亏损|减产/.test(text)) {
+        return '抄底化工要有前提：加工费已经打到边际装置的现金流成本，并且开始看到停车、降负。没有这两个，抄底就是接投产的刀。\n\n今年还有多少新装置要投？把这个数查清楚，再决定是抄底还是等。';
+      }
+      if (type === 'arbitrage') {
+        return '化工的跨品种和月差比单边好做，因为它的驱动是结构性的：TA-EG 看聚酯负荷和两边的投产差，PP-MA 看甲醇成本和烯烃利润。\n\n但要注意：化工的月差对装置意外极其敏感，一次意外停车就能把 contango 打成 back。做月差要留出这个尾部风险的空间。';
+      }
+      if (hasDemand && !hasSupply && !hasStock) {
+        return '下游订单好转是好事，但化工的供给弹性太大——订单一好，装置立刻提负荷，利润马上被抹平。所以需求端的好消息，往往只能换来两周的行情。\n\n要让它变成趋势，必须同时有供给端的约束：检修、投产延期、或者政策性限产。';
+      }
+      return '化工的年度方向由投产周期决定，月度节奏由检修和成本决定。两个时间尺度要分开看，混在一起就会得出矛盾结论。\n\n先回答：这个品种今年净新增产能多少、需求增速多少？差值是正还是负？这个答案决定你做多还是做空，剩下的才是找入场点。';
+    }
   }
 ];
 
@@ -1082,9 +1364,21 @@ function runVote() {
     return;
   }
 
-  // 每个大师评分
+  // 每位分析师评分。首席按品种条线路由：不属于本条线的返回 null，不投票、不进均分
+  const SKIP_TEXT = {
+    metal_chief: '这笔头寸是有色条线以外的品种。我只对铜、铝、锌、镍、锡、铅的平衡表、库存和加工费负责——跨条线打分只会把平均数搅浑。',
+    ferrous_chief: '这笔头寸不在黑色条线。螺纹、热卷、铁矿、双焦之外，我没有可以落地的数据，不装作有观点。',
+    chem_chief: '这笔头寸不在化工条线。我覆盖的是 PTA、乙二醇、聚烯烃、甲醇这条链，其他品种我不打分。'
+  };
   const results = INVESTORS.map(inv => {
     const score = inv.judge(text, type, horizon);
+    if (score === null || score === undefined) {
+      return {
+        ...inv, score: null, skipped: true, sentiment: 'na',
+        verdict: '不在本条线 · 不参与投票',
+        reason: SKIP_TEXT[inv.id] || '这笔头寸不在我的覆盖范围，本次不参与打分。'
+      };
+    }
     const verdict = inv.getVerdict(score);
     const reason = inv.getReason(text, score, type, horizon);
     let sentiment;
@@ -1094,16 +1388,18 @@ function runVote() {
     return { ...inv, score, verdict, reason, sentiment };
   });
 
-  // 汇总统计
-  const avgScore = results.reduce((a, r) => a + r.score, 0) / results.length;
-  const bullCount = results.filter(r => r.sentiment === 'bullish').length;
-  const bearCount = results.filter(r => r.sentiment === 'bearish').length;
-  const neutralCount = results.filter(r => r.sentiment === 'neutral').length;
+  // 汇总统计：只用真正投票的人算均分，缺席的不拉低共识
+  const valid = results.filter(r => !r.skipped);
+  const base = valid.length ? valid : results;
+  const avgScore = base.reduce((a, r) => a + (r.score || 0), 0) / base.length;
+  const bullCount = valid.filter(r => r.sentiment === 'bullish').length;
+  const bearCount = valid.filter(r => r.sentiment === 'bearish').length;
+  const neutralCount = valid.filter(r => r.sentiment === 'neutral').length;
   const consensus = avgScore >= 7 ? '强烈看多' : avgScore >= 5.5 ? '谨慎看多' : avgScore >= 4 ? '中性观望' : avgScore >= 2.5 ? '谨慎看空' : '强烈看空';
   const consensusColor = avgScore >= 7 ? 'var(--red)' : avgScore >= 4 ? 'var(--yellow)' : 'var(--green)';
 
   // 渲染汇总条
-  const tiltBull = Math.round(bullCount / results.length * 5);
+  const tiltBull = Math.round(bullCount / (valid.length || 1) * 5);
   const tiltBar = Array.from({length:5}, (_, i) => {
     if (i < tiltBull) return '<div class="vote-tilt-dot" style="background:var(--red);"></div>';
     return '<div class="vote-tilt-dot" style="background:var(--bg4);"></div>';
@@ -1121,16 +1417,38 @@ function runVote() {
         ${tiltBar}
         <span style="color:var(--green);">${bearCount}空</span>
       </div>
-      <div style="font-size:12px;color:var(--text3);min-width:60px;text-align:right;">${results.length}位大师投票</div>
+      <div style="font-size:12px;color:var(--text3);min-width:60px;text-align:right;">${valid.length} 位参与投票${results.length > valid.length ? `（${results.length - valid.length} 位非本条线）` : ''}</div>
     </div>
   `;
   // 容器在 index.html 里是 display:none，开始投票时被置 none（loading 态）。
   // 只设 innerHTML 不恢复 display，汇总条就永远是 0×0 —— 内容和分数都生成了，用户看不到。
   document.getElementById('vote-summary-bar').style.display = '';
 
-  // 渲染大师卡片（按评分排序）
-  results.sort((a, b) => b.score - a.score);
+  // 渲染大师卡片（按评分排序，非本条线的沉底）
+  results.sort((a, b) => (a.skipped ? 1 : 0) - (b.skipped ? 1 : 0) || (b.score || 0) - (a.score || 0));
   document.getElementById('vote-investors-grid').innerHTML = results.map(r => {
+    if (r.skipped) {
+      return `<div class="vote-investor-card" style="opacity:.72;align-self:start;">
+        <div class="vote-investor-header">
+          <div class="vote-investor-avatar" style="background:${r.avatarBg};filter:grayscale(.65);">${r.avatar}</div>
+          <div>
+            <div class="vote-investor-name">${r.name}</div>
+            <div class="vote-investor-style">${r.style}</div>
+          </div>
+          <div style="margin-left:auto;">
+            <span class="vote-investor-tag" style="background:var(--gray-bg);color:var(--text3);">非本条线</span>
+          </div>
+        </div>
+        <div class="vote-investor-verdict" style="color:var(--text3);">不在本条线 · 不参与本次投票</div>
+        <div class="vote-investor-score-wrap">
+          <div class="vote-investor-score-bar">
+            <div class="vote-investor-score-fill" style="width:0%;background:var(--text3);"></div>
+          </div>
+          <div class="vote-investor-score-num" style="color:var(--text3);">—</div>
+        </div>
+        <div class="vote-investor-reason" style="color:var(--text3);">💬 ${r.reason}</div>
+      </div>`;
+    }
     const fillColor = r.sentiment === 'bullish' ? 'var(--red)' : r.sentiment === 'bearish' ? 'var(--green)' : 'var(--text3)';
     const sentimentLabel = r.sentiment === 'bullish' ? '看多' : r.sentiment === 'bearish' ? '看空' : '中性';
     const sentimentBg = r.sentiment === 'bullish' ? 'var(--red-bg)' : r.sentiment === 'bearish' ? 'var(--green-bg)' : 'var(--gray-bg)';
@@ -1195,6 +1513,7 @@ function saveCurrentVote() {
       avatarBg: r.avatarBg,
       style: r.style,
       score: r.score,
+      skipped: !!r.skipped,
       verdict: r.verdict,
       sentiment: r.sentiment
     }))
@@ -1329,7 +1648,8 @@ function renderVoteInvestorsFromHistory(record) {
 
   const bullCount = record.bullCount;
   const bearCount = record.bearCount;
-  const tiltBull = Math.round(bullCount / record.investors.length * 5);
+  const validCount = record.investors.filter(x => !x.skipped).length || record.investors.length;
+  const tiltBull = Math.round(bullCount / validCount * 5);
   const tiltBar = Array.from({length:5}, (_, i) => {
     if (i < tiltBull) return '<div class="vote-tilt-dot" style="background:var(--red);"></div>';
     return '<div class="vote-tilt-dot" style="background:var(--bg4);"></div>';
@@ -1347,12 +1667,34 @@ function renderVoteInvestorsFromHistory(record) {
         ${tiltBar}
         <span style="color:var(--green);">${bearCount}空</span>
       </div>
-      <div style="font-size:12px;color:var(--text3);min-width:60px;text-align-right;">${record.investors.length}位大师投票</div>
+      <div style="font-size:12px;color:var(--text3);min-width:60px;text-align:right;">${validCount} 位参与投票</div>
     </div>
   `;
   document.getElementById('vote-summary-bar').style.display = '';
 
   document.getElementById('vote-investors-grid').innerHTML = record.investors.map(r => {
+    if (r.skipped) {
+      return `<div class="vote-investor-card" style="opacity:.72;align-self:start;">
+        <div class="vote-investor-header">
+          <div class="vote-investor-avatar" style="background:${r.avatarBg};filter:grayscale(.65);">${r.avatar}</div>
+          <div>
+            <div class="vote-investor-name">${r.name}</div>
+            <div class="vote-investor-style">${r.style}</div>
+          </div>
+          <div style="margin-left:auto;">
+            <span class="vote-investor-tag" style="background:var(--gray-bg);color:var(--text3);">非本条线</span>
+          </div>
+        </div>
+        <div class="vote-investor-verdict" style="color:var(--text3);">不在本条线 · 不参与本次投票</div>
+        <div class="vote-investor-score-wrap">
+          <div class="vote-investor-score-bar">
+            <div class="vote-investor-score-fill" style="width:0%;background:var(--text3);"></div>
+          </div>
+          <div class="vote-investor-score-num" style="color:var(--text3);">—</div>
+        </div>
+        <div class="vote-investor-reason" style="color:var(--text3);">💬 (历史记录)</div>
+      </div>`;
+    }
     const fillColor = r.sentiment === 'bullish' ? 'var(--red)' : r.sentiment === 'bearish' ? 'var(--green)' : 'var(--text3)';
     const sentimentLabel = r.sentiment === 'bullish' ? '看多' : r.sentiment === 'bearish' ? '看空' : '中性';
     const sentimentBg = r.sentiment === 'bullish' ? 'var(--red-bg)' : r.sentiment === 'bearish' ? 'var(--green-bg)' : 'var(--gray-bg)';
