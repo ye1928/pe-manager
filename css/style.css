@@ -132,21 +132,32 @@
 
   --red:    #C0392B;
   --green:  #0E7A57;
-  --yellow: #B57417;
+  /* #B57417 对 #EFF3FA 只有 3.45、对 #D6E2F1 仅 2.92，49 处文字（业绩报酬、
+     预警提示）均不达 AA。参照 Open Color 的 yellow 色相压低明度到 L27%，
+     四个界面底色上最低 4.52；同时作徽章底配白字仍有 5.93。 */
+  --yellow: #8A5A00;
   --purple: #6D4FA0;
   --cyan:   #0B6E8A;
   --pink:   #A83E6F;
 
-  --red-bg:    rgba(192, 57, 43, 0.09);
-  --red-line:  rgba(192, 57, 43, 0.26);
-  --green-bg:  rgba(14, 122, 87, 0.09);
-  --green-line:rgba(14, 122, 87, 0.26);
-  --yellow-bg: rgba(181, 116, 23, 0.10);
-  --yellow-line:rgba(181, 116, 23, 0.26);
+  /* 底衬改用实色（值取自 Open Color 各色相 -0/-1 阶）。
+     原来用 rgba 半透明，同一 token 叠在页面底(#EFF3FA)与卡片(#FFFFFF)上
+     会得出两种颜色：红 tag 在页面底上 4.29、卡片上 4.75，前者不合规；
+     且背景压深一档后红/绿由 4.55/4.50 跌到 4.29/4.25。
+     实色不参与叠加，放哪都一样，一次算准。 */
+  --red-bg:    #FFF5F5;   /* oc-red-0   · 字 #C0392B → 5.08 */
+  --red-line:  #FFE3E3;   /* oc-red-1   · 与底 1.13，隐约轮廓 */
+  --green-bg:  #E6FCF5;   /* oc-teal-0  · 字 #0E7A57 → 4.98 */
+  --green-line:#96F2D7;   /* oc-teal-2  · 与底 1.23 */
+  --yellow-bg: #FFF9DB;   /* oc-yellow-0 · 字 #8A5A00 → 5.60 */
+  --yellow-line:#FFEC99;  /* oc-yellow-2 · 与底 1.12 */
   --purple-bg: rgba(109, 79, 160, 0.09);
   --purple-line:rgba(109, 79, 160, 0.24);
-  --cyan-bg:   rgba(11, 110, 138, 0.09);
-  --cyan-line: rgba(11, 110, 138, 0.24);
+  /* 原 rgba(11,110,138,.09) 在 #E7EEF8 内嵌块上叠出 #D3E2EE，字对比仅 4.41。
+     取 oc-cyan-0 #E3FAFC：字对比 5.36，且在页面底/卡片/内嵌块上都留得住轮廓
+     （1.025 / 1.085 / 1.076），不会像 cyan-1 那样在内嵌块上隐形（1.003）。 */
+  --cyan-bg:   #E3FAFC;
+  --cyan-line: #99E9F2;   /* oc-cyan-2 · 与底 1.40，提供轮廓 */
   --pink-bg:   rgba(168, 62, 111, 0.09);
   --pink-line: rgba(168, 62, 111, 0.24);
   --gray-bg:   rgba(65, 76, 92, 0.07);
@@ -545,7 +556,6 @@ textarea.form-input { resize: vertical; min-height: 70px; }
 .text-accent { color: var(--accent) !important; }
 .pnl-positive { color: var(--red); }
 .pnl-negative { color: var(--green); }
-.tag-orange { background: rgba(249,115,22,0.15); color: #f97316; }
 .tag-cyan { background: var(--cyan-bg); color: var(--cyan); }
 .alert-box {
   background: var(--yellow-bg); border: 1px solid var(--yellow-line);
@@ -1600,6 +1610,12 @@ input::placeholder, textarea::placeholder { color: var(--text3); opacity: 0.75; 
 .tag-purple { background: var(--purple-bg); color: var(--purple); border-color: var(--purple-line); }
 .tag-cyan   { background: var(--cyan-bg);   color: var(--cyan);   border-color: var(--cyan-line); }
 .tag-gray   { background: var(--gray-bg);   color: var(--text2);  border-color: var(--gray-line); }
+/* 全项目目前没有任何 .tag-orange 使用（grep 为 0），属预留类。
+   原值 rgba(249,115,22,.15) + #f97316 是 Tailwind 橙、未进 token 体系，
+   实际对比度仅 2.19。改为 Open Color orange 的 0/2/9 三阶，启用时即合规。
+   必须定义在本段内：若放在前面的旧样式区，会被这里
+   .tag { border: 1px solid transparent } 覆盖掉 border-color。 */
+.tag-orange { background: #FFE8CC; color: #B63C0D; border-color: #FFD8A8; }
 
 /* ---------- 11. 弹窗 ---------- */
 .modal-overlay { backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
