@@ -109,26 +109,27 @@
 }
 
 /* ---------- B. 浅色办公（默认，无属性即是浅色） ----------
-   冷蓝 · 深化版：主色 #1F4E9C（白字对比 7.99:1），
-   背景压深一档 + 卡片投影，解决「卡片与背景 1.05:1 几乎同色」导致的平。 */
+   墨砂 · 深靛：侧栏改深色形成明度锚点，内容区用米砂而非冷蓝。
+   上一版「冷蓝」把整屏染蓝（bg #EFF3FA 高亮度 + 明确蓝相），白卡像铺在
+   蓝玻璃上；这一版把染色交还给侧栏，内容区只留极淡暖调。 */
 :root {
-  --bg:        #EFF3FA;
+  --bg:        #F7F5F1;
   --bg2:       #FFFFFF;
-  --bg3:       #E7EEF8;
-  --bg4:       #D6E2F1;
-  --bg-hover:  #E3EBF7;
-  --border:        #CFDCEC;
-  --border-strong: #A8BED6;
+  --bg3:       #EFEBE4;
+  --bg4:       #E0D9CE;
+  --bg-hover:  #EDE7DB;
+  --border:        #DDD6CA;
+  --border-strong: #BFB5A5;
 
-  --text:  #0E1520;
-  --text2: #414C5C;
-  --text3: #5F6E86;   /* 对 #EFF3FA 对比 4.65:1，达 AA */
+  --text:  #1A1815;
+  --text2: #4E4A44;
+  --text3: #6E6A62;   /* 对 #F7F5F1 4.94:1、对 #EFEBE4 4.53:1，均达 AA */
 
-  --accent:  #1F4E9C;
-  --accent2: #0E7490;
+  --accent:  #3B3278;
+  --accent2: #8A4A55;
   --on-accent: #FFFFFF;
-  --accent-soft: rgba(31, 78, 156, 0.12);
-  --accent-line: rgba(31, 78, 156, 0.34);
+  --accent-soft: rgba(59, 50, 120, 0.10);
+  --accent-line: rgba(59, 50, 120, 0.28);
 
   --red:    #C0392B;
   --green:  #0E7A57;
@@ -163,18 +164,43 @@
   --gray-bg:   rgba(65, 76, 92, 0.07);
   --gray-line: rgba(65, 76, 92, 0.18);
 
-  --sidebar-bg: #E2EAF6;
-  --overlay:    rgba(14, 21, 32, 0.42);
-  --row-hover:  rgba(20, 45, 90, 0.035);
-  --row-stripe: rgba(20, 45, 90, 0.020);
+  --sidebar-bg: #EFEBE4;
+  --overlay:    rgba(26, 24, 21, 0.42);
+  --row-hover:  rgba(59, 50, 120, 0.035);
+  --row-stripe: rgba(59, 50, 120, 0.020);
   --glass:      rgba(255, 255, 255, 0.90);
 
-  --shadow-1: 0 1px 2px rgba(24, 52, 96, 0.09);
-  --shadow-2: 0 4px 14px rgba(24, 52, 96, 0.11);
-  --shadow-3: 0 16px 40px rgba(24, 52, 96, 0.16);
+  --shadow-1: 0 1px 2px rgba(60, 50, 35, 0.07);
+  --shadow-2: 0 4px 14px rgba(60, 50, 35, 0.10);
+  --shadow-3: 0 16px 40px rgba(60, 50, 35, 0.15);
   --glow:     0 0 0 1px var(--accent-line);
 
   color-scheme: light;
+}
+
+/* 侧栏专用色：只属于浅色主题。
+   不能写在 :root 里——深色主题块不覆盖这些变量，它们会继续生效，
+   把深色主题的侧栏从 #080B10 抬成 #1A1D23（已实测复现）。
+   放在 :root:not([data-theme="dark"]) 后，深色主题下整组不匹配，
+   所有 var(--sb-*, 回退值) 自动回退到通用 token，观感与改动前一致。 */
+:root:not([data-theme="dark"]) {
+  --sb-bg:            #1A1D23;
+  --sb-border:        #2A2F38;
+  --sb-logo:          #F4F6F9;
+  --sb-logo-sub:      #79849A;
+  --sb-label:         #6E7A8C;
+  --sb-item:          #B4BECC;
+  --sb-item-hover-bg: #242832;
+  --sb-item-hover-fg: #FFFFFF;
+  --sb-active-bg:     rgba(255, 255, 255, 0.10);
+  --sb-active-fg:     #FFFFFF;
+  --sb-active-bar:    #8A7BE0;
+  --sb-select-bg:     #242832;
+  --sb-select-fg:     #E8ECF2;
+  --sb-select-bd:     #363C48;
+  --sb-link:          #9D8FE0;
+  --sb-footer:        #6B7688;
+  --sb-scroll:        #3A414D;
 }
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body {
@@ -188,8 +214,8 @@ body {
 /* ========== SIDEBAR ========== */
 .sidebar {
   width: 240px;
-  background: var(--sidebar-bg);
-  border-right: 1px solid var(--border);
+  background: var(--sb-bg, var(--sidebar-bg));
+  border-right: 1px solid var(--sb-border, var(--border));
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
@@ -197,31 +223,31 @@ body {
 }
 .sidebar-header {
   padding: 20px 16px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--sb-border, var(--border));
   background: linear-gradient(135deg, var(--accent), var(--accent2));
 }
-.logo-title { font-size: 15px; font-weight: 700; color: var(--text); letter-spacing: 0.02em; }
-.logo-sub { font-size: 12px; color: var(--text3); margin-top: 4px; letter-spacing: 0.08em; }
+.logo-title { font-size: 15px; font-weight: 700; color: var(--sb-logo, var(--text)); letter-spacing: 0.02em; }
+.logo-sub { font-size: 12px; color: var(--sb-logo-sub, var(--text3)); margin-top: 4px; letter-spacing: 0.08em; }
 .nav-section { padding: 12px 8px 4px; }
 .nav-label {
-  font-size: 12px; font-weight: 600; color: var(--text3);
+  font-size: 12px; font-weight: 600; color: var(--sb-label, var(--text3));
   text-transform: uppercase; letter-spacing: 1px;
   padding: 0 8px 6px;
 }
 .nav-item {
   display: flex; align-items: center; gap: 10px;
   padding: 10px 12px; border-radius: 8px; cursor: pointer;
-  font-size: 14px; color: var(--text2); transition: all 0.2s;
+  font-size: 14px; color: var(--sb-item, var(--text2)); transition: all 0.2s;
   position: relative; margin: 1px 4px;
 }
-.nav-item:hover { background: var(--bg3); color: var(--text); }
+.nav-item:hover { background: var(--sb-item-hover-bg, var(--bg3)); color: var(--sb-item-hover-fg, var(--text)); }
 .nav-item.active {
-  background: var(--accent-soft);
-  color: var(--accent); font-weight: 600;
+  background: var(--sb-active-bg, var(--accent-soft));
+  color: var(--sb-active-fg, var(--accent)); font-weight: 600;
 }
 .nav-item.active::before {
   content: ''; position: absolute; left: 0; top: 50%; transform: translateY(-50%);
-  width: 3px; height: 20px; background: var(--accent); border-radius: 0 3px 3px 0;
+  width: 3px; height: 20px; background: var(--sb-active-bar, var(--accent)); border-radius: 0 3px 3px 0;
 }
 .nav-icon { font-size: 16px; width: 20px; text-align: center; }
 .nav-badge {
@@ -233,8 +259,8 @@ body {
 .nav-badge.yellow { background: var(--yellow); }
 .sidebar-footer {
   margin-top: auto; padding: 12px 16px;
-  border-top: 1px solid var(--border);
-  font-size: 12px; color: var(--text3); text-align: center;
+  border-top: 1px solid var(--sb-border, var(--border));
+  font-size: 12px; color: var(--sb-footer, var(--text3)); text-align: center;
 }
 /* ========== MAIN ========== */
 .main { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
@@ -1330,14 +1356,18 @@ body, table, .stat-value, .dash-stat-value, [class*="num"], [class*="amount"] {
 /* ---------- 2. 侧边栏 ---------- */
 .sidebar {
   width: 232px;
-  background: var(--sidebar-bg);
-  border-right: 1px solid var(--border);
+  background: var(--sb-bg, var(--sidebar-bg));
+  border-right: 1px solid var(--sb-border, var(--border));
   display: flex; flex-direction: column;
   transition: background var(--t-base), border-color var(--t-base);
+  /* 深色侧栏上若沿用浅色的 --border-strong 做滑块，会出现一条亮线 */
+  scrollbar-color: var(--sb-scroll, var(--border-strong)) transparent;
 }
+.sidebar::-webkit-scrollbar-thumb { background: var(--sb-scroll, var(--border-strong)); background-clip: content-box; }
+.sidebar::-webkit-scrollbar-thumb:hover { background: var(--sb-item, var(--text3)); background-clip: content-box; }
 .sidebar-header {
   padding: 20px 18px 16px;
-  border-bottom: 1px solid var(--border);
+  border-bottom: 1px solid var(--sb-border, var(--border));
   position: relative;
   background: transparent;   /* 覆盖旧版的品牌渐变块 */
 }
@@ -1345,31 +1375,31 @@ body, table, .stat-value, .dash-stat-value, [class*="num"], [class*="amount"] {
 .sidebar-header::before {
   content: ''; position: absolute; left: 0; top: 22px;
   width: 2px; height: 30px;
-  background: var(--accent);
+  background: var(--sb-active-bar, var(--accent));
   border-radius: 0 2px 2px 0;
 }
 .nav-section { padding: 8px 10px 2px; }
 .nav-label {
   font-size: 12px; font-weight: 600;
   letter-spacing: 0.14em; text-transform: uppercase;
-  color: var(--text3); padding: 10px 10px 6px;
+  color: var(--sb-label, var(--text3)); padding: 10px 10px 6px;
 }
 .nav-item {
   display: flex; align-items: center; gap: 10px;
   padding: 8px 10px; margin-bottom: 1px;
   border-radius: var(--r-md);
   font-size: 13px; font-weight: 450;
-  color: var(--text2); cursor: pointer;
+  color: var(--sb-item, var(--text2)); cursor: pointer;
   position: relative;
   transition: background var(--t-fast), color var(--t-fast);
 }
-.nav-item:hover { background: var(--bg3); color: var(--text); }
-.nav-item.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.nav-item:hover { background: var(--sb-item-hover-bg, var(--bg3)); color: var(--sb-item-hover-fg, var(--text)); }
+.nav-item.active { background: var(--sb-active-bg, var(--accent-soft)); color: var(--sb-active-fg, var(--accent)); font-weight: 600; }
 .nav-item.active::before {
   content: ''; position: absolute; left: -10px; top: 50%;
   transform: translateY(-50%);
   width: 2px; height: 18px;
-  background: var(--accent);
+  background: var(--sb-active-bar, var(--accent));
   border-radius: 0 2px 2px 0;
 }
 /* 图标位：SVG 与老 emoji 都居中 */
@@ -1390,27 +1420,27 @@ body, table, .stat-value, .dash-stat-value, [class*="num"], [class*="amount"] {
 }
 .sidebar-footer {
   padding: 12px 18px;
-  border-top: 1px solid var(--border);
-  font-size: 12px; color: var(--text3);
+  border-top: 1px solid var(--sb-border, var(--border));
+  font-size: 12px; color: var(--sb-footer, var(--text3));
   letter-spacing: 0.02em;
 }
 /* 客户账套选择器 */
-.customer-selector { padding: 10px 14px 12px; border-bottom: 1px solid var(--border); }
+.customer-selector { padding: 10px 14px 12px; border-bottom: 1px solid var(--sb-border, var(--border)); }
 .customer-selector-label {
   display: flex; align-items: center; justify-content: space-between;
   font-size: 12px; font-weight: 600;
   letter-spacing: 0.12em; text-transform: uppercase;
-  color: var(--text3); margin-bottom: 7px;
+  color: var(--sb-label, var(--text3)); margin-bottom: 7px;
 }
-.customer-manage-link { color: var(--accent); cursor: pointer; font-size: 12px; letter-spacing: 0; }
+.customer-manage-link { color: var(--sb-link, var(--accent)); cursor: pointer; font-size: 12px; letter-spacing: 0; }
 .customer-manage-link:hover { text-decoration: underline; }
 .customer-selector select {
   width: 100%; padding: 6px 8px;
-  background: var(--bg3); color: var(--text);
-  border: 1px solid var(--border); border-radius: var(--r-sm);
+  background: var(--sb-select-bg, var(--bg3)); color: var(--sb-select-fg, var(--text));
+  border: 1px solid var(--sb-select-bd, var(--border)); border-radius: var(--r-sm);
   font-size: 13px; font-family: var(--font-ui); cursor: pointer;
 }
-.customer-selector select:hover { border-color: var(--border-strong); }
+.customer-selector select:hover { border-color: var(--sb-active-bar, var(--border-strong)); }
 
 /* ---------- 3. 顶栏 ---------- */
 .topbar {
