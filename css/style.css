@@ -74,6 +74,7 @@
   --yellow: #E3B341;
   --purple: #A78BFA;
   --cyan:   #22D3EE;
+  --pink:   #F472B6;
 
   /* 语义色底衬（tag / 按钮 / 徽标） */
   --red-bg:    rgba(242, 109, 109, 0.12);
@@ -86,6 +87,8 @@
   --purple-line:rgba(167, 139, 250, 0.28);
   --cyan-bg:   rgba(34, 211, 238, 0.12);
   --cyan-line: rgba(34, 211, 238, 0.28);
+  --pink-bg:   rgba(244, 114, 182, 0.12);
+  --pink-line: rgba(244, 114, 182, 0.28);
   --gray-bg:   rgba(148, 163, 184, 0.10);
   --gray-line: rgba(148, 163, 184, 0.22);
 
@@ -105,54 +108,59 @@
   color-scheme: dark;
 }
 
-/* ---------- B. 浅色办公（默认，无属性即是浅色） ---------- */
+/* ---------- B. 浅色办公（默认，无属性即是浅色） ----------
+   冷蓝 · 深化版：主色 #1F4E9C（白字对比 7.99:1），
+   背景压深一档 + 卡片投影，解决「卡片与背景 1.05:1 几乎同色」导致的平。 */
 :root {
-  --bg:        #FAF9F7;
+  --bg:        #EFF3FA;
   --bg2:       #FFFFFF;
-  --bg3:       #F5F2EC;
-  --bg4:       #EBE5DA;
-  --bg-hover:  #F1EDE5;
-  --border:        #E6E0D6;
-  --border-strong: #D3C9B8;
+  --bg3:       #E7EEF8;
+  --bg4:       #D6E2F1;
+  --bg-hover:  #E3EBF7;
+  --border:        #CFDCEC;
+  --border-strong: #A8BED6;
 
-  --text:  #1B1917;
-  --text2: #57534E;
-  --text3: #857A6E;   /* 对 #FAF9F7 对比 3.99:1，原 #A09488 仅 2.82 */
+  --text:  #0E1520;
+  --text2: #414C5C;
+  --text3: #5F6E86;   /* 对 #EFF3FA 对比 4.65:1，达 AA */
 
-  --accent:  #96754A;
-  --accent2: #3E6B78;
+  --accent:  #1F4E9C;
+  --accent2: #0E7490;
   --on-accent: #FFFFFF;
-  --accent-soft: rgba(150, 117, 74, 0.09);
-  --accent-line: rgba(150, 117, 74, 0.30);
+  --accent-soft: rgba(31, 78, 156, 0.12);
+  --accent-line: rgba(31, 78, 156, 0.34);
 
-  --red:    #B03A31;
-  --green:  #15795A;
-  --yellow: #A96A12;
-  --purple: #6B5885;
-  --cyan:   #0E7490;
+  --red:    #C0392B;
+  --green:  #0E7A57;
+  --yellow: #B57417;
+  --purple: #6D4FA0;
+  --cyan:   #0B6E8A;
+  --pink:   #A83E6F;
 
-  --red-bg:    rgba(176, 58, 49, 0.07);
-  --red-line:  rgba(176, 58, 49, 0.20);
-  --green-bg:  rgba(21, 121, 90, 0.07);
-  --green-line:rgba(21, 121, 90, 0.20);
-  --yellow-bg: rgba(169, 106, 18, 0.08);
-  --yellow-line:rgba(169, 106, 18, 0.22);
-  --purple-bg: rgba(107, 88, 133, 0.08);
-  --purple-line:rgba(107, 88, 133, 0.22);
-  --cyan-bg:   rgba(14, 116, 144, 0.08);
-  --cyan-line: rgba(14, 116, 144, 0.22);
-  --gray-bg:   rgba(87, 83, 78, 0.06);
-  --gray-line: rgba(87, 83, 78, 0.16);
+  --red-bg:    rgba(192, 57, 43, 0.09);
+  --red-line:  rgba(192, 57, 43, 0.26);
+  --green-bg:  rgba(14, 122, 87, 0.09);
+  --green-line:rgba(14, 122, 87, 0.26);
+  --yellow-bg: rgba(181, 116, 23, 0.10);
+  --yellow-line:rgba(181, 116, 23, 0.26);
+  --purple-bg: rgba(109, 79, 160, 0.09);
+  --purple-line:rgba(109, 79, 160, 0.24);
+  --cyan-bg:   rgba(11, 110, 138, 0.09);
+  --cyan-line: rgba(11, 110, 138, 0.24);
+  --pink-bg:   rgba(168, 62, 111, 0.09);
+  --pink-line: rgba(168, 62, 111, 0.24);
+  --gray-bg:   rgba(65, 76, 92, 0.07);
+  --gray-line: rgba(65, 76, 92, 0.18);
 
-  --sidebar-bg: #F3EFE8;
-  --overlay:    rgba(27, 25, 23, 0.40);
-  --row-hover:  rgba(27, 25, 23, 0.022);
-  --row-stripe: rgba(27, 25, 23, 0.014);
+  --sidebar-bg: #E2EAF6;
+  --overlay:    rgba(14, 21, 32, 0.42);
+  --row-hover:  rgba(20, 45, 90, 0.035);
+  --row-stripe: rgba(20, 45, 90, 0.020);
   --glass:      rgba(255, 255, 255, 0.90);
 
-  --shadow-1: 0 1px 2px rgba(27, 25, 23, 0.05);
-  --shadow-2: 0 4px 16px rgba(27, 25, 23, 0.07);
-  --shadow-3: 0 18px 44px rgba(27, 25, 23, 0.12);
+  --shadow-1: 0 1px 2px rgba(24, 52, 96, 0.09);
+  --shadow-2: 0 4px 14px rgba(24, 52, 96, 0.11);
+  --shadow-3: 0 16px 40px rgba(24, 52, 96, 0.16);
   --glow:     0 0 0 1px var(--accent-line);
 
   color-scheme: light;
@@ -252,6 +260,7 @@ body {
 .card {
   background: var(--bg2); border: 1px solid var(--border);
   border-radius: 14px; padding: 18px; margin-bottom: 14px;
+  box-shadow: var(--shadow-1);
 }
 .card-header {
   display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;
@@ -1463,6 +1472,14 @@ body, table, .stat-value, .dash-stat-value, [class*="num"], [class*="amount"] {
   height: 2px; background: var(--border-strong);
   opacity: 0.55; transition: opacity var(--t-base), background var(--t-base);
 }
+/* 带语义类的卡：顶条加粗到 3px 并拉满不透明度，让 6 张卡各有身份 */
+.stat-card.accent::after, .dash-stat-card.accent::after,
+.stat-card.green::after,  .dash-stat-card.green::after,
+.stat-card.red::after,    .dash-stat-card.red::after,
+.stat-card.purple::after, .dash-stat-card.purple::after,
+.stat-card.cyan::after,   .dash-stat-card.cyan::after,
+.stat-card.yellow::after, .dash-stat-card.yellow::after { opacity: 1; height: 3px; }
+.stat-card.accent::after, .dash-stat-card.accent::after { background: var(--accent); }
 .stat-card.green::after,  .dash-stat-card.green::after  { background: var(--green); }
 .stat-card.red::after,    .dash-stat-card.red::after    { background: var(--red); }
 .stat-card.purple::after, .dash-stat-card.purple::after { background: var(--purple); }

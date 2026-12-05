@@ -119,7 +119,7 @@ function renderDashboard() {
     '成长投资': { bg: 'var(--purple-bg)', color: 'var(--purple)' },
     '宏观': { bg: 'var(--yellow-bg)', color: 'var(--yellow)' },
     '行业': { bg: 'var(--cyan-bg)', color: 'var(--cyan)' },
-    '技术分析': { bg: 'rgba(236,72,153,0.12)', color: '#ec4899' },
+    '技术分析': { bg: 'var(--pink-bg)', color: 'var(--pink)' },
     '基本面': { bg: 'var(--green-bg)', color: 'var(--green)' },
     '其他': { bg: 'var(--gray-bg)', color: 'var(--text2)' },
   };
@@ -136,7 +136,7 @@ function renderDashboard() {
     <!-- ===== 顶部 6 卡片 (第一行: 核心指标) ===== -->
     <div class="dash-stat-row">
       <!-- ① 持仓市值 -->
-      <div class="dash-stat-card" style="cursor:pointer;" onclick="switchPage('attribution')">
+      <div class="dash-stat-card accent" style="cursor:pointer;" onclick="switchPage('attribution')">
         <div class="dash-stat-inner">
           <div class="dash-stat-label">持仓市值</div>
           <div class="dash-stat-value">¥${fmtWan(totalAssets)}</div>
@@ -148,7 +148,7 @@ function renderDashboard() {
       </div>
 
       <!-- ② 综合收益 -->
-      <div class="dash-stat-card" style="cursor:pointer;" onclick="switchPage('attribution')">
+      <div class="dash-stat-card red" style="cursor:pointer;" onclick="switchPage('attribution')">
         <div class="dash-stat-inner">
           <div class="dash-stat-label">综合收益</div>
           <div class="dash-stat-value" style="${netGain >= 0 ? 'color:var(--red)' : 'color:var(--green)'}">
@@ -160,7 +160,7 @@ function renderDashboard() {
       </div>
 
       <!-- ③ 基金资产 -->
-      <div class="dash-stat-card" style="cursor:pointer;" onclick="switchPage('pe-fund')">
+      <div class="dash-stat-card cyan" style="cursor:pointer;" onclick="switchPage('pe-fund')">
         <div class="dash-stat-inner">
           <div class="dash-stat-label">基金资产</div>
           <div class="dash-stat-value">¥${fmtWan(fundAssets)}</div>
@@ -173,7 +173,7 @@ function renderDashboard() {
     <!-- ===== 顶部 6 卡片 (第二行: 股票/期货/知识库) ===== -->
     <div class="dash-stat-row">
       <!-- ④ 股票资产 -->
-      <div class="dash-stat-card" style="cursor:pointer;" onclick="switchPage('stock')">
+      <div class="dash-stat-card yellow" style="cursor:pointer;" onclick="switchPage('stock')">
         <div class="dash-stat-inner">
           <div class="dash-stat-label">股票资产</div>
           <div class="dash-stat-value">¥${fmtWan(stockAssets)}</div>
@@ -183,7 +183,7 @@ function renderDashboard() {
       </div>
 
       <!-- ⑤ 期货资产 -->
-      <div class="dash-stat-card" style="cursor:pointer;" onclick="switchPage('futures')">
+      <div class="dash-stat-card purple" style="cursor:pointer;" onclick="switchPage('futures')">
         <div class="dash-stat-inner">
           <div class="dash-stat-label">期货资产</div>
           <div class="dash-stat-value">¥${fmtWan(futuresAssets)}</div>

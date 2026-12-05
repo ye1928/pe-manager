@@ -1055,7 +1055,7 @@ function renderVoteCardsPending() {
           <div class="vote-investor-style">${inv.style}</div>
         </div>
         <div style="margin-left:auto;">
-          <span class="vote-investor-tag" style="background:rgba(148,163,184,0.15);color:var(--text3);">待分析</span>
+          <span class="vote-investor-tag" style="background:var(--gray-bg);color:var(--text3);">待分析</span>
         </div>
       </div>
       <div class="vote-investor-verdict" style="color:var(--text3);">等待输入头寸...</div>
@@ -1133,7 +1133,7 @@ function runVote() {
   document.getElementById('vote-investors-grid').innerHTML = results.map(r => {
     const fillColor = r.sentiment === 'bullish' ? 'var(--red)' : r.sentiment === 'bearish' ? 'var(--green)' : 'var(--text3)';
     const sentimentLabel = r.sentiment === 'bullish' ? '看多' : r.sentiment === 'bearish' ? '看空' : '中性';
-    const sentimentBg = r.sentiment === 'bullish' ? 'rgba(239,68,68,0.15)' : r.sentiment === 'bearish' ? 'rgba(16,185,129,0.15)' : 'rgba(148,163,184,0.15)';
+    const sentimentBg = r.sentiment === 'bullish' ? 'var(--red-bg)' : r.sentiment === 'bearish' ? 'var(--green-bg)' : 'var(--gray-bg)';
     return `<div class="vote-investor-card ${r.sentiment}">
       <div class="vote-investor-header">
         <div class="vote-investor-avatar" style="background:${r.avatarBg};">${r.avatar}</div>
@@ -1355,7 +1355,7 @@ function renderVoteInvestorsFromHistory(record) {
   document.getElementById('vote-investors-grid').innerHTML = record.investors.map(r => {
     const fillColor = r.sentiment === 'bullish' ? 'var(--red)' : r.sentiment === 'bearish' ? 'var(--green)' : 'var(--text3)';
     const sentimentLabel = r.sentiment === 'bullish' ? '看多' : r.sentiment === 'bearish' ? '看空' : '中性';
-    const sentimentBg = r.sentiment === 'bullish' ? 'rgba(239,68,68,0.15)' : r.sentiment === 'bearish' ? 'rgba(16,185,129,0.15)' : 'rgba(148,163,184,0.15)';
+    const sentimentBg = r.sentiment === 'bullish' ? 'var(--red-bg)' : r.sentiment === 'bearish' ? 'var(--green-bg)' : 'var(--gray-bg)';
     return `<div class="vote-investor-card ${r.sentiment}">
       <div class="vote-investor-header">
         <div class="vote-investor-avatar" style="background:${r.avatarBg};">${r.avatar}</div>

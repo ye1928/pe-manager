@@ -167,9 +167,9 @@ function renderSourceView(articles) {
     const posCount = sourceArticles.filter(a => a.sentiment === 1).length;
     const negCount = sourceArticles.filter(a => a.sentiment === -1).length;
     const sentimentBadge = posCount > negCount
-      ? `<span style="color:var(--red);font-size:10px;background:rgba(239,68,68,0.1);padding:2px 6px;border-radius:10px;">偏多</span>`
+      ? `<span style="color:var(--red);font-size:10px;background:var(--red-bg);padding:2px 6px;border-radius:10px;">偏多</span>`
       : negCount > posCount
-      ? `<span style="color:var(--green);font-size:10px;background:rgba(16,185,129,0.1);padding:2px 6px;border-radius:10px;">偏空</span>`
+      ? `<span style="color:var(--green);font-size:10px;background:var(--green-bg);padding:2px 6px;border-radius:10px;">偏空</span>`
       : `<span style="color:var(--text3);font-size:10px;background:var(--bg4);padding:2px 6px;border-radius:10px;">中性</span>`;
     const urgentCount = sourceArticles.filter(a => {
       if (a.verification?.verified) return false;
@@ -183,7 +183,7 @@ function renderSourceView(articles) {
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <div class="news-source-name">${source}</div>
             ${sentimentBadge}
-            ${urgentCount > 0 ? `<span style="color:var(--yellow);font-size:10px;background:rgba(245,158,11,0.12);padding:2px 6px;border-radius:10px;">⏰ ${urgentCount}篇待验证</span>` : ''}
+            ${urgentCount > 0 ? `<span style="color:var(--yellow);font-size:10px;background:var(--yellow-bg);padding:2px 6px;border-radius:10px;">⏰ ${urgentCount}篇待验证</span>` : ''}
           </div>
           <div class="news-source-count" style="margin-top:4px;display:flex;gap:12px;flex-wrap:wrap;">
             <span>${sourceArticles.length}篇文章</span>
@@ -235,14 +235,14 @@ function renderArticleCard(a) {
   if (!a.verification?.verified && (a.relevance || 3) >= 4) {
     const daysAgo = Math.floor((Date.now() - new Date(a.date).getTime()) / 86400000);
     if (daysAgo >= 7 && daysAgo < 30) {
-      urgencyBanner = `<div style="background:rgba(245,158,11,0.12);border:1px solid rgba(245,158,11,0.35);border-radius:6px;padding:5px 10px;font-size:11px;color:var(--yellow);margin-bottom:8px;display:flex;align-items:center;gap:5px;">
+      urgencyBanner = `<div style="background:var(--yellow-bg);border:1px solid var(--yellow-line);border-radius:6px;padding:5px 10px;font-size:11px;color:var(--yellow);margin-bottom:8px;display:flex;align-items:center;gap:5px;">
         ⏰ 发布已 <strong>${daysAgo}</strong> 天，高关联文章观点可以验证了
-        <button class="btn btn-sm" style="margin-left:auto;padding:2px 8px;font-size:10px;background:rgba(245,158,11,0.2);border:1px solid rgba(245,158,11,0.4);color:var(--yellow);" onclick="event.stopPropagation();openVerificationModal('${a.id}')">去验证</button>
+        <button class="btn btn-sm" style="margin-left:auto;padding:2px 8px;font-size:10px;background:var(--yellow-bg);border:1px solid var(--yellow-line);color:var(--yellow);" onclick="event.stopPropagation();openVerificationModal('${a.id}')">去验证</button>
       </div>`;
     } else if (daysAgo >= 30) {
-      urgencyBanner = `<div style="background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.3);border-radius:6px;padding:5px 10px;font-size:11px;color:var(--red);margin-bottom:8px;display:flex;align-items:center;gap:5px;">
+      urgencyBanner = `<div style="background:var(--red-bg);border:1px solid var(--red-line);border-radius:6px;padding:5px 10px;font-size:11px;color:var(--red);margin-bottom:8px;display:flex;align-items:center;gap:5px;">
         🔔 发布已 <strong>${daysAgo}</strong> 天，高关联文章长期未验证
-        <button class="btn btn-sm" style="margin-left:auto;padding:2px 8px;font-size:10px;background:rgba(239,68,68,0.15);border:1px solid rgba(239,68,68,0.3);color:var(--red);" onclick="event.stopPropagation();openVerificationModal('${a.id}')">去验证</button>
+        <button class="btn btn-sm" style="margin-left:auto;padding:2px 8px;font-size:10px;background:var(--red-bg);border:1px solid var(--red-line);color:var(--red);" onclick="event.stopPropagation();openVerificationModal('${a.id}')">去验证</button>
       </div>`;
     }
   }
@@ -681,7 +681,7 @@ function renderNewsStats() {
         <div class="stat-value">${accuracy}${accuracy !== '--' ? '%' : ''}</div>
         <div class="stat-sub">${correctCount}正确 / ${verifiedArticles.length}已验证</div>
       </div>
-      <div class="stat-card" style="border-color:${urgentPending > 0 ? 'rgba(245,158,11,0.4)' : 'var(--border)'};">
+      <div class="stat-card" style="border-color:${urgentPending > 0 ? 'var(--yellow-line)' : 'var(--border)'};">
         <div class="stat-label">⏰ 待验证提醒</div>
         <div class="stat-value" style="color:${urgentPending > 0 ? 'var(--yellow)' : 'var(--text3)'};">${urgentPending}</div>
         <div class="stat-sub">高关联超7天未验证</div>

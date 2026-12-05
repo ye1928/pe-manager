@@ -60,7 +60,7 @@ function renderCalendarMonth(year, month) {
     const dayEvents = events.filter(e => e.date === dateStr);
     const isToday = isCurrentMonth && d === today.getDate();
     const isWeekend = (startPad + d - 1) % 7 >= 5;
-    gridHtml += `<div style="min-height:70px;background:${isToday ? 'rgba(59,130,246,0.12)' : 'var(--bg3)'};border-radius:8px;padding:6px;${isToday ? 'border:1px solid rgba(59,130,246,0.4);' : ''}">
+    gridHtml += `<div style="min-height:70px;background:${isToday ? 'var(--accent-soft)' : 'var(--bg3)'};border-radius:8px;padding:6px;${isToday ? 'border:1px solid var(--accent-line);' : ''}">
       <div style="font-size:12px;font-weight:${isToday ? '700' : '400'};color:${isToday ? 'var(--accent)' : isWeekend ? 'var(--text3)' : 'var(--text)'};margin-bottom:3px;">${d}</div>
       ${dayEvents.map(e => `<div data-action="cal-event-detail" data-event-id="${e.id}" onclick="event.stopPropagation();showCalEventDetail('${e.id}')" style="font-size:10px;background:${e.color || 'var(--accent)'};color:white;border-radius:3px;padding:2px 4px;margin-bottom:2px;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;" title="${e.title}">${e.title}</div>`).join('')}
       <button data-action="add-cal-event" data-date="${dateStr}" onclick="openAddCalEvent('${dateStr}')" style="width:100%;margin-top:2px;background:none;border:1px dashed var(--border);border-radius:3px;color:var(--text3);font-size:10px;padding:1px 2px;cursor:pointer;opacity:0;">+</button>

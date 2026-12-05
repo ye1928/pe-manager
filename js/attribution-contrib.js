@@ -298,8 +298,8 @@ function renderContribution() {
           {
             label: '原组合',
             data: dataBefore,
-            borderColor: 'var(--accent)',
-            backgroundColor: 'rgba(59,130,246,0.08)',
+            borderColor: cv('--accent'),
+            backgroundColor: cv('--accent-soft'),
             fill: true,
             tension: 0.3,
             pointRadius: 0
@@ -307,8 +307,8 @@ function renderContribution() {
           {
             label: '加入后组合',
             data: navAfter.map(p => p.nav),
-            borderColor: 'var(--red)',
-            backgroundColor: 'rgba(239,68,68,0.08)',
+            borderColor: cv('--red'),
+            backgroundColor: cv('--red-bg'),
             fill: true,
             tension: 0.3,
             pointRadius: 0

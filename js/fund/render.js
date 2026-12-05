@@ -179,8 +179,8 @@ function renderBatchRows(f, type) {
       <td style="padding:5px 8px 5px 24px;text-align:left;">
         <span style="color:var(--text3);font-size:10px;">${b.date}</span>
         ${isExitedRow
-          ? `<span style="background:rgba(34,197,94,0.12);color:var(--green);padding:1px 5px;border-radius:3px;font-size:9px;margin-left:6px;">退出</span>`
-          : `<span style="background:rgba(59,130,246,0.12);color:var(--blue);padding:1px 5px;border-radius:3px;font-size:9px;margin-left:6px;">持仓</span>`}
+          ? `<span style="background:var(--green-bg);color:var(--green);padding:1px 5px;border-radius:3px;font-size:9px;margin-left:6px;">退出</span>`
+          : `<span style="background:var(--accent-soft);color:var(--accent);padding:1px 5px;border-radius:3px;font-size:9px;margin-left:6px;">持仓</span>`}
       </td>
       <td style="padding:5px 8px;text-align:right;color:var(--text2);">${fmtWan(b.amount)}万</td>
       <td style="padding:5px 8px;text-align:right;color:var(--text2);">${shares}份</td>
@@ -191,7 +191,7 @@ function renderBatchRows(f, type) {
     </tr>`;
   }).join('');
   return `<td colspan="4" style="padding:0;">
-    <table style="width:100%;border-collapse:collapse;margin-left:8px;border-left:2px solid rgba(59,130,246,0.3);">
+    <table style="width:100%;border-collapse:collapse;margin-left:8px;border-left:2px solid var(--accent-line);">
       <tbody>${batchRows}</tbody>
     </table>
   </td>`;
@@ -227,7 +227,7 @@ function openPnlDetail(type) {
     const netVal = type === 'floating' ? c.totalFloating - rowPerfFee
                  : type === 'realized' ? c.totalRealized - rowPerfFee
                  : c.netGain;
-    const statusLabel = f.status === 'holding' ? `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--blue);margin-right:6px;vertical-align:middle;"></span>` : f.status === 'tracking' ? `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;border:1.5px solid var(--text3);margin-right:6px;vertical-align:middle;"></span>` : `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:6px;vertical-align:middle;"></span>`;
+    const statusLabel = f.status === 'holding' ? `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent);margin-right:6px;vertical-align:middle;"></span>` : f.status === 'tracking' ? `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;border:1.5px solid var(--text3);margin-right:6px;vertical-align:middle;"></span>` : `<span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--green);margin-right:6px;vertical-align:middle;"></span>`;
     const hasData = grossVal !== 0 || rowPerfFee > 0;
     const showRow = type === 'floating' || hasData;
     if (!showRow) return '';
@@ -268,7 +268,7 @@ function openPnlDetail(type) {
         <div style="font-size:11px;color:var(--text3);margin-bottom:4px;">${type === 'floating' ? '预估业绩报酬' : '业绩报酬'}</div>
         <div style="font-size:20px;font-weight:700;color:var(--yellow);">${statsPerfFee > 0 ? '-' + fmtWan(statsPerfFee) : '-'}</div>
       </div>
-      <div style="background:rgba(59,130,246,0.08);border-radius:8px;padding:14px;text-align:center;border:1px solid rgba(59,130,246,0.15);">
+      <div style="background:var(--accent-soft);border-radius:8px;padding:14px;text-align:center;border:1px solid var(--accent-line);">
         <div style="font-size:11px;color:var(--text3);margin-bottom:4px;">${type === 'floating' ? '扣业报后净值' : '费后净收益'}</div>
         <div style="font-size:20px;font-weight:700;${pnlColor(topNet)}">${pnlSign(topNet)}${fmtWan(topNet)}</div>
       </div>

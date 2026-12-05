@@ -268,13 +268,13 @@ function updateStepIndicator(step) {
     if (!el) return;
     if (i < step) {
       el.style.color = 'var(--green)';
-      el.style.background = 'rgba(16,185,129,0.1)';
-      el.style.borderColor = 'rgba(16,185,129,0.3)';
+      el.style.background = 'var(--green-bg)';
+      el.style.borderColor = 'var(--green-line)';
       el.querySelector('span').style.background = 'var(--green)';
     } else if (i === step) {
       el.style.color = 'var(--accent)';
-      el.style.background = 'rgba(59,130,246,0.1)';
-      el.style.borderColor = 'rgba(59,130,246,0.3)';
+      el.style.background = 'var(--accent-soft)';
+      el.style.borderColor = 'var(--accent-line)';
       el.querySelector('span').style.background = 'var(--accent)';
     } else {
       el.style.color = 'var(--text3)';

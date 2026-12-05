@@ -512,12 +512,12 @@ function openNavHistory(fundId) {
   if (hint) {
     if (!p) {
       hint.innerHTML = '💡 维护完整净值序列，系统自动计算夏普、卡玛、最大回撤等绩效指标（需至少2条记录）。波动率采用日历天数法，支持日频/周频/月频/断点数据。';
-      hint.style.background = 'rgba(245,158,11,0.1)';
-      hint.style.borderColor = 'rgba(245,158,11,0.3)';
+      hint.style.background = 'var(--yellow-bg)';
+      hint.style.borderColor = 'var(--yellow-line)';
     } else {
       hint.innerHTML = `✅ 绩效指标（基于累计净值）：夏普 ${p.sharpe == null ? 'N/A' : fmt(p.sharpe,2)} | 卡玛 ${fmt(p.calmar,2)} | 最大回撤 <strong style="color:var(--red);">${fmtPct(p.maxDrawdown)}</strong> | 年化 ${fmtPct(p.annualizedReturn)}`;
-      hint.style.background = 'rgba(16,185,129,0.1)';
-      hint.style.borderColor = 'rgba(16,185,129,0.3)';
+      hint.style.background = 'var(--green-bg)';
+      hint.style.borderColor = 'var(--green-line)';
     }
   }
 
