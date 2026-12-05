@@ -50,7 +50,9 @@
   --fs-xs: 12px;    /* 标签、说明、辅助信息 */
   --fs-sm: 13px;    /* 正文、表格 */
   --fs-md: 14px;    /* 卡片标题、侧栏项 */
-  --fs-lg: 16px;    /* 页面标题 */
+  --fs-lg: 34px;    /* 页面标题。信易 hero 为 77px，但那是营销页长句；
+                       后台标题最长 5 字（大师投票席），34px 时 1024 宽恰好放下
+                       标题+右侧 5 个操作，40px 就会挤出边界（实测 gap 归零）。 */
   --fs-num: 26px;   /* 主数字 */
   --fs-num-sm: 24px;
 
@@ -278,8 +280,8 @@ body {
 /* ========== MAIN ========== */
 .main { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
 .topbar {
-  height: 60px; background: var(--bg2); border-bottom: 1px solid var(--border);
-  display: flex; align-items: center; padding: 0 24px; gap: 16px; flex-shrink: 0;
+  min-height: 74px; background: var(--bg2); border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; padding: 12px 24px; gap: 16px; flex-shrink: 0;
 }
 .topbar-title { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
 .topbar-sub { font-size: 13px; color: var(--text3); margin-left: 8px; }
@@ -1466,7 +1468,9 @@ body, table, .stat-value, .dash-stat-value, [class*="num"], [class*="amount"] {
 
 /* ---------- 3. 顶栏 ---------- */
 .topbar {
-  height: 54px; padding: 0 24px;
+  /* 原来是写死 height:54px —— 标题 16px 时刚好，放大后必定垂直溢出。
+     改 min-height + 上下 padding，顶栏随标题长高（34px → 74px）。 */
+  min-height: 74px; padding: 12px 24px;
   background: var(--glass);
   backdrop-filter: blur(12px) saturate(140%);
   -webkit-backdrop-filter: blur(12px) saturate(140%);
@@ -1474,20 +1478,32 @@ body, table, .stat-value, .dash-stat-value, [class*="num"], [class*="amount"] {
   display: flex; align-items: center;
   position: relative; z-index: 20;
 }
-.topbar-title { font-size: var(--fs-lg); font-weight: 600; letter-spacing: 0; line-height: var(--lh-tight); }
+.topbar-title {
+  font-size: var(--fs-lg); font-weight: 600;
+  /* 中文大字号不加正字距，但要收一点：34px 收 0.012em ≈ -0.41px，
+     和信易「字号越大收越紧」同向（它 77px 收 -5px 即 -0.065em）。 */
+  letter-spacing: -0.012em; line-height: 1.15;
+  gap: 10px;
+  /* 不压缩、不折行：原来 .topbar-title 是普通 flex 项，1024 宽时被右侧按钮组
+     挤到 0（可用 792 = 标题 343 + 右侧 385 + padding 48 + gap 16），
+     「大师投票席」折成「大师投票 / 席」两行、栏高 74→80。 */
+  flex: 0 0 auto; white-space: nowrap;
+}
 #page-icon { display: inline-flex; color: var(--accent); }
-#page-icon svg { width: 17px; height: 17px; stroke-width: 1.6; }
+#page-icon svg { width: 24px; height: 24px; stroke-width: 1.6; }
 .topbar-sub {
-  font-size: 12px; color: var(--text3);
-  margin-left: 10px; padding-left: 10px;
+  font-size: 13px; color: var(--text3);
+  margin-left: 12px; padding-left: 12px;
   border-left: 1px solid var(--border);
-  font-weight: 400;
+  font-weight: 400; letter-spacing: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 22em;
 }
 .topbar-date {
   font-size: 12px; color: var(--text3);
   font-family: var(--font-num); letter-spacing: 0.02em;
+  white-space: nowrap; flex-shrink: 0;
 }
-.topbar-right { gap: 8px; }
+.topbar-right { gap: 8px; flex: 0 0 auto; }
 
 /* ---------- 4. 页面容器 ---------- */
 .page { padding: 22px 26px 40px; }
@@ -1762,6 +1778,15 @@ input::placeholder, textarea::placeholder { color: var(--text3); opacity: 0.75; 
 }
 
 /* ---------- 15. 打印：强制浅色、去导航 ---------- */
+/* ---------- 页面标题窄屏降档 ----------
+   34px 在 1024 宽时「大师投票席」5 字 + 右侧 5 个操作刚好贴边（实测 gap 16px），
+   再窄必须收。降档用 token 覆盖，别处不用跟着改。 */
+/* 34px + 副标题在 1200 宽仍是够的（实测余量 98px），更窄就先砍副标题，
+   副标题是"装饰性说明"，标题和被操作按钮才是必须留的。 */
+@media (max-width: 1200px) { .topbar-sub { display: none; } }
+@media (max-width: 1040px) { :root { --fs-lg: 26px; } }
+@media (max-width: 900px)  { :root { --fs-lg: 22px; } .topbar-date { display: none; } }
+
 @media print {
   :root { color-scheme: light; }
   body { background: #fff !important; color: #111 !important; }
