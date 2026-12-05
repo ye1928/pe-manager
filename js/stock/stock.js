@@ -34,11 +34,12 @@ function getStockStats() {
 
 function renderStockStats() {
   const stats = getStockStats();
-  const pnlClass = n => n >= 0 ? 'profit-pos' : 'profit-neg';
+  /* 0 不挂涨跌色：白底上 0.00 飘红会像告警，也不该带 + 号 */
+  const pnlClass = n => n > 0 ? 'profit-pos' : n < 0 ? 'profit-neg' : '';
   document.getElementById('stat-stock-value').textContent = fmtYuan(stats.totalValue);
-  document.getElementById('stat-stock-float').innerHTML = `<span class="${pnlClass(stats.totalFloat)}">${stats.totalFloat >= 0 ? '+' : ''}${fmtYuan(stats.totalFloat)}</span>`;
-  document.getElementById('stat-stock-realized').innerHTML = `<span class="${pnlClass(stats.totalRealized)}">${stats.totalRealized >= 0 ? '+' : ''}${fmtYuan(stats.totalRealized)}</span>`;
-  document.getElementById('stat-stock-pnl').innerHTML = `<span class="${pnlClass(stats.netGain)}">${stats.netGain >= 0 ? '+' : ''}${fmtYuan(stats.netGain)}</span>`;
+  document.getElementById('stat-stock-float').innerHTML = `<span class="${pnlClass(stats.totalFloat)}">${stats.totalFloat > 0 ? '+' : ''}${fmtYuan(stats.totalFloat)}</span>`;
+  document.getElementById('stat-stock-realized').innerHTML = `<span class="${pnlClass(stats.totalRealized)}">${stats.totalRealized > 0 ? '+' : ''}${fmtYuan(stats.totalRealized)}</span>`;
+  document.getElementById('stat-stock-pnl').innerHTML = `<span class="${pnlClass(stats.netGain)}">${stats.netGain > 0 ? '+' : ''}${fmtYuan(stats.netGain)}</span>`;
 }
 
 function renderStockList() {
@@ -50,7 +51,8 @@ function renderStockList() {
     area.innerHTML = `<div class="empty-state"><div class="icon">${currentStockTab === 'holding' ? '📈' : '⭐'}</div><div class="title">${emptyText}</div><div class="desc">点击右上角"新增"添加股票</div></div>`;
     return;
   }
-  const pnlClass = n => n >= 0 ? 'profit-pos' : 'profit-neg';
+  /* 0 不挂涨跌色：白底上 0.00 飘红会像告警，也不该带 + 号 */
+  const pnlClass = n => n > 0 ? 'profit-pos' : n < 0 ? 'profit-neg' : '';
   area.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;">` +
     filtered.map(s => {
       const calc = calcStock(s);

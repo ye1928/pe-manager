@@ -84,8 +84,8 @@ function applyTheme(t) {
   // 图表颜色是创建时固化的，主题变了必须重放渲染
   if (typeof Chart !== 'undefined') {
     try {
-      Chart.defaults.color = cv('--text3') || '#857A6E';
-      Chart.defaults.borderColor = cv('--border') || '#E6E0D6';
+      Chart.defaults.color = cv('--text3') || '#667085';
+      Chart.defaults.borderColor = cv('--border') || '#E5E7EB';
     } catch (e) { /* 图表未就绪时忽略 */ }
   }
   // 等样式变量生效后再重绘

@@ -138,17 +138,22 @@ function renderAttribution() {
   ].filter(d => d.value > 0);
 
   attrAllocationChart = new Chart(document.getElementById('attribution-allocation-chart'), {
-    type: 'pie',
+    /* 用环形而非实心饼：单一类别（100% 基金）时实心饼就是一整块蓝圆，
+       白底上像占位图；环形至少留出中心，也和本页另外两张环形图统一。
+       分片白线只在多于一片时加，单片加线会在 12 点方向留一道接缝。 */
+    type: 'doughnut',
     data: {
       labels: allocData.map(d => d.label),
       datasets: [{
         data: allocData.map(d => d.value),
         backgroundColor: allocData.map(d => d.color),
-        borderColor: 'transparent',
+        borderColor: cv('--bg2'), borderWidth: allocData.length > 1 ? 2 : 0,
       }]
     },
     options: {
       responsive: true, maintainAspectRatio: false,
+      cutout: '62%',
+      radius: '78%',
       plugins: {
         legend: { position: 'bottom', labels: { color: cv('--text3'), font: { size: 12 } } },
         tooltip: {
@@ -172,11 +177,13 @@ function renderAttribution() {
       datasets: [{
         data: [profitableCount, losingCount, Math.max(0, totalCount - profitableCount - losingCount)],
         backgroundColor: [cv('--red'), cv('--green'), cv('--text3')],
-        borderColor: 'transparent',
+        borderColor: cv('--bg2'),
+        borderWidth: [profitableCount, losingCount, Math.max(0, totalCount - profitableCount - losingCount)].filter(v => v > 0).length > 1 ? 2 : 0,
       }]
     },
     options: {
       responsive: true, maintainAspectRatio: false,
+      radius: '76%',
       cutout: '65%',
       plugins: {
         legend: { position: 'bottom', labels: { color: cv('--text3'), font: { size: 12 } } },

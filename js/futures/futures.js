@@ -48,11 +48,12 @@ function getFuturesStats() {
 
 function renderFuturesStats() {
   const stats = getFuturesStats();
-  const pnlClass = n => n >= 0 ? 'profit-pos' : 'profit-neg';
+  /* 0 不挂涨跌色：白底上 0.00 飘红会像告警，也不该带 + 号 */
+  const pnlClass = n => n > 0 ? 'profit-pos' : n < 0 ? 'profit-neg' : '';
   document.getElementById('stat-futures-margin').textContent = fmtYuan(stats.totalMargin);
-  document.getElementById('stat-futures-float').innerHTML = `<span class="${pnlClass(stats.totalFloat)}">${stats.totalFloat >= 0 ? '+' : ''}${fmtYuan(stats.totalFloat)}</span>`;
-  document.getElementById('stat-futures-realized').innerHTML = `<span class="${pnlClass(stats.totalRealized)}">${stats.totalRealized >= 0 ? '+' : ''}${fmtYuan(stats.totalRealized)}</span>`;
-  document.getElementById('stat-futures-pnl').innerHTML = `<span class="${pnlClass(stats.netGain)}">${stats.netGain >= 0 ? '+' : ''}${fmtYuan(stats.netGain)}</span>`;
+  document.getElementById('stat-futures-float').innerHTML = `<span class="${pnlClass(stats.totalFloat)}">${stats.totalFloat > 0 ? '+' : ''}${fmtYuan(stats.totalFloat)}</span>`;
+  document.getElementById('stat-futures-realized').innerHTML = `<span class="${pnlClass(stats.totalRealized)}">${stats.totalRealized > 0 ? '+' : ''}${fmtYuan(stats.totalRealized)}</span>`;
+  document.getElementById('stat-futures-pnl').innerHTML = `<span class="${pnlClass(stats.netGain)}">${stats.netGain > 0 ? '+' : ''}${fmtYuan(stats.netGain)}</span>`;
 }
 
 function renderFuturesList() {
@@ -64,7 +65,8 @@ function renderFuturesList() {
     area.innerHTML = `<div class="empty-state"><div class="icon">📦</div><div class="title">${emptyText}</div><div class="desc">点击右上角"新增"添加合约</div></div>`;
     return;
   }
-  const pnlClass = n => n >= 0 ? 'profit-pos' : 'profit-neg';
+  /* 0 不挂涨跌色：白底上 0.00 飘红会像告警，也不该带 + 号 */
+  const pnlClass = n => n > 0 ? 'profit-pos' : n < 0 ? 'profit-neg' : '';
   area.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;">` +
     filtered.map(f => {
       const calc = calcFutures(f);

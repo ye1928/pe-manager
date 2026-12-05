@@ -62,11 +62,11 @@
   --text3: #6E7C8E;   /* 对 #0A0E14 对比 4.55:1，达 AA */
 
   /* 品牌强调（青绿，与红涨绿跌三色互不打架） */
-  --accent:  #2DD4BF;
-  --accent2: #38BDF8;
-  --on-accent: #04120F;
-  --accent-soft: rgba(45, 212, 191, 0.12);
-  --accent-line: rgba(45, 212, 191, 0.32);
+  --accent:  #60A5FA;
+  --accent2: #93C5FD;
+  --on-accent: #0B1220;
+  --accent-soft: rgba(96, 165, 250, 0.14);
+  --accent-line: rgba(96, 165, 250, 0.34);
 
   /* 语义色：红涨 / 绿跌（A 股口径） */
   --red:    #F26D6D;
@@ -103,76 +103,69 @@
   --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.5);
   --shadow-2: 0 6px 20px rgba(0, 0, 0, 0.5);
   --shadow-3: 0 16px 48px rgba(0, 0, 0, 0.62);
-  --glow:     0 0 0 1px var(--accent-line), 0 0 18px rgba(45, 212, 191, 0.12);
+  --glow:     0 0 0 1px var(--accent-line);
 
   color-scheme: dark;
 }
 
-/* ---------- B. 浅色办公（默认，无属性即是浅色） ----------
-   墨砂 · 深靛：侧栏改深色形成明度锚点，内容区用米砂而非冷蓝。
-   上一版「冷蓝」把整屏染蓝（bg #EFF3FA 高亮度 + 明确蓝相），白卡像铺在
-   蓝玻璃上；这一版把染色交还给侧栏，内容区只留极淡暖调。 */
+/* ---------- B. 浅色 · 白底常规站（默认，无属性即是浅色） ----------
+   参照 shinnytech.com 一类行业站的做法：底色纯白，骨架只靠 1px 灰线与字重，
+   不给整屏染任何色相。颜色只出现在三处——主按钮、导航选中、涨跌数字。
+   前几版分别铺过奶咖(#F7F5F1)、冷蓝(#EFF3FA)、深侧栏(#1A1D23)，
+   底色本身带色相就会显得「像设计过的仪表盘」；这一版退回白纸、黑字、灰线。 */
 :root {
-  --bg:        #F7F5F1;
-  --bg2:       #FFFFFF;
-  --bg3:       #EFEBE4;
-  --bg4:       #E0D9CE;
-  --bg-hover:  #EDE7DB;
-  --border:        #DDD6CA;
-  --border-strong: #BFB5A5;
+  --bg:        #FFFFFF;   /* 页面底：纯白 */
+  --bg2:       #FFFFFF;   /* 卡片面：与底同白，只靠 1px 线分隔 */
+  --bg3:       #F6F7F9;   /* 次级块：表头 / 分段控件 / 内嵌区 */
+  --bg4:       #ECEFF3;   /* 更深一档：按下 / 选中底 */
+  --bg-hover:  #F4F6F8;
+  --border:        #E5E7EB;
+  --border-strong: #D0D5DD;
 
-  --text:  #1A1815;
-  --text2: #4E4A44;
-  --text3: #6E6A62;   /* 对 #F7F5F1 4.94:1、对 #EFEBE4 4.53:1，均达 AA */
+  --text:  #101828;
+  --text2: #475467;
+  --text3: #667085;   /* 对 #FFFFFF 4.95:1、对 #F6F7F9 4.62:1，均达 AA */
 
-  --accent:  #3B3278;
-  --accent2: #8A4A55;
+  --accent:  #1D4ED8;
+  --accent2: #1E40AF;   /* hover 压深，不再发光 */
   --on-accent: #FFFFFF;
-  --accent-soft: rgba(59, 50, 120, 0.10);
-  --accent-line: rgba(59, 50, 120, 0.28);
+  --accent-soft: #EFF4FF;
+  --accent-line: #C7D7FE;
 
-  --red:    #C0392B;
-  --green:  #0E7A57;
-  /* #B57417 对 #EFF3FA 只有 3.45、对 #D6E2F1 仅 2.92，49 处文字（业绩报酬、
-     预警提示）均不达 AA。参照 Open Color 的 yellow 色相压低明度到 L27%，
-     四个界面底色上最低 4.52；同时作徽章底配白字仍有 5.93。 */
-  --yellow: #8A5A00;
+  --red:    #C0392B;   /* 涨 / 亏损提示，对白 5.90:1 */
+  --green:  #0E7A57;   /* 跌，对白 6.02:1 */
+  --yellow: #8A5A00;   /* 对白 5.52:1；作徽章底配白字 5.93 */
   --purple: #6D4FA0;
   --cyan:   #0B6E8A;
   --pink:   #A83E6F;
 
-  /* 底衬改用实色（值取自 Open Color 各色相 -0/-1 阶）。
-     原来用 rgba 半透明，同一 token 叠在页面底(#EFF3FA)与卡片(#FFFFFF)上
-     会得出两种颜色：红 tag 在页面底上 4.29、卡片上 4.75，前者不合规；
-     且背景压深一档后红/绿由 4.55/4.50 跌到 4.29/4.25。
-     实色不参与叠加，放哪都一样，一次算准。 */
-  --red-bg:    #FFF5F5;   /* oc-red-0   · 字 #C0392B → 5.08 */
-  --red-line:  #FFE3E3;   /* oc-red-1   · 与底 1.13，隐约轮廓 */
-  --green-bg:  #E6FCF5;   /* oc-teal-0  · 字 #0E7A57 → 4.98 */
-  --green-line:#96F2D7;   /* oc-teal-2  · 与底 1.23 */
-  --yellow-bg: #FFF9DB;   /* oc-yellow-0 · 字 #8A5A00 → 5.60 */
-  --yellow-line:#FFEC99;  /* oc-yellow-2 · 与底 1.12 */
-  --purple-bg: rgba(109, 79, 160, 0.09);
-  --purple-line:rgba(109, 79, 160, 0.24);
-  /* 原 rgba(11,110,138,.09) 在 #E7EEF8 内嵌块上叠出 #D3E2EE，字对比仅 4.41。
-     取 oc-cyan-0 #E3FAFC：字对比 5.36，且在页面底/卡片/内嵌块上都留得住轮廓
-     （1.025 / 1.085 / 1.076），不会像 cyan-1 那样在内嵌块上隐形（1.003）。 */
+  /* 底衬用实色（Open Color -0/-1 阶）：rgba 叠在不同底上会得出不同颜色，
+     同一 tag 在白卡上合规、在灰块上就掉到 4.3 以下。实色不参与叠加。 */
+  --red-bg:    #FFF5F5;
+  --red-line:  #FFE3E3;
+  --green-bg:  #E6FCF5;
+  --green-line:#96F2D7;
+  --yellow-bg: #FFF9DB;
+  --yellow-line:#FFEC99;
+  --purple-bg: #F3F0FF;
+  --purple-line:#DCD3F5;
   --cyan-bg:   #E3FAFC;
-  --cyan-line: #99E9F2;   /* oc-cyan-2 · 与底 1.40，提供轮廓 */
-  --pink-bg:   rgba(168, 62, 111, 0.09);
-  --pink-line: rgba(168, 62, 111, 0.24);
-  --gray-bg:   rgba(65, 76, 92, 0.07);
-  --gray-line: rgba(65, 76, 92, 0.18);
+  --cyan-line: #99E9F2;
+  --pink-bg:   #FFF0F6;
+  --pink-line: #F5D0E0;
+  --gray-bg:   #F2F4F7;
+  --gray-line: #E4E7EC;
 
-  --sidebar-bg: #EFEBE4;
-  --overlay:    rgba(26, 24, 21, 0.42);
-  --row-hover:  rgba(59, 50, 120, 0.035);
-  --row-stripe: rgba(59, 50, 120, 0.020);
-  --glass:      rgba(255, 255, 255, 0.90);
+  --sidebar-bg: #FFFFFF;
+  --overlay:    rgba(16, 24, 40, 0.45);
+  --row-hover:  #F9FAFB;
+  --row-stripe: #FCFCFD;
+  --glass:      rgba(255, 255, 255, 0.92);
 
-  --shadow-1: 0 1px 2px rgba(60, 50, 35, 0.07);
-  --shadow-2: 0 4px 14px rgba(60, 50, 35, 0.10);
-  --shadow-3: 0 16px 40px rgba(60, 50, 35, 0.15);
+  /* 常规网页阴影：只做「浮起」，不做光晕 */
+  --shadow-1: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --shadow-2: 0 4px 12px rgba(16, 24, 40, 0.08);
+  --shadow-3: 0 16px 40px rgba(16, 24, 40, 0.13);
   --glow:     0 0 0 1px var(--accent-line);
 
   color-scheme: light;
@@ -182,25 +175,28 @@
    不能写在 :root 里——深色主题块不覆盖这些变量，它们会继续生效，
    把深色主题的侧栏从 #080B10 抬成 #1A1D23（已实测复现）。
    放在 :root:not([data-theme="dark"]) 后，深色主题下整组不匹配，
-   所有 var(--sb-*, 回退值) 自动回退到通用 token，观感与改动前一致。 */
+   所有 var(--sb-*, 回退值) 自动回退到通用 token，观感与改动前一致。
+
+   白底方案：侧栏与内容同为白，只靠右侧 1px 线分家；选中项用极淡蓝底 + 左侧蓝条，
+   像普通网站的侧边导航（而非深色终端）。 */
 :root:not([data-theme="dark"]) {
-  --sb-bg:            #1A1D23;
-  --sb-border:        #2A2F38;
-  --sb-logo:          #F4F6F9;
-  --sb-logo-sub:      #79849A;
-  --sb-label:         #6E7A8C;
-  --sb-item:          #B4BECC;
-  --sb-item-hover-bg: #242832;
-  --sb-item-hover-fg: #FFFFFF;
-  --sb-active-bg:     rgba(255, 255, 255, 0.10);
-  --sb-active-fg:     #FFFFFF;
-  --sb-active-bar:    #8A7BE0;
-  --sb-select-bg:     #242832;
-  --sb-select-fg:     #E8ECF2;
-  --sb-select-bd:     #363C48;
-  --sb-link:          #9D8FE0;
-  --sb-footer:        #6B7688;
-  --sb-scroll:        #3A414D;
+  --sb-bg:            #FFFFFF;
+  --sb-border:        #EAECF0;
+  --sb-logo:          #101828;
+  --sb-logo-sub:      #667085;   /* 对白 4.97，AA */
+  --sb-label:         #667085;   /* 分组标题：浅灰对白仅 2.58，压到 4.97 */
+  --sb-item:          #475467;
+  --sb-item-hover-bg: #F4F6F8;
+  --sb-item-hover-fg: #101828;
+  --sb-active-bg:     #EFF4FF;
+  --sb-active-fg:     #1D4ED8;
+  --sb-active-bar:    #1D4ED8;
+  --sb-select-bg:     #FFFFFF;
+  --sb-select-fg:     #101828;
+  --sb-select-bd:     #D0D5DD;
+  --sb-link:          #1D4ED8;
+  --sb-footer:        #667085;
+  --sb-scroll:        #D0D5DD;
 }
 * { margin: 0; padding: 0; box-sizing: border-box; }
 body {
@@ -224,7 +220,7 @@ body {
 .sidebar-header {
   padding: 20px 16px;
   border-bottom: 1px solid var(--sb-border, var(--border));
-  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  background: var(--sb-bg, var(--sidebar-bg));
 }
 .logo-title { font-size: 15px; font-weight: 700; color: var(--sb-logo, var(--text)); letter-spacing: 0.02em; }
 .logo-sub { font-size: 12px; color: var(--sb-logo-sub, var(--text3)); margin-top: 4px; letter-spacing: 0.08em; }
@@ -386,7 +382,8 @@ tbody tr:hover td { background: var(--row-hover); }
 .form-label .required { color: var(--red); margin-left: 2px; }
 .form-input {
   width: 100%; min-width: 0;
-  background: var(--bg3); border: 1px solid var(--border); border-radius: 8px;
+  /* 白底常规站：输入框用白底 + 1px 灰边（原来灰底无边框，白弹窗里像一条灰槽） */
+  background: var(--bg2); border: 1px solid var(--border-strong); border-radius: 8px;
   padding: 9px 12px; color: var(--text); font-size: 14px; font-family: inherit;
   transition: border-color 0.2s; outline: none;
 }
@@ -603,7 +600,7 @@ textarea.form-input { resize: vertical; min-height: 70px; }
 }
 .news-source-badge {
   display: inline-flex; align-items: center; gap: 5px;
-  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  background: var(--accent);
   color: white; padding: 3px 10px; border-radius: 20px; font-size: 12px; font-weight: 600;
 }
 .news-article-title {
@@ -706,11 +703,11 @@ textarea.form-input { resize: vertical; min-height: 70px; }
   flex-wrap: wrap;
 }
 .news-filter-select {
-  background: var(--bg3); border: 1px solid var(--border); border-radius: 8px;
+  background: var(--bg2); border: 1px solid var(--border-strong); border-radius: 8px;
   padding: 7px 12px; font-size: 13px; color: var(--text); cursor: pointer;
 }
 .news-filter-input {
-  background: var(--bg3); border: 1px solid var(--border); border-radius: 8px;
+  background: var(--bg2); border: 1px solid var(--border-strong); border-radius: 8px;
   padding: 7px 12px; font-size: 13px; color: var(--text); min-width: 180px;
 }
 .news-filter-input:focus { outline: none; border-color: var(--accent); }
@@ -1032,7 +1029,7 @@ textarea.form-input { resize: vertical; min-height: 70px; }
 }
 .dash-stat-value {
   font-size: 22px;
-  font-weight: 800;
+  font-weight: 700;
   letter-spacing: -0.5px;
   line-height: 1.2;
   margin-bottom: 4px;
@@ -1212,8 +1209,8 @@ textarea.form-input { resize: vertical; min-height: 70px; }
 
     /* ========== 基金评价说明 ========== */
     .commentary-box {
-      background: linear-gradient(135deg, #f0f9ff 0%, #f0fdf4 100%);
-      border: 1px solid #e0f2fe;
+      background: var(--bg3);
+      border: 1px solid var(--border);
       border-radius: 12px;
       padding: 16px 20px;
       margin: 16px 0;
@@ -1498,7 +1495,10 @@ body, table, .stat-value, .dash-stat-value, [class*="num"], [class*="amount"] {
   background: linear-gradient(90deg, var(--border), transparent);
 }
 
-/* ---------- 6. 统计卡：去掉色条，改顶部细线 ---------- */
+/* ---------- 6. 统计卡：白底无彩条 ----------
+   6 张卡各挂一条彩色顶线（accent/red/cyan/yellow/purple）更像仪表盘，
+   与「普通网站」的白纸灰线不搭；改为一律白卡 + 1px 线，层级交给字号和留白。
+   .accent/.red 等类名仍留在 DOM 里，只是不再有视觉输出。 */
 .stat-card, .dash-stat-card {
   background: var(--bg2);
   border: 1px solid var(--border);
@@ -1506,32 +1506,14 @@ body, table, .stat-value, .dash-stat-value, [class*="num"], [class*="amount"] {
   position: relative; overflow: hidden;
   transition: border-color var(--t-fast), transform var(--t-fast), box-shadow var(--t-base);
 }
-.stat-card::before, .dash-stat-card::before { display: none !important; }
-.stat-card::after, .dash-stat-card::after {
-  content: ''; position: absolute; left: 0; top: 0; right: 0;
-  height: 2px; background: var(--border-strong);
-  opacity: 0.55; transition: opacity var(--t-base), background var(--t-base);
-}
-/* 带语义类的卡：顶条加粗到 3px 并拉满不透明度，让 6 张卡各有身份 */
-.stat-card.accent::after, .dash-stat-card.accent::after,
-.stat-card.green::after,  .dash-stat-card.green::after,
-.stat-card.red::after,    .dash-stat-card.red::after,
-.stat-card.purple::after, .dash-stat-card.purple::after,
-.stat-card.cyan::after,   .dash-stat-card.cyan::after,
-.stat-card.yellow::after, .dash-stat-card.yellow::after { opacity: 1; height: 3px; }
-.stat-card.accent::after, .dash-stat-card.accent::after { background: var(--accent); }
-.stat-card.green::after,  .dash-stat-card.green::after  { background: var(--green); }
-.stat-card.red::after,    .dash-stat-card.red::after    { background: var(--red); }
-.stat-card.purple::after, .dash-stat-card.purple::after { background: var(--purple); }
-.stat-card.cyan::after,   .dash-stat-card.cyan::after   { background: var(--cyan); }
-.stat-card.yellow::after, .dash-stat-card.yellow::after { background: var(--yellow); }
+.stat-card::before, .dash-stat-card::before,
+.stat-card::after,  .dash-stat-card::after { display: none !important; }
 .stat-card[onclick]:hover, .dash-stat-card[onclick]:hover {
   border-color: var(--accent-line);
   transform: translateY(-1px);
   box-shadow: var(--shadow-2);
   cursor: pointer;
 }
-.stat-card[onclick]:hover::after, .dash-stat-card[onclick]:hover::after { opacity: 1; }
 .stat-label, .dash-stat-label {
   font-size: 12px; font-weight: 500;
   letter-spacing: 0.09em; text-transform: uppercase;
@@ -1601,9 +1583,9 @@ td.num, th.num { text-align: right; font-family: var(--font-num); }
 /* ---------- 9. 表单 ---------- */
 input[type="text"], input[type="number"], input[type="date"],
 input[type="password"], input[type="email"], select, textarea, .form-input {
-  background: var(--bg3);
+  background: var(--bg2);
   color: var(--text);
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--r-sm);
   font-family: var(--font-ui);
   font-size: 13px;
