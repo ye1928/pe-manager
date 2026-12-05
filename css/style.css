@@ -869,6 +869,23 @@ textarea.form-input { resize: vertical; min-height: 70px; }
   font-size: 12px; color: var(--text2); line-height: 1.6; margin-top: 10px;
   background: var(--bg3); border-radius: 7px; padding: 8px 10px;
 }
+/* 限 4 行：不限行时 14 张卡按行等高拉伸，最长的理由（12 行）把整行拉到 400px，
+   同行的短理由卡底部空出 100~155px。限行后行高落在 ~270，被截断的卡补「展开全文」。
+   padding 留在外层、裁切交给内层：-webkit-line-clamp 只把高度算到 4 行，
+   若元素自身带 padding-bottom，overflow 按 padding-box 裁会露出第 5 行的上半截。 */
+.vote-investor-reason-inner {
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.vote-investor-card.expanded .vote-investor-reason-inner {
+  display: block; -webkit-line-clamp: none; overflow: visible;
+}
+.vote-reason-toggle {
+  display: block; margin: 6px 0 0 auto; padding: 0; border: 0; background: none;
+  font-family: inherit; font-size: 12px; line-height: 1.6;
+  color: var(--accent); cursor: pointer;
+}
+.vote-reason-toggle:hover { text-decoration: underline; }
 .vote-investor-tag {
   display: inline-block; padding: 2px 6px; border-radius: 4px; font-size: 12px;
   font-weight: 600; margin: 0 4px 0 0; white-space: nowrap; line-height: 1.6;

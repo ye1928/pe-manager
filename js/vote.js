@@ -1347,7 +1347,7 @@ function renderVoteCardsPending() {
         </div>
         <div class="vote-investor-score-num" style="color:var(--text3);">--</div>
       </div>
-      <div class="vote-investor-reason" style="color:var(--text3);">💬 请在上方输入头寸想法，点击按钮开始分析</div>
+      <div class="vote-investor-reason" style="color:var(--text3);"><div class="vote-investor-reason-inner">💬 请在上方输入头寸想法，点击按钮开始分析</div></div>
     </div>
   `).join('');
   document.getElementById('vote-summary-bar').style.display = 'none';
@@ -1446,7 +1446,7 @@ function runVote() {
           </div>
           <div class="vote-investor-score-num" style="color:var(--text3);">—</div>
         </div>
-        <div class="vote-investor-reason" style="color:var(--text3);">💬 ${r.reason}</div>
+        <div class="vote-investor-reason" style="color:var(--text3);"><div class="vote-investor-reason-inner">💬 ${r.reason}</div></div>
       </div>`;
     }
     const fillColor = r.sentiment === 'bullish' ? 'var(--red)' : r.sentiment === 'bearish' ? 'var(--green)' : 'var(--text3)';
@@ -1470,7 +1470,7 @@ function runVote() {
         </div>
         <div class="vote-investor-score-num" style="color:${fillColor};">${r.score.toFixed(1)}</div>
       </div>
-      <div class="vote-investor-reason">💬 ${r.reason}</div>
+      <div class="vote-investor-reason"><div class="vote-investor-reason-inner">💬 ${r.reason}</div></div>
     </div>`;
   }).join('');
 
@@ -1489,6 +1489,30 @@ function runVote() {
 
   // 切换到当前投票 tab
   switchVoteTab('current');
+
+  // 理由限 4 行后，被截断的卡补「展开全文」（不会截断的卡不加按钮，避免满地按钮）
+  requestAnimationFrame(applyReasonClamp);
+}
+
+// 理由块被 CSS 限成 4 行；这里只给"确实被截断"的卡补一个展开按钮。
+// 渲染后扫 scrollHeight 比 clientHeight 大才算截断，换宽度/装字体都不用改阈值。
+// 判定要落在内层 .vote-investor-reason-inner 上 —— 外层带 padding，scrollHeight 恒等于内容高。
+function applyReasonClamp() {
+  document.querySelectorAll('.vote-investor-card').forEach(card => {
+    const reason = card.querySelector('.vote-investor-reason');
+    const inner = card.querySelector('.vote-investor-reason-inner');
+    if (!reason || !inner || card.querySelector('.vote-reason-toggle')) return;
+    if (inner.scrollHeight <= inner.clientHeight + 2) return;
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'vote-reason-toggle';
+    btn.textContent = '展开全文 ▾';
+    btn.addEventListener('click', () => {
+      const open = card.classList.toggle('expanded');
+      btn.textContent = open ? '收起 ▴' : '展开全文 ▾';
+    });
+    reason.after(btn);
+  });
 }
 
 // 保存当前投票到历史
@@ -1692,7 +1716,7 @@ function renderVoteInvestorsFromHistory(record) {
           </div>
           <div class="vote-investor-score-num" style="color:var(--text3);">—</div>
         </div>
-        <div class="vote-investor-reason" style="color:var(--text3);">💬 (历史记录)</div>
+        <div class="vote-investor-reason" style="color:var(--text3);"><div class="vote-investor-reason-inner">💬 (历史记录)</div></div>
       </div>`;
     }
     const fillColor = r.sentiment === 'bullish' ? 'var(--red)' : r.sentiment === 'bearish' ? 'var(--green)' : 'var(--text3)';
@@ -1716,7 +1740,7 @@ function renderVoteInvestorsFromHistory(record) {
         </div>
         <div class="vote-investor-score-num" style="color:${fillColor};">${r.score.toFixed(1)}</div>
       </div>
-      <div class="vote-investor-reason" style="color:var(--text3);">💬 (历史记录)</div>
+      <div class="vote-investor-reason" style="color:var(--text3);"><div class="vote-investor-reason-inner">💬 (历史记录)</div></div>
     </div>`;
   }).join('');
 
