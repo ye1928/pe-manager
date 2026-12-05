@@ -111,15 +111,14 @@ function alertBarHtml() {
   const bg = 'var(--bg2)';
   const border = dangerCount ? 'var(--red-line)' : 'var(--yellow-line)';
 
+  // 每条压成一行：名称 / 类型标签 / 结论 / 补充信息，过窄时整段折行，不截断内容
   const items = alerts.map(a => `
-    <div style="display:flex;align-items:flex-start;gap:8px;padding:6px 0;border-top:1px dashed ${border};">
-      <span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:${a.level === 'danger' ? 'var(--red)' : 'var(--yellow)'};margin-top:6px;flex-shrink:0;"></span>
-      <div style="min-width:0;">
-        <span style="font-size:12px;font-weight:600;cursor:pointer;color:var(--text);" onclick="openDetail('${a.fundId}')">${a.fundName}</span>
-        <span style="font-size:12px;color:var(--text3);margin-left:6px;">${a.kind}</span>
-        <div style="font-size:12px;color:${color};">${a.text}</div>
-        <div style="font-size:11px;color:var(--text3);">${a.detail}</div>
-      </div>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;padding:5px 0;border-top:1px dashed ${border};">
+      <span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:${a.level === 'danger' ? 'var(--red)' : 'var(--yellow)'};flex-shrink:0;"></span>
+      <span style="font-size:12px;font-weight:600;cursor:pointer;color:var(--text);white-space:nowrap;" onclick="openDetail('${a.fundId}')">${a.fundName}</span>
+      <span style="font-size:11px;color:var(--text2);background:var(--gray-bg);border-radius:4px;padding:0 6px;line-height:1.6;white-space:nowrap;">${a.kind}</span>
+      <span style="font-size:12px;color:${color};white-space:nowrap;">${a.text}</span>
+      <span style="font-size:11px;color:var(--text2);white-space:nowrap;margin-left:auto;">${a.detail}</span>
     </div>`).join('');
 
   return `<div class="alert-bar-card" style="background:${bg};border:1px solid ${border};border-left:3px solid ${color};border-radius:8px;padding:11px 15px;margin-bottom:14px;">
