@@ -1125,8 +1125,8 @@ const INVESTORS = [
     // 决策框架：矿端供给 → 冶炼利润(TC/RC) → 库存与期限结构 → 需求验证
     judge(text, type, horizon) {
       // 条线路由：不是自己覆盖的品种就不投票（研究条线有分工，跨条线打分只会把平均数搅浑）
-      const myScope = /铜|铝|锌|镍|铅|锡|氧化铝|锂|钴|有色/i.test(text);
-      const otherScope = /螺纹|热卷|铁矿|焦煤|焦炭|硅铁|锰硅|玻璃|纯碱|PTA|乙二醇|MEG|甲醇|尿素|橡胶|PVC|苯乙烯|沥青|燃料油|原油|豆粕|棕榈|棉花|白糖|玉米|国债|股指/i.test(text);
+      const myScope = /铜|铝|锌|镍|铅|锡|氧化铝|锂|钴|有色|\b(?:CU|AL|ZN|NI|SN|PB)\d/i.test(text);
+      const otherScope = /螺纹|热卷|铁矿|焦煤|焦炭|硅铁|锰硅|玻璃|纯碱|PTA|乙二醇|MEG|甲醇|尿素|橡胶|PVC|苯乙烯|沥青|燃料油|原油|豆粕|棕榈|棉花|白糖|玉米|国债|股指|\b(?:RB|HC|I|J|JM|SF|SM|FG|SA|TA|EG|MA|UR|RU|L|V|PP|PG|EB|SC|FU|BU)\d/i.test(text);
       if (otherScope && !myScope) return null;
 
       let score = 5;
@@ -1193,8 +1193,8 @@ const INVESTORS = [
     // 黑色本质是利润分配游戏，不是简单的供需缺口
     judge(text, type, horizon) {
       // 条线路由：只对黑色系成材/炉料投票
-      const myScope = /螺纹|热卷|铁矿|焦煤|焦炭|硅铁|锰硅|玻璃|纯碱|钢坯|废钢|双焦|成材|炉料|黑色/i.test(text);
-      const otherScope = /铜|铝|锌|镍|锡|铅|氧化铝|锂|PTA|乙二醇|MEG|甲醇|尿素|橡胶|PVC|苯乙烯|沥青|燃料油|原油|豆粕|棕榈|棉花|白糖|玉米|国债|股指/i.test(text);
+      const myScope = /螺纹|热卷|铁矿|焦煤|焦炭|硅铁|锰硅|玻璃|纯碱|钢坯|废钢|双焦|成材|炉料|黑色|\b(?:RB|HC|I|J|JM|SF|SM|FG|SA)\d/i.test(text);
+      const otherScope = /铜|铝|锌|镍|锡|铅|氧化铝|锂|PTA|乙二醇|MEG|甲醇|尿素|橡胶|PVC|苯乙烯|沥青|燃料油|原油|豆粕|棕榈|棉花|白糖|玉米|国债|股指|\b(?:CU|AL|ZN|NI|SN|PB|TA|EG|MA|UR|RU|L|V|PP|PG|EB|SC|FU|BU)\d/i.test(text);
       if (otherScope && !myScope) return null;
 
       let score = 5;
@@ -1262,8 +1262,8 @@ const INVESTORS = [
     // 化工的年度方向由投产周期决定，月度节奏由检修和成本决定
     judge(text, type, horizon) {
       // 条线路由：只对化工链条投票（原油作为成本项出现时不夺走能源品种的判断）
-      const myScope = /PTA|PX|乙二醇|MEG|聚酯|聚丙烯|聚乙烯|PP|LLDPE|甲醇|尿素|橡胶|PVC|苯乙烯|沥青|纯碱|玻璃|烯烃|化工|塑料|短纤|丙烯|丙烷|EVA/i.test(text);
-      const otherScope = /铜|铝|锌|镍|锡|铅|螺纹|热卷|铁矿|焦煤|焦炭|硅铁|锰硅|豆粕|棕榈|棉花|白糖|玉米|国债|股指/i.test(text);
+      const myScope = /PTA|PX|乙二醇|MEG|聚酯|聚丙烯|聚乙烯|PP|LLDPE|甲醇|尿素|橡胶|PVC|苯乙烯|沥青|纯碱|玻璃|烯烃|化工|塑料|短纤|丙烯|丙烷|EVA|\b(?:TA|EG|MA|UR|RU|L|V|PP|PG|EB|SC|FU|BU)\d/i.test(text);
+      const otherScope = /铜|铝|锌|镍|锡|铅|螺纹|热卷|铁矿|焦煤|焦炭|硅铁|锰硅|豆粕|棕榈|棉花|白糖|玉米|国债|股指|\b(?:CU|AL|ZN|NI|SN|PB|RB|HC|I|J|JM|SF|SM|FG|SA)\d/i.test(text);
       if (otherScope && !myScope) return null;
 
       let score = 5;
