@@ -104,6 +104,7 @@ function saveFund() {
 }
 
 function deleteFund(fundId) {
+  if (!requireCustomer('删除基金')) return;
   const fund = funds.find(f => f.id === fundId);
   if (!fund) return;
   if (!confirm(`确定删除基金"${fund.name}"？此操作不可撤销。`)) return;
@@ -123,6 +124,7 @@ let currentExitBatchId = null;
 let currentExitAllBatches = false; // 是否批量退出所有批次
 
 function openExitBatch(fundId, batchId) {
+  if (!requireCustomer('登记批次退出')) return;
   currentExitBatchFundId = fundId;
   currentExitBatchId = batchId;
   currentExitAllBatches = false;
@@ -303,6 +305,7 @@ function updateExitPreview() {
 }
 
 function saveExitBatch() {
+  if (!requireCustomer('登记批次退出')) return;
   const fund = funds.find(f => f.id === currentExitBatchFundId);
   if (!fund) return;
 
@@ -389,6 +392,7 @@ function saveExitBatch() {
 }
 
 function openAddBatch(fundId) {
+  if (!requireCustomer('新增申购批次')) return;
   currentBatchFundId = fundId;
   document.getElementById('batch-date').value = new Date().toISOString().slice(0,10);
   document.getElementById('batch-amount').value = '';
@@ -399,6 +403,7 @@ function openAddBatch(fundId) {
 }
 
 function saveBatch() {
+  if (!requireCustomer('新增申购批次')) return;
   const fund = funds.find(f => f.id === currentBatchFundId);
   if (!fund) return;
   const date = document.getElementById('batch-date').value;
@@ -429,6 +434,7 @@ function saveBatch() {
 }
 
 function deleteBatch(fundId, batchId) {
+  if (!requireCustomer('删除申购批次')) return;
   const fund = funds.find(f => f.id === fundId);
   if (!fund || !confirm('确定删除该申购批次？')) return;
   fund.batches = (fund.batches || []).filter(b => b.id !== batchId);
@@ -438,6 +444,7 @@ function deleteBatch(fundId, batchId) {
 }
 
 function restoreBatch(fundId, batchId) {
+  if (!requireCustomer('恢复批次')) return;
   const fund = funds.find(f => f.id === fundId);
   if (!fund) return;
   const batch = (fund.batches || []).find(b => b.id === batchId);
@@ -830,6 +837,9 @@ function deleteNavHistory(fundId, navId) {
 let currentDivFundId = null;
 
 function openAddDividend(fundId) {
+  // 分红业务上是基金级属性，但当前实现存在客户账套里（DB.save 会把顶层同步到当前客户），
+  // 所以同样必须先选客户，否则这笔分红进不了任何账套。批次二会改成基金级存储。
+  if (!requireCustomer('记录分红')) return;
   currentDivFundId = fundId;
   document.getElementById('div-date').value = new Date().toISOString().slice(0,10);
   document.getElementById('div-per-share').value = '';
@@ -839,6 +849,7 @@ function openAddDividend(fundId) {
 }
 
 function saveDividend() {
+  if (!requireCustomer('记录分红')) return;
   const fund = funds.find(f => f.id === currentDivFundId);
   if (!fund) return;
   const date = document.getElementById('div-date').value;
@@ -861,6 +872,7 @@ function saveDividend() {
 }
 
 function deleteDividend(fundId, divId) {
+  if (!requireCustomer('删除分红记录')) return;
   const fund = funds.find(f => f.id === fundId);
   if (!fund || !confirm('确定删除该分红记录？')) return;
   fund.dividends = (fund.dividends || []).filter(d => d.id !== divId);

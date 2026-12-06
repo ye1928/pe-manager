@@ -26,6 +26,18 @@ function switchCustomer(customerId) {
 }
 
 /**
+ * 「全部客户」是只读的汇总视图，任何写入都必须落在某个客户的账套里。
+ * 否则批次/分红/状态会写进 fund 顶层字段，而全部客户视图是从 customers[cid] 汇总的，
+ * 这笔数据会彻底看不见：实测在全部客户视图下新增 10 万批次后，顶层 batches 从 0 变 1、
+ * 各客户账套不变、页面金额不动，reload 之后依然看不见。
+ */
+function requireCustomer(action) {
+  if (currentCustomerId) return true;
+  alert('「全部客户」是汇总视图，不能直接' + action + '。\n\n请先在左上角「客户账套」里选择一个具体客户，再操作。');
+  return false;
+}
+
+/**
  * 新增基金/股票/期货时填「归属客户」下拉。
  * 原来表单里没有这一项，"全部客户"视图下新建的记录会挂不到任何客户名下，
  * 切到具体客户后直接从列表消失。

@@ -233,11 +233,13 @@ document.addEventListener('click', function(e) {
       case 'del-nav-hist':    deleteNavHistory(fundId, actionEl.dataset.navId); break;
       case 'exit-batch':      openExitBatch(fundId, batchId); break;
       case 'to-holding':
+        if (!requireCustomer('修改持仓状态')) break;
         const f1 = funds.find(f => f.id === fundId);
         if (f1) { f1.status = 'holding'; DB.save('funds_v2', funds); closeDetail(); renderPEFund(); }
         break;
       case 'to-exited':
         // 标记退出：需要填写退出净值，不能只改状态
+        if (!requireCustomer('标记退出')) break;
         const f2 = funds.find(f => f.id === fundId);
         if (f2) {
           const activeBatches = (f2.batches || []).filter(b => !b.exitNav && b.note !== '跟踪');
