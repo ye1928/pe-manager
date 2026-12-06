@@ -26,18 +26,18 @@ function renderAttribution() {
     if (c.netGain > 0) profitableCount++; else if (c.netGain < 0) losingCount++;
   });
 
-  // 股票
-  stocks.forEach(s => {
-    const c = calcStock(s);
+  // 股票（只算当前客户名下的）
+  getActiveStockViews().forEach(s => {
+    const c = calcStockView(s);
     totalStockCost += c.avgCostTotal;
     totalStockGain += c.netGain;
     totalStockCount++;
     if (c.netGain > 0) profitableCount++; else if (c.netGain < 0) losingCount++;
   });
 
-  // 期货
-  futures.forEach(f => {
-    const c = calcFutures(f);
+  // 期货（只算当前客户名下的；全部客户视图下按客户分别算再相加）
+  getActiveFuturesViews().forEach(f => {
+    const c = calcFuturesView(f);
     totalFuturesCost += Math.abs(c.margin || 0);
     totalFuturesGain += c.netGain;
     totalFuturesCount++;
@@ -103,8 +103,8 @@ function renderAttribution() {
   // === 图2：盈亏排名（水平条形图）===
   const allEntities = [
     ...getActiveFunds().map(f => ({ name: f.name, gain: calcFund(f, currentCustomerId).netGain, type: '基金' })),
-    ...stocks.map(s => ({ name: s.name, gain: calcStock(s).netGain, type: '股票' })),
-    ...futures.map(f => ({ name: f.name, gain: calcFutures(f).netGain, type: '期货' })),
+    ...getActiveStockViews().map(s => ({ name: s.name, gain: calcStockView(s).netGain, type: '股票' })),
+    ...getActiveFuturesViews().map(f => ({ name: f.name, gain: calcFuturesView(f).netGain, type: '期货' })),
   ].sort((a, b) => b.gain - a.gain).slice(0, 10);
 
   const rankColors = allEntities.map(d => d.gain >= 0 ? cv('--red') : cv('--green'));

@@ -34,15 +34,17 @@ function calcFutures(f) {
   const floatGain = dir === 'long' ? curVal - costVal2 : costVal2 - curVal;
   const marginRate = (Number(f.marginRate) || 10) / 100;
   const margin = holdQty * currentPrice * mult * marginRate;
-  return { qty: holdQty, avgCost, margin, floatGain, realizedGain, netGain: floatGain + realizedGain, openQty: trades.filter(t => t.type === 'open').reduce((a, t) => a + t.qty, 0), closeQty: trades.filter(t => t.type === 'close').reduce((a, t) => a + t.qty, 0) };
+  return { qty: holdQty, avgCost, margin, floatGain, realizedGain, netGain: floatGain + realizedGain, costAccum: costVal2, openQty: trades.filter(t => t.type === 'open').reduce((a, t) => a + t.qty, 0), closeQty: trades.filter(t => t.type === 'close').reduce((a, t) => a + t.qty, 0) };
 }
 
 function getFuturesStats() {
-  const holding = futures.filter(f => f.status === 'holding');
-  const closed = futures.filter(f => f.status === 'closed');
-  const totalMargin = holding.reduce((a, f) => a + (calcFutures(f).margin || 0), 0);
-  const totalFloat = holding.reduce((a, f) => a + (calcFutures(f).floatGain || 0), 0);
-  const totalRealized = [...holding, ...closed].reduce((a, f) => a + (calcFutures(f).realizedGain || 0), 0);
+  // 必须按当前客户取；全部客户下按客户分别算再相加（多空方向不能混算）
+  const views = getActiveFuturesViews();
+  const holding = views.filter(f => f.status === 'holding');
+  const closed = views.filter(f => f.status === 'closed');
+  const totalMargin = holding.reduce((a, f) => a + (calcFuturesView(f).margin || 0), 0);
+  const totalFloat = holding.reduce((a, f) => a + (calcFuturesView(f).floatGain || 0), 0);
+  const totalRealized = [...holding, ...closed].reduce((a, f) => a + (calcFuturesView(f).realizedGain || 0), 0);
   return { totalMargin, totalFloat, totalRealized, netGain: totalFloat + totalRealized };
 }
 
@@ -58,7 +60,8 @@ function renderFuturesStats() {
 
 function renderFuturesList() {
   renderFuturesStats();
-  const filtered = futures.filter(f => f.status === currentFuturesTab);
+  const views = getActiveFuturesViews();
+  const filtered = views.filter(f => f.status === currentFuturesTab);
   const area = document.getElementById('futures-list-area');
   if (filtered.length === 0) {
     const emptyText = currentFuturesTab === 'holding' ? '暂无持仓合约' : currentFuturesTab === 'watchlist' ? '暂无关注品种' : '暂无已平仓记录';
@@ -69,9 +72,10 @@ function renderFuturesList() {
   const pnlClass = n => n > 0 ? 'profit-pos' : n < 0 ? 'profit-neg' : '';
   area.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;">` +
     filtered.map(f => {
-      const calc = calcFutures(f);
-      const dirLabel = f.direction === 'long' ? '多' : '空';
-      const dirColor = f.direction === 'long' ? 'var(--red)' : 'var(--green)';
+      const calc = calcFuturesView(f);
+      const dirMeta = futuresDirMeta(f.direction, true);
+      const dirLabel = dirMeta.label;
+      const dirColor = dirMeta.color;
       return `<div class="card" style="cursor:pointer;" onclick="openFuturesDetail('${f.id}')">
         <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
           <div>
@@ -106,8 +110,8 @@ function renderFuturesList() {
       </div>`;
     }).join('') + '</div>';
 
-  // 成交记录
-  const allTrades = futures.flatMap(f => (f.trades || []).map(t => ({ ...t, futName: f.name, futId: f.id })));
+  // 成交记录（当前客户视角）
+  const allTrades = views.flatMap(f => (f.trades || []).map(t => ({ ...t, futName: f.name, futId: f.id })));
   allTrades.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const tradeArea = document.getElementById('futures-trade-list');
   if (allTrades.length === 0) {
@@ -139,7 +143,23 @@ function openFuturesDetail(futuresId) {
 // FUTURES CRUD
 let currentFuturesId = null;
 
-function openAddFutures() { currentFuturesId = null; document.getElementById('modal-futures-title').textContent = '📦 新增期货合约'; document.getElementById('futures-code').value = ''; document.getElementById('futures-name').value = ''; document.getElementById('futures-multiplier').value = ''; document.getElementById('futures-price').value = ''; document.getElementById('futures-cost').value = ''; document.getElementById('futures-lots').value = ''; document.getElementById('futures-margin-rate').value = ''; document.getElementById('futures-direction').value = 'long'; document.getElementById('futures-note').value = ''; document.getElementById('futures-edit-hint').style.display = 'none'; openModal('modal-futures'); }
+function openAddFutures() {
+  currentFuturesId = null;
+  document.getElementById('modal-futures-title').textContent = '📦 新增期货合约';
+  document.getElementById('futures-code').value = '';
+  document.getElementById('futures-name').value = '';
+  document.getElementById('futures-multiplier').value = '';
+  document.getElementById('futures-price').value = '';
+  document.getElementById('futures-cost').value = '';
+  document.getElementById('futures-lots').value = '';
+  document.getElementById('futures-margin-rate').value = '';
+  document.getElementById('futures-direction').value = 'long';
+  document.getElementById('futures-note').value = '';
+  document.getElementById('futures-edit-hint').style.display = 'none';
+  fillOwnerSelect('futures-owner', currentCustomerId);
+  document.getElementById('futures-owner-group').style.display = '';
+  openModal('modal-futures');
+}
 
 function openEditFutures(futuresId) {
   const f = futures.find(x => x.id === futuresId);
@@ -153,8 +173,9 @@ function openEditFutures(futuresId) {
   document.getElementById('futures-cost').value = '';
   document.getElementById('futures-lots').value = '';
   document.getElementById('futures-margin-rate').value = f.marginRate || '';
-  document.getElementById('futures-direction').value = f.direction || 'long';
+  document.getElementById('futures-direction').value = getFuturesView(f)?.direction || 'long';
   document.getElementById('futures-note').value = f.note || '';
+  document.getElementById('futures-owner-group').style.display = 'none';
   document.getElementById('futures-edit-hint').innerHTML = '💡 编辑基本信息不影响成交记录，如需录入新成交请使用卡片内的"开仓/平仓"按钮。';
   document.getElementById('futures-edit-hint').style.display = '';
   openModal('modal-futures');
@@ -171,10 +192,27 @@ function saveFutures() {
   if (!code || !name) { alert('请填写品种代码和名称'); return; }
 
   if (currentFuturesId) {
+    // 方向是客户属性：编辑时只改当前客户这一份，不影响别的客户
     const idx = futures.findIndex(x => x.id === currentFuturesId);
-    if (idx >= 0) { futures[idx] = { ...futures[idx], code, name, multiplier, price, marginRate, direction, note }; }
+    if (idx >= 0) {
+      futures[idx] = { ...futures[idx], code, name, multiplier, price, marginRate, note };
+      const cid = currentCustomerId || Object.keys(futures[idx].customers || {})[0];
+      const cd = cid && futures[idx].customers?.[cid];
+      if (cd) cd.direction = direction;
+      else futures[idx].direction = direction; // 旧数据兜底
+    }
   } else {
-    futures.push({ id: uuid(), code, name, multiplier, direction, status: 'watchlist', marginRate, price, note, trades: [], createdAt: new Date().toISOString() });
+    const ownerSel = document.getElementById('futures-owner');
+    const ownerCid = (ownerSel && ownerSel.value) || currentCustomerId;
+    if (!ownerCid) { alert('请选择归属客户（当前是「全部客户」视图）'); return; }
+    futures.push({
+      id: uuid(), code, name, multiplier, price, marginRate, note,
+      direction, // 顶层留一份，兼容老代码/导出
+      status: 'watchlist', trades: [],
+      createdAt: new Date().toISOString(),
+      customers: { [ownerCid]: { status: 'watchlist', direction, trades: [] } }
+    });
+    if (currentCustomerId !== ownerCid) switchCustomer(ownerCid);
   }
   DB.save('futures_v2', futures);
   closeModal('modal-futures');
@@ -226,18 +264,26 @@ function saveFuturesTrade() {
   const note = document.getElementById('futures-trade-note').value.trim();
   if (!date || isNaN(price) || price <= 0 || isNaN(qty) || qty <= 0) { alert('请填写完整的成交信息'); return; }
 
-  f.trades = f.trades || [];
-  f.trades.push({ id: uuid(), type, date, price, qty, note });
+  const cid = resolveTradeCustomer(f, f.name);
+  if (!cid) return;
 
-  if (type === 'open') f.price = price;
+  // 成交流水与状态记在客户账套里；方向沿用该客户账套里的持仓方向
+  f.customers = f.customers || {};
+  if (!f.customers[cid]) f.customers[cid] = { status: 'watchlist', direction: f.direction || 'long', trades: [] };
+  const cd = f.customers[cid];
+  cd.trades = cd.trades || [];
+  cd.trades.push({ id: uuid(), type, date, price, qty, note });
 
-  const calc = calcFutures(f);
-  if (calc.qty > 0) f.status = 'holding';
-  else if (f.trades.some(t => t.type === 'close')) f.status = 'closed';
+  if (type === 'open') f.price = price; // 行情价是标的属性
+
+  const calc = calcFutures(getFuturesView(f, cid));
+  if (calc.qty > 0) cd.status = 'holding';
+  else if (cd.trades.some(t => t.type === 'close')) cd.status = 'closed';
 
   DB.save('futures_v2', futures);
   closeModal('modal-futures-trade');
   renderFuturesList();
+  if (currentDetailFuturesId === f.id) renderFuturesDetailBody(getFuturesView(f));
 }
 
 // ============================================================

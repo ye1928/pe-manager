@@ -1788,8 +1788,8 @@ function refreshCurrentPage() {
   // 原来漏了总览（overview），且资讯页写成了不存在的 'articles'，两页切换客户后完全不刷新
   if (currentPage === 'overview') renderDashboard();
   if (currentPage === 'pe-fund') renderPEFund();
-  if (currentPage === 'stock') renderStock();
-  if (currentPage === 'futures') renderFutures();
+  if (currentPage === 'stock') renderStockList();
+  if (currentPage === 'futures') renderFuturesList();
   if (currentPage === 'news') initNewsPage();
   if (currentPage === 'attribution') renderAttribution();
   if (currentPage === 'calendar') renderCalendar();

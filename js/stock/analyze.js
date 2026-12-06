@@ -6,8 +6,9 @@ const WORKER_URL = "http://localhost:8787";
 const AUTH_TOKEN = "";
 
 async function analyzeStock(stockId) {
-  const stock = stocks.find(s => s.id === stockId);
-  if (!stock) return;
+  const raw = stocks.find(s => s.id === stockId);
+  if (!raw) return;
+  const stock = getStockView(raw);   // 客户视角：成本与流水按当前客户
 
   const modal = document.getElementById("modal-ai-analysis");
   const content = document.getElementById("ai-analysis-content");
@@ -26,7 +27,7 @@ async function analyzeStock(stockId) {
   `;
 
   // 构建请求数据
-  const calc = calcStock(stock);
+  const calc = calcStockView(stock);
   const floatReturn = calc.avgCostTotal > 0 ? calc.floatingGain / calc.avgCostTotal : 0;
 
   const payload = {

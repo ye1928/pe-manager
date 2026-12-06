@@ -368,3 +368,184 @@ function getActiveStatuses() {
   });
   return [...statuses];
 }
+
+// ============================================================
+// 股票 / 期货客户账套
+// ============================================================
+// 和基金同一套思路：顶层保留标的的通用属性（代码、名称、市场、乘数、行情价、
+// 保证金率、备注），客户专属的持仓状态与成交流水放进 customers[客户id]。
+// 股票 clients 里存 { status, trades }；期货多一个 direction —— 同一合约
+// 两个客户一个做多一个做空是合法的，方向不能放在顶层。
+(function migrateStockFuturesCustomers() {
+  if (!customers || !customers.length) return;
+  const firstCid = customers[0].id;
+  let changedS = false, changedF = false;
+  stocks.forEach(s => {
+    if (!s.customers || Object.keys(s.customers).length === 0) {
+      s.customers = { [firstCid]: { status: s.status || 'watchlist', trades: s.trades || [] } };
+      changedS = true;
+    }
+  });
+  futures.forEach(f => {
+    if (!f.customers || Object.keys(f.customers).length === 0) {
+      f.customers = {
+        [firstCid]: {
+          status: f.status || 'watchlist',
+          direction: f.direction || 'long',
+          trades: f.trades || []
+        }
+      };
+      changedF = true;
+    }
+  });
+  if (changedS) DB.save('stocks_v2', stocks);
+  if (changedF) DB.save('futures_v2', futures);
+})();
+
+/** 股票在某个客户视角下的样子：通用属性不动，status/trades 换成该客户的 */
+function getStockView(stock, customerId) {
+  if (!stock) return null;
+  const cid = customerId !== undefined ? customerId : currentCustomerId;
+  const owners = Object.keys(stock.customers || {});
+  if (!cid) {
+    // 全部客户：一条记录代表所有客户，把各客户的流水并起来算。
+    // 股票不能做空，合并流水后"累计买入均价"仍成立（卖出必然对应自家的买入），
+    // 所以直接合并不影响成本与已实现盈亏。
+    if (!owners.length) return stock;
+    const trades = [];
+    owners.forEach(o => (stock.customers[o].trades || []).forEach(t => trades.push(t)));
+    trades.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    const statuses = owners.map(o => stock.customers[o].status).filter(Boolean);
+    return {
+      ...stock,
+      trades,
+      status: statuses.includes('holding') ? 'holding' : (statuses[0] || 'watchlist'),
+      _owners: owners
+    };
+  }
+  const cd = stock.customers?.[cid];
+  if (cd) return { ...stock, trades: cd.trades || [], status: cd.status || 'watchlist' };
+  if (owners.length) return { ...stock, trades: [], status: '' }; // 不属于该客户
+  return stock; // 旧数据（无账套）：全局共用
+}
+
+/** 期货在某个客户视角下的样子：方向的来源是客户账套，不是合约本身 */
+function getFuturesView(fut, customerId) {
+  if (!fut) return null;
+  const cid = customerId !== undefined ? customerId : currentCustomerId;
+  const owners = Object.keys(fut.customers || {});
+  if (!cid) {
+    if (!owners.length) return fut;
+    const trades = [];
+    owners.forEach(o => (fut.customers[o].trades || []).forEach(t => trades.push(t)));
+    trades.sort((a, b) => (a.date || '').localeCompare(b.date || ''));
+    const statuses = owners.map(o => fut.customers[o].status).filter(Boolean);
+    // 同一合约两个客户一多一空是合法的，合并时不能只挑一个方向显示，
+    // 否则"张三做空"的持仓会被标成"多"（数值对、标签错），所以给 'mixed'
+    const dirs = [...new Set(owners.map(o => fut.customers[o].direction || 'long'))];
+    return {
+      ...fut,
+      trades,
+      status: statuses.includes('holding') ? 'holding' : (statuses[0] || 'watchlist'),
+      direction: dirs.length === 1 ? dirs[0] : 'mixed',
+      _owners: owners
+    };
+  }
+  const cd = fut.customers?.[cid];
+  if (cd) {
+    return {
+      ...fut,
+      trades: cd.trades || [],
+      status: cd.status || 'watchlist',
+      direction: cd.direction || fut.direction || 'long'
+    };
+  }
+  if (owners.length) return { ...fut, trades: [], status: '' };
+  return fut;
+}
+
+/** 当前客户名下的股票记录（原始对象，写操作用） */
+function getActiveStocks() {
+  if (!currentCustomerId) return stocks; // 全部客户
+  return stocks.filter(s => s.customers?.[currentCustomerId]);
+}
+
+/** 当前客户名下的期货记录（原始对象，写操作用） */
+function getActiveFutures() {
+  if (!currentCustomerId) return futures;
+  return futures.filter(f => f.customers?.[currentCustomerId]);
+}
+
+/** 列表/统计统一用这个：拿到的是当前客户视角的股票（含 status/trades） */
+function getActiveStockViews() {
+  return getActiveStocks().map(s => getStockView(s));
+}
+
+function getActiveFuturesViews() {
+  return getActiveFutures().map(f => getFuturesView(f));
+}
+
+/**
+ * 某只股票当前视图下的盈亏。
+ * 客户视图：单客户流水直接算。
+ * 全部客户：必须按客户分别算再相加。合并流水虽然持仓数没错，但成本会被
+ * 加权平均 —— 两个客户同一只股票成本不同时，合并算出的已实现盈亏
+ * 与"各客户相加"对不上（例：c1 买10@1600卖11@1700、c2 买10@1650，
+ * 合并算出已实现 833，逐客户相加是 1000）。统一成相加，口径才对得住。
+ */
+function calcStockView(stock, customerId) {
+  const cid = customerId !== undefined ? customerId : currentCustomerId;
+  if (cid) return calcStock(getStockView(stock, cid));
+  const owners = Object.keys(stock.customers || {});
+  if (!owners.length) return calcStock(stock);
+  const acc = {
+    qty: 0, avgCost: 0, avgCostTotal: 0, realizedGain: 0,
+    currentValue: 0, floatingGain: 0, netGain: 0, buyQty: 0, sellQty: 0
+  };
+  owners.forEach(o => {
+    const r = calcStock(getStockView(stock, o));
+    acc.qty += r.qty || 0;
+    acc.realizedGain += r.realizedGain || 0;
+    acc.currentValue += r.currentValue || 0;
+    acc.floatingGain += r.floatingGain || 0;
+    acc.netGain += r.netGain || 0;
+    acc.avgCostTotal += r.avgCostTotal || 0;
+    acc.buyQty += r.buyQty || 0;
+    acc.sellQty += r.sellQty || 0;
+  });
+  acc.avgCost = acc.qty > 0 ? acc.avgCostTotal / acc.qty : 0;
+  return acc;
+}
+
+/**
+ * 期货当前视图下的盈亏。
+ * 客户视图：单客户流水直接算。
+ * 全部客户：必须按客户分别算再相加 —— 一个客户做多、另一个做空时，
+ * 把两边的流水并进一个 trades 数组按同一个方向算盈亏会直接算错。
+ */
+function calcFuturesView(fut, customerId) {
+  const cid = customerId !== undefined ? customerId : currentCustomerId;
+  if (cid) return calcFutures(getFuturesView(fut, cid));
+  const owners = Object.keys(fut.customers || {});
+  if (!owners.length) return calcFutures(fut);
+  const acc = { qty: 0, avgCost: 0, avgCostTotal: 0, margin: 0, floatGain: 0, realizedGain: 0, netGain: 0, costAccum: 0 };
+  owners.forEach(o => {
+    const r = calcFutures(getFuturesView(fut, o));
+    acc.qty += r.qty || 0;
+    acc.margin += r.margin || 0;
+    acc.floatGain += r.floatGain || 0;
+    acc.realizedGain += r.realizedGain || 0;
+    acc.netGain += r.netGain || 0;
+    acc.costAccum += r.costAccum || 0;          // 持仓成本额，浮动收益率的分母
+    acc.avgCostTotal += (r.avgCost || 0) * (r.qty || 0); // 按手数加权
+  });
+  acc.avgCost = acc.qty > 0 ? acc.avgCostTotal / acc.qty : 0;
+  return acc;
+}
+
+/** 期货方向的展示文案：多 / 空 / 多空混合（多客户方向不一致时） */
+function futuresDirMeta(dir, short) {
+  if (dir === 'long') return { label: short ? '多' : '做多', color: 'var(--red)' };
+  if (dir === 'short') return { label: short ? '空' : '做空', color: 'var(--green)' };
+  return { label: short ? '多空' : '多空混合', color: 'var(--text2)' };
+}

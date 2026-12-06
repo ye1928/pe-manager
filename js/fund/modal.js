@@ -22,6 +22,9 @@ function openAddFund() {
   document.getElementById('fund-perf-fee').value = '';
   document.getElementById('fund-status').value = 'holding';
   document.getElementById('fund-note').value = '';
+  // 新增时才让选归属客户；编辑不动归属（改归属要把批次/分红搬过去，风险高）
+  fillOwnerSelect('fund-owner', currentCustomerId);
+  document.getElementById('fund-owner-group').style.display = '';
   openModal('modal-fund');
 }
 
@@ -36,6 +39,7 @@ function openEditFund(fundId) {
   document.getElementById('fund-perf-fee').value = fund.perfFee || '';
   document.getElementById('fund-status').value = fund.status || 'holding';
   document.getElementById('fund-note').value = fund.note || '';
+  document.getElementById('fund-owner-group').style.display = 'none';
   openModal('modal-fund');
 }
 
@@ -59,6 +63,12 @@ function saveFund() {
   } else {
     const status = document.getElementById('fund-status').value;
     const perfFee = parseFloat(document.getElementById('fund-perf-fee').value) || 0;
+    // 归属客户：优先表单里选的，其次当前账套。
+    // 原来只认 currentCustomerId，"全部客户"视图下没有当前客户，
+    // 新建的基金不属于任何人，切到具体客户后直接看不到。
+    const ownerSel = document.getElementById('fund-owner');
+    const ownerCid = (ownerSel && ownerSel.value) || currentCustomerId;
+    if (!ownerCid) { alert('请选择归属客户（当前是「全部客户」视图）'); return; }
     const newFund = {
       id: uuid(),
       name,
@@ -70,15 +80,18 @@ function saveFund() {
       latestNav: null,
       navDate: null,
       batches: [],
-      dividends: []
+      dividends: [],
+      // 在该客户名下建一份账套，getActiveFunds 才认它
+      customers: { [ownerCid]: { status, perfFee, batches: [], dividends: [] } }
     };
-    // 在某个客户视图下新增，必须把基金挂到该客户名下（建一份客户账套）。
-    // 原来只写 fund 层级、不写 customers，导致新建的基金不属于任何客户，
-    // getActiveFunds 直接把它过滤掉 —— 保存后立刻从列表里"消失"。
-    if (currentCustomerId) {
-      newFund.customers = { [currentCustomerId]: { status, perfFee, batches: [], dividends: [] } };
-    }
     funds.push(newFund);
+    // 在 A 客户视图下把基金存进 B 客户，当前视图里看不到它 —— 直接切过去，免得以为丢了
+    if (currentCustomerId !== ownerCid) {
+      DB.save('funds_v2', funds);
+      closeModal('modal-fund');
+      switchCustomer(ownerCid);
+      return;
+    }
   }
 
   DB.save('funds_v2', funds);

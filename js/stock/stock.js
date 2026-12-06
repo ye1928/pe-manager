@@ -24,11 +24,13 @@ function calcStock(stock) {
 }
 
 function getStockStats() {
-  const holding = stocks.filter(s => s.status === 'holding');
-  const sold = stocks.filter(s => s.status === 'sold');
-  const totalValue = holding.reduce((a, s) => a + (calcStock(s).currentValue || 0), 0);
-  const totalFloat = holding.reduce((a, s) => a + (calcStock(s).floatingGain || 0), 0);
-  const totalRealized = [...holding, ...sold].reduce((a, s) => a + (calcStock(s).realizedGain || 0), 0);
+  // 必须按当前客户取；直接用全局 stocks 会让新客户看到上一个客户的持仓和盈亏
+  const views = getActiveStockViews();
+  const holding = views.filter(s => s.status === 'holding');
+  const sold = views.filter(s => s.status === 'sold');
+  const totalValue = holding.reduce((a, s) => a + (calcStockView(s).currentValue || 0), 0);
+  const totalFloat = holding.reduce((a, s) => a + (calcStockView(s).floatingGain || 0), 0);
+  const totalRealized = [...holding, ...sold].reduce((a, s) => a + (calcStockView(s).realizedGain || 0), 0);
   return { totalValue, totalFloat, totalRealized, netGain: totalFloat + totalRealized };
 }
 
@@ -44,7 +46,8 @@ function renderStockStats() {
 
 function renderStockList() {
   renderStockStats();
-  const filtered = stocks.filter(s => s.status === currentStockTab);
+  const views = getActiveStockViews();
+  const filtered = views.filter(s => s.status === currentStockTab);
   const area = document.getElementById('stock-list-area');
   if (filtered.length === 0) {
     const emptyText = currentStockTab === 'holding' ? '暂无持仓股票' : currentStockTab === 'watchlist' ? '暂无自选股票' : '暂无已卖出记录';
@@ -55,7 +58,7 @@ function renderStockList() {
   const pnlClass = n => n > 0 ? 'profit-pos' : n < 0 ? 'profit-neg' : '';
   area.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;">` +
     filtered.map(s => {
-      const calc = calcStock(s);
+      const calc = calcStockView(s);
       const marketVal = calc.currentValue;
       const floatGain = calc.floatingGain;
       const floatPct = calc.avgCostTotal > 0 ? (floatGain / calc.avgCostTotal) : 0; // 小数，fmtPct 内部再乘 100
@@ -93,8 +96,8 @@ function renderStockList() {
       </div>`;
     }).join('') + '</div>';
 
-  // 交易记录
-  const allTrades = stocks.flatMap(s => (s.trades || []).map(t => ({ ...t, stockName: s.name, stockId: s.id })));
+  // 交易记录（当前客户视角）
+  const allTrades = views.flatMap(s => (s.trades || []).map(t => ({ ...t, stockName: s.name, stockId: s.id })));
   allTrades.sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const tradeArea = document.getElementById('stock-trade-list');
   if (allTrades.length === 0) {
@@ -122,7 +125,22 @@ function openStockDetail(stockId) {
 let currentStockId = null;
 let currentStockTradeId = null;
 
-function openAddStock() { currentStockId = null; document.getElementById('modal-stock-title').textContent = '📈 新增股票'; document.getElementById('stock-code').value = ''; document.getElementById('stock-name').value = ''; document.getElementById('stock-price').value = ''; document.getElementById('stock-cost').value = ''; document.getElementById('stock-quantity').value = ''; document.getElementById('stock-market').value = 'A股'; document.getElementById('stock-note').value = ''; document.getElementById('stock-edit-hint').style.display = 'none'; openModal('modal-stock'); }
+function openAddStock() {
+  currentStockId = null;
+  document.getElementById('modal-stock-title').textContent = '📈 新增股票';
+  document.getElementById('stock-code').value = '';
+  document.getElementById('stock-name').value = '';
+  document.getElementById('stock-price').value = '';
+  document.getElementById('stock-cost').value = '';
+  document.getElementById('stock-quantity').value = '';
+  document.getElementById('stock-market').value = 'A股';
+  document.getElementById('stock-note').value = '';
+  document.getElementById('stock-edit-hint').style.display = 'none';
+  // 新增时才让选归属客户；编辑不动归属（改归属要把成交流水搬过去，风险高）
+  fillOwnerSelect('stock-owner', currentCustomerId);
+  document.getElementById('stock-owner-group').style.display = '';
+  openModal('modal-stock');
+}
 
 function openEditStock(stockId) {
   const s = stocks.find(x => x.id === stockId);
@@ -136,6 +154,7 @@ function openEditStock(stockId) {
   document.getElementById('stock-quantity').value = '';
   document.getElementById('stock-market').value = s.market || 'A股';
   document.getElementById('stock-note').value = s.note || '';
+  document.getElementById('stock-owner-group').style.display = 'none';
   document.getElementById('stock-edit-hint').innerHTML = '💡 编辑基本信息不会影响交易记录，如需录入新交易请点击卡片内的"买入/卖出"按钮。';
   document.getElementById('stock-edit-hint').style.display = '';
   openModal('modal-stock');
@@ -153,7 +172,19 @@ function saveStock() {
     const idx = stocks.findIndex(x => x.id === currentStockId);
     if (idx >= 0) { stocks[idx] = { ...stocks[idx], code, name, price, market, note }; }
   } else {
-    stocks.push({ id: uuid(), code, name, market, status: 'watchlist', price, note, trades: [], createdAt: new Date().toISOString() });
+    // 归属客户：优先表单里选的，其次当前账套。
+    // 原来不写 customers，新建的股票不属于任何人，在客户视图里保存后立刻消失。
+    const ownerSel = document.getElementById('stock-owner');
+    const ownerCid = (ownerSel && ownerSel.value) || currentCustomerId;
+    if (!ownerCid) { alert('请选择归属客户（当前是「全部客户」视图）'); return; }
+    stocks.push({
+      id: uuid(), code, name, market, price, note,
+      status: 'watchlist', trades: [],
+      createdAt: new Date().toISOString(),
+      customers: { [ownerCid]: { status: 'watchlist', trades: [] } }
+    });
+    // 在 A 客户视图下把股票存进 B 客户，视图里看不到它 —— 直接切过去，免得以为丢了
+    if (currentCustomerId !== ownerCid) switchCustomer(ownerCid);
   }
   DB.save('stocks_v2', stocks);
   closeModal('modal-stock');
@@ -166,6 +197,20 @@ function deleteStock(stockId) {
   stocks = stocks.filter(x => x.id !== stockId);
   DB.save('stocks_v2', stocks);
   renderStockList();
+}
+
+/**
+ * 这笔交易记在谁名下：
+ * 具体客户视图 → 当前客户；全部客户视图 → 该股票唯一的主人；
+ * 多个主人又不指定客户时不能猜，让用户先切到具体客户。
+ */
+function resolveTradeCustomer(record, label) {
+  if (currentCustomerId) return currentCustomerId;
+  const owners = Object.keys(record.customers || {});
+  if (owners.length === 1) return owners[0];
+  if (owners.length === 0) return null;
+  alert(`「${label}」同时属于 ${owners.length} 个客户，\n请先在右上角切到具体客户账套再录入交易。`);
+  return null;
 }
 
 function openStockTrade(stockId, type) {
@@ -203,20 +248,28 @@ function saveStockTrade() {
   const note = document.getElementById('stock-trade-note').value.trim();
   if (!date || isNaN(price) || price <= 0 || isNaN(qty) || qty <= 0) { alert('请填写完整的交易信息'); return; }
 
-  stock.trades = stock.trades || [];
-  stock.trades.push({ id: uuid(), type, date, price, qty, note });
+  const cid = resolveTradeCustomer(stock, stock.name);
+  if (!cid) return;
 
-  // 自动更新当前价
+  // 流水与状态都记在客户账套里；顶层 trades/status 只作旧数据兼容，不再写入
+  stock.customers = stock.customers || {};
+  if (!stock.customers[cid]) stock.customers[cid] = { status: 'watchlist', trades: [] };
+  const cd = stock.customers[cid];
+  cd.trades = cd.trades || [];
+  cd.trades.push({ id: uuid(), type, date, price, qty, note });
+
+  // 自动更新当前价（行情是标的属性，跟客户无关）
   if (type === 'buy') stock.price = price;
 
-  // 自动判断状态
-  const calc = calcStock(stock);
-  if (calc.qty > 0) stock.status = 'holding';
-  else if (stock.status === 'holding') stock.status = 'sold';
+  // 自动判断状态：按该客户自己的流水算
+  const calc = calcStock(getStockView(stock, cid));
+  if (calc.qty > 0) cd.status = 'holding';
+  else if (cd.status === 'holding') cd.status = 'sold';
 
   DB.save('stocks_v2', stocks);
   closeModal('modal-stock-trade');
   renderStockList();
+  if (currentDetailStockId === stock.id) renderStockDetailBody(getStockView(stock));
 }
 
 // ============================================================

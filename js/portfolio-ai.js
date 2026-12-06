@@ -15,8 +15,8 @@ async function startPortfolioAI() {
   const activeFunds = currentCustomerId
     ? funds.filter(f => f.customers?.[currentCustomerId])
     : funds;
-  const activeStocks = stocks;
-  const activeFutures = futures;
+  const activeStocks = getActiveStockViews();
+  const activeFutures = getActiveFuturesViews();
 
   // 构建概要
   const fundItems = activeFunds.map(f => {
@@ -35,7 +35,7 @@ async function startPortfolioAI() {
   });
 
   const stockItems = activeStocks.map(s => {
-    const calc = calcStock(s);
+    const calc = calcStockView(s);
     return {
       code: s.code, name: s.name, market: s.market,
       status: s.status, price: s.price,
@@ -46,7 +46,8 @@ async function startPortfolioAI() {
   });
 
   const futuresItems = activeFutures.map(f => {
-    const calc = calcFutures(f);
+    // 全部客户视图下按客户分别算再相加，多空方向才不会混算
+    const calc = calcFuturesView(f);
     return {
       code: f.code, name: f.name, multiplier: f.multiplier,
       direction: f.direction, status: f.status,

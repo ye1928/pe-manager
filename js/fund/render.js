@@ -351,8 +351,9 @@ function openDetail(fundId) {
 }
 
 function openStockDetailPanel(stockId) {
-  const stock = stocks.find(s => s.id === stockId);
-  if (!stock) return;
+  const raw = stocks.find(s => s.id === stockId);
+  if (!raw) return;
+  const stock = getStockView(raw);   // 客户视角：status/trades 换成当前客户的
   currentDetailFundId = null;
   currentDetailStockId = stockId;
   currentDetailFuturesId = null;
@@ -374,14 +375,16 @@ function openStockDetailPanel(stockId) {
 }
 
 function openFuturesDetailPanel(futuresId) {
-  const f = futures.find(x => x.id === futuresId);
-  if (!f) return;
+  const rawF = futures.find(x => x.id === futuresId);
+  if (!rawF) return;
+  const f = getFuturesView(rawF);    // 方向与流水都按当前客户
   currentDetailFundId = null;
   currentDetailStockId = null;
   currentDetailFuturesId = futuresId;
 
-  const dirLabel = f.direction === 'long' ? '做多' : '做空';
-  const dirColor = f.direction === 'long' ? 'var(--red)' : 'var(--green)';
+  const dirMeta = futuresDirMeta(f.direction, false);
+  const dirLabel = dirMeta.label;
+  const dirColor = dirMeta.color;
   document.getElementById('detail-fund-name').textContent = f.name;
   document.getElementById('detail-fund-meta').innerHTML = `${f.code || ''} · ×${f.multiplier || 1} · <span style="color:${dirColor};font-weight:600;">${dirLabel}</span> · ${f.status === 'holding' ? '持仓中' : f.status === 'watchlist' ? '关注中' : '已平仓'}`;
   // 显示期货操作按钮
@@ -817,7 +820,7 @@ function renderFundDetailBody(fund) {
 // STOCK DETAIL BODY
 // ============================================================
 function renderStockDetailBody(stock) {
-  const calc = calcStock(stock);
+  const calc = calcStockView(stock);
   const trades = (stock.trades || []).slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
   const floatPct = calc.avgCostTotal > 0 ? (calc.floatingGain / calc.avgCostTotal * 100) : 0;
 
@@ -839,27 +842,27 @@ function renderStockDetailBody(stock) {
       </div>
       <div class="info-item">
         <div class="info-label">持仓成本总额</div>
-        <div class="info-value">${fmtWan(calc.avgCostTotal)}</div>
+        <div class="info-value">${fmtYuan(calc.avgCostTotal)}</div>
       </div>
       <div class="info-item">
         <div class="info-label">当前市值</div>
-        <div class="info-value big">${fmtWan(calc.currentValue)}</div>
+        <div class="info-value big">${fmtYuan(calc.currentValue)}</div>
       </div>
       <div class="info-item">
         <div class="info-label">浮动盈亏</div>
-        <div class="info-value big ${pnlClass(calc.floatingGain)}">${calc.floatingGain >= 0 ? '+' : ''}${fmtWan(calc.floatingGain)}</div>
+        <div class="info-value big ${pnlClass(calc.floatingGain)}">${calc.floatingGain >= 0 ? '+' : ''}${fmtYuan(calc.floatingGain)}</div>
       </div>
       <div class="info-item">
         <div class="info-label">浮动收益率</div>
-        <div class="info-value big ${pnlClass(floatPct)}">${floatPct >= 0 ? '+' : ''}${fmtPct(floatPct / 100)}</div>
+        <div class="info-value big ${pnlClass(floatPct)}">${fmtPct(floatPct / 100)}</div>
       </div>
       <div class="info-item">
         <div class="info-label">已实现盈亏</div>
-        <div class="info-value ${pnlClass(calc.realizedGain)}">${calc.realizedGain >= 0 ? '+' : ''}${fmtWan(calc.realizedGain)}</div>
+        <div class="info-value ${pnlClass(calc.realizedGain)}">${calc.realizedGain >= 0 ? '+' : ''}${fmtYuan(calc.realizedGain)}</div>
       </div>
       <div class="info-item">
         <div class="info-label">净盈亏合计</div>
-        <div class="info-value big ${pnlClass(calc.netGain)}" style="font-size:18px;">${calc.netGain >= 0 ? '+' : ''}${fmtWan(calc.netGain)}</div>
+        <div class="info-value big ${pnlClass(calc.netGain)}" style="font-size:18px;">${calc.netGain >= 0 ? '+' : ''}${fmtYuan(calc.netGain)}</div>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
@@ -884,7 +887,7 @@ function renderStockDetailBody(stock) {
           <td style="color:${t.type === 'buy' ? 'var(--green)' : 'var(--red)'};font-weight:600;">${t.type === 'buy' ? '买入' : '卖出'}</td>
           <td>¥${fmt(t.price, 2)}</td>
           <td>${t.qty}</td>
-          <td>${fmtWan(t.price * t.qty)}</td>
+          <td>${fmtYuan(t.price * t.qty)}</td>
           <td style="color:var(--text3);font-size:12px;">${t.note || '--'}</td>
         </tr>`).join('')}</tbody>
       </table>
@@ -904,10 +907,11 @@ function renderStockDetailBody(stock) {
 // FUTURES DETAIL BODY
 // ============================================================
 function renderFuturesDetailBody(f) {
-  const calc = calcFutures(f);
+  const calc = calcFuturesView(f);
   const trades = ((f.trades || [])).slice().sort((a, b) => (b.date || '').localeCompare(a.date || ''));
-  const dirLabel = f.direction === 'long' ? '做多' : '做空';
-  const dirColor = f.direction === 'long' ? 'var(--red)' : 'var(--green)';
+  const dirMeta = futuresDirMeta(f.direction, false);
+  const dirLabel = dirMeta.label;
+  const dirColor = dirMeta.color;
   const floatPct = calc.costAccum > 0 ? (calc.floatGain / calc.costAccum * 100) : 0;
 
   const body = document.getElementById('detail-body');
@@ -928,23 +932,23 @@ function renderFuturesDetailBody(f) {
       </div>
       <div class="info-item">
         <div class="info-label">保证金占用</div>
-        <div class="info-value big">${fmtWan(calc.margin)}</div>
+        <div class="info-value big">${fmtYuan(calc.margin)}</div>
       </div>
       <div class="info-item">
         <div class="info-label">浮动盈亏</div>
-        <div class="info-value big ${pnlClass(calc.floatGain)}">${calc.floatGain >= 0 ? '+' : ''}${fmtWan(calc.floatGain)}</div>
+        <div class="info-value big ${pnlClass(calc.floatGain)}">${calc.floatGain >= 0 ? '+' : ''}${fmtYuan(calc.floatGain)}</div>
       </div>
       <div class="info-item">
         <div class="info-label">浮动收益率</div>
-        <div class="info-value big ${pnlClass(floatPct)}">${floatPct >= 0 ? '+' : ''}${fmtPct(floatPct / 100)}</div>
+        <div class="info-value big ${pnlClass(floatPct)}">${fmtPct(floatPct / 100)}</div>
       </div>
       <div class="info-item">
         <div class="info-label">已平仓盈亏</div>
-        <div class="info-value ${pnlClass(calc.realizedGain)}">${calc.realizedGain >= 0 ? '+' : ''}${fmtWan(calc.realizedGain)}</div>
+        <div class="info-value ${pnlClass(calc.realizedGain)}">${calc.realizedGain >= 0 ? '+' : ''}${fmtYuan(calc.realizedGain)}</div>
       </div>
       <div class="info-item">
         <div class="info-label">净盈亏合计</div>
-        <div class="info-value big ${pnlClass(calc.netGain)}" style="font-size:18px;">${calc.netGain >= 0 ? '+' : ''}${fmtWan(calc.netGain)}</div>
+        <div class="info-value big ${pnlClass(calc.netGain)}" style="font-size:18px;">${calc.netGain >= 0 ? '+' : ''}${fmtYuan(calc.netGain)}</div>
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
@@ -969,7 +973,7 @@ function renderFuturesDetailBody(f) {
           <td style="color:${t.type === 'open' ? 'var(--red)' : 'var(--green)'};font-weight:600;">${t.type === 'open' ? '开仓' : '平仓'}</td>
           <td>¥${fmt(t.price, 2)}</td>
           <td>${t.qty}</td>
-          <td>${fmtWan(t.price * t.qty * m)}</td>
+          <td>${fmtYuan(t.price * t.qty * m)}</td>
           <td style="color:var(--text3);font-size:12px;">${t.note || '--'}</td>
         </tr>`).join('')}</tbody>
       </table>

@@ -25,6 +25,32 @@ function switchCustomer(customerId) {
   refreshCurrentPage();
 }
 
+/**
+ * 新增基金/股票/期货时填「归属客户」下拉。
+ * 原来表单里没有这一项，"全部客户"视图下新建的记录会挂不到任何客户名下，
+ * 切到具体客户后直接从列表消失。
+ * @param {string} selectId 下拉元素 id
+ * @param {string|null} preferredCid 默认选中的客户（一般是当前账套）
+ */
+function fillOwnerSelect(selectId, preferredCid) {
+  const sel = document.getElementById(selectId);
+  if (!sel) return;
+  if (!customers || customers.length === 0) {
+    sel.innerHTML = '<option value="">（暂无客户）</option>';
+    sel.disabled = true;
+    return;
+  }
+  sel.innerHTML = customers.map(c =>
+    `<option value="${c.id}">${c.name}</option>`
+  ).join('');
+  const want = (preferredCid && customers.some(c => c.id === preferredCid))
+    ? preferredCid
+    : customers[0].id;
+  sel.value = want;
+  // 只有一个客户时没得选，直接锁死省得误改
+  sel.disabled = customers.length <= 1;
+}
+
 function openCustomerManager() {
   renderCustomerList();
   document.getElementById('modal-customer').classList.add('open');

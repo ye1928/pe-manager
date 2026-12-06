@@ -77,9 +77,10 @@ function renderDashboard() {
   // 必须按当前客户取；直接用全局 funds 会让新客户看到上一个客户的持仓和曲线
   const allFunds = getActiveFunds();
   const holdingFunds = allFunds.filter(f => getCustomerStatus(f) === 'holding');
-  const stockList = stocks || [];
+  // 股票/期货同样按当前客户取；全部客户视图下 view 里已经是合并后的状态
+  const stockList = getActiveStockViews();
   const holdingStocks = stockList.filter(s => s.status === 'holding');
-  const futuresList = futures || [];
+  const futuresList = getActiveFuturesViews();
   const holdingFutures = futuresList.filter(f => f.status === 'holding');
   const newsList = articles || [];
   const recentNews = [...newsList].slice(0, 6);
@@ -95,13 +96,13 @@ function renderDashboard() {
     return s + (r.totalCost + r.totalFloating); // 市值 = 本金 + 浮动盈亏
   }, 0);
   // 股票/期货内部按「元」计算，这里折成万元，与基金账本（万元）同口径后才能相加
-  const stockAssets = holdingStocks.reduce((s, st) => s + (calcStock(st).currentValue || 0), 0) / 10000;
-  const futuresAssets = holdingFutures.reduce((s, f) => s + (calcFutures(f).margin || 0), 0) / 10000;
+  const stockAssets = holdingStocks.reduce((s, st) => s + (calcStockView(st).currentValue || 0), 0) / 10000;
+  const futuresAssets = holdingFutures.reduce((s, f) => s + (calcFuturesView(f).margin || 0), 0) / 10000;
   const totalAssets = fundAssets + stockAssets + futuresAssets;
 
   // 股票快照
   const topStocks = holdingStocks.slice(0, 8).map(s => {
-    const c = calcStock(s);
+    const c = calcStockView(s);
     const priceChange = s.currentPrice && s.costPrice ? ((s.currentPrice - s.costPrice) / s.costPrice * 100) : 0;
     return { ...s, ...c, priceChange };
   });
