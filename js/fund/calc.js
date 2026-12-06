@@ -866,37 +866,43 @@ function calcBatch(batch, latestNav, dividends, perfFeeRate = 0) {
  * 计算整只基金汇总
  */
 function calcFund(fund, customerId) {
-  let cd;
+  // 要统计哪些账套：
+  //  - 指定客户：只算该客户账套；基金已有账套结构但该客户不在其中 → 算空；旧结构基金 → 用本体
+  //  - 全部客户（customerId 为空）：逐个客户账套分别累加。
+  //    注意不能把各客户 batches 合并成一个大数组再算——分红、业绩报酬都是按账套口径算的，
+  //    合并会让同一笔分红被每条批次各算一遍。
+  const hasAccounts = !!(fund.customers && Object.keys(fund.customers).length > 0);
+  let accounts;
   if (customerId) {
-    cd = fund.customers?.[customerId];
-    if (!cd) {
-      // 原来一律 fallback 到 fund 本体：某客户没有这只基金时，也算成该客户的持仓，
-      // 于是切到新客户后总览金额、收益、图例全是上一个客户的数。
-      // 只有「旧数据（fund 上没有 customers 结构）」才该走全局共用的 fallback。
-      const hasAccounts = fund.customers && Object.keys(fund.customers).length > 0;
-      cd = hasAccounts ? { batches: [], dividends: [], perfFee: 0 } : fund;
-    }
+    const cd = fund.customers?.[customerId];
+    // 原来一律 fallback 到 fund 本体：某客户没有这只基金时，也算成该客户的持仓，
+    // 于是切到新客户后总览金额、收益、图例全是上一个客户的数。
+    // 只有「旧数据（fund 上没有 customers 结构）」才该走全局共用的 fallback。
+    accounts = [cd || (hasAccounts ? { batches: [], dividends: [], perfFee: 0 } : fund)];
   } else {
-    cd = fund;
+    // 全部客户：新结构逐客户累加；旧结构没有归属，只能算本体一次
+    accounts = hasAccounts ? Object.values(fund.customers) : [fund];
   }
-  const batches = cd.batches || [];
-  const dividends = cd.dividends || [];
   const latestNav = Number(fund.latestNav) || 0;
-  const perfFeeRate = (Number(cd.perfFee ?? fund.perfFee) || 0) / 100;
 
   let totalCost = 0, totalShares = 0;
   let totalFloating = 0, totalDivGain = 0, totalRealized = 0;
   let totalPerfFee = 0, totalRealizedPerfFee = 0;
 
-  batches.forEach(b => {
-    const r = calcBatch(b, latestNav, dividends, perfFeeRate);
-    totalCost += r.costTotal;
-    totalShares += r.shares;
-    totalFloating += r.floatingGain;
-    totalDivGain += r.divGain;
-    totalRealized += r.realizedGain;
-    totalPerfFee += r.perfFee;
-    if (r.isExited) totalRealizedPerfFee += r.perfFee;
+  accounts.forEach(cd => {
+    const batches = cd.batches || [];
+    const dividends = cd.dividends || [];
+    const perfFeeRate = (Number(cd.perfFee ?? fund.perfFee) || 0) / 100;
+    batches.forEach(b => {
+      const r = calcBatch(b, latestNav, dividends, perfFeeRate);
+      totalCost += r.costTotal;
+      totalShares += r.shares;
+      totalFloating += r.floatingGain;
+      totalDivGain += r.divGain;
+      totalRealized += r.realizedGain;
+      totalPerfFee += r.perfFee;
+      if (r.isExited) totalRealizedPerfFee += r.perfFee;
+    });
   });
 
   const totalGain = totalFloating + totalRealized;  // 总盈亏（浮动+已实现）

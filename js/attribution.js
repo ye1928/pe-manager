@@ -27,10 +27,12 @@ function renderAttribution() {
   });
 
   // 股票（只算当前客户名下的）
+  // 口径：基金账本按「万元」，股票/期货内部按「元」，这里统一折成万元再相加，
+  // 否则会出现「276 万 + 10500 元 + 71200 元」直接相加被当万元的量纲错误。
   getActiveStockViews().forEach(s => {
     const c = calcStockView(s);
-    totalStockCost += c.avgCostTotal;
-    totalStockGain += c.netGain;
+    totalStockCost += (c.avgCostTotal || 0) / 10000;
+    totalStockGain += (c.netGain || 0) / 10000;
     totalStockCount++;
     if (c.netGain > 0) profitableCount++; else if (c.netGain < 0) losingCount++;
   });
@@ -38,8 +40,8 @@ function renderAttribution() {
   // 期货（只算当前客户名下的；全部客户视图下按客户分别算再相加）
   getActiveFuturesViews().forEach(f => {
     const c = calcFuturesView(f);
-    totalFuturesCost += Math.abs(c.margin || 0);
-    totalFuturesGain += c.netGain;
+    totalFuturesCost += Math.abs(c.margin || 0) / 10000;
+    totalFuturesGain += (c.netGain || 0) / 10000;
     totalFuturesCount++;
     if (c.netGain > 0) profitableCount++; else if (c.netGain < 0) losingCount++;
   });
@@ -71,19 +73,21 @@ function renderAttribution() {
   `;
 
   // === 图1：收益来源分布（饼图）===
+  // 环形图几何上画不了负值，所以扇区用盈亏绝对值，正负号放在图例与 tooltip 里，
+  // 不能再用 Math.abs 后连符号一起丢掉——否则亏损的资产和盈利的长得一样。
   const sourceData = [
     { label: '基金', value: totalFundGain, color: cv('--accent') },
     { label: '股票', value: totalStockGain, color: cv('--yellow') },
     { label: '期货', value: totalFuturesGain, color: cv('--purple') },
-  ].filter(d => d.value !== 0);
+  ].filter(d => Math.abs(d.value) >= 0.005);
 
   attrSourceChart = new Chart(document.getElementById('attribution-source-chart'), {
     type: 'doughnut',
     data: {
-      labels: sourceData.map(d => d.label),
+      labels: sourceData.map(d => `${d.label} ${d.value >= 0 ? '+' : ''}${fmtWan(d.value)}`),
       datasets: [{
         data: sourceData.map(d => Math.abs(d.value)),
-        backgroundColor: sourceData.map(d => d.color),
+        backgroundColor: sourceData.map(d => d.value >= 0 ? d.color : cv('--green')),
         borderColor: 'transparent',
       }]
     },
@@ -93,7 +97,10 @@ function renderAttribution() {
         legend: { position: 'bottom', labels: { color: cv('--text3'), font: { size: 12 } } },
         tooltip: {
           callbacks: {
-            label: ctx => ` ${ctx.label}: ${totalGain >= 0 ? '+' : ''}${fmtWan(sourceData[ctx.dataIndex].value)}`
+            label: ctx => {
+              const d = sourceData[ctx.dataIndex];
+              return ` ${d.label}: ${d.value >= 0 ? '+' : ''}${fmtWan(d.value)}`;
+            }
           }
         }
       }
@@ -101,10 +108,11 @@ function renderAttribution() {
   });
 
   // === 图2：盈亏排名（水平条形图）===
+  // 三个资产类别统一折算成万元后再排序，否则「基金 276 万」和「股票 1200 元」会被当成同一量级混排
   const allEntities = [
     ...getActiveFunds().map(f => ({ name: f.name, gain: calcFund(f, currentCustomerId).netGain, type: '基金' })),
-    ...getActiveStockViews().map(s => ({ name: s.name, gain: calcStockView(s).netGain, type: '股票' })),
-    ...getActiveFuturesViews().map(f => ({ name: f.name, gain: calcFuturesView(f).netGain, type: '期货' })),
+    ...getActiveStockViews().map(s => ({ name: s.name, gain: (calcStockView(s).netGain || 0) / 10000, type: '股票' })),
+    ...getActiveFuturesViews().map(f => ({ name: f.name, gain: (calcFuturesView(f).netGain || 0) / 10000, type: '期货' })),
   ].sort((a, b) => b.gain - a.gain).slice(0, 10);
 
   const rankColors = allEntities.map(d => d.gain >= 0 ? cv('--red') : cv('--green'));

@@ -85,9 +85,22 @@ function renderDashboard() {
   const newsList = articles || [];
   const recentNews = [...newsList].slice(0, 6);
   const totalInvested = fundStats.totalCost || 0;
-  const totalFloating = fundStats.totalFloating || 0;
-  const totalRealized = fundStats.totalRealized || 0;
+  const fundFloating = fundStats.totalFloating || 0;
+  const fundRealized = fundStats.totalRealized || 0;
   const totalPerfFee = fundStats.totalPerfFee || 0;
+
+  // 综合收益要覆盖三类资产：上方「持仓市值」已经是三资产合计，
+  // 若收益只算基金，就会出现「市值含股票期货、收益不含」的自相矛盾。
+  // 股票/期货内部按「元」，这里折成万元与基金账本同口径。
+  const stockViews = getActiveStockViews();
+  const futuresViews = getActiveFuturesViews();
+  const stockFloating = stockViews.reduce((s, x) => s + (calcStockView(x).floatingGain || 0), 0) / 10000;
+  const stockRealized = stockViews.reduce((s, x) => s + (calcStockView(x).realizedGain || 0), 0) / 10000;
+  const futuresFloating = futuresViews.reduce((s, x) => s + (calcFuturesView(x).floatGain || 0), 0) / 10000;
+  const futuresRealized = futuresViews.reduce((s, x) => s + (calcFuturesView(x).realizedGain || 0), 0) / 10000;
+
+  const totalFloating = fundFloating + stockFloating + futuresFloating;
+  const totalRealized = fundRealized + stockRealized + futuresRealized;
   const netGain = totalFloating + totalRealized - totalPerfFee;
 
   // 资产配置
@@ -111,7 +124,7 @@ function renderDashboard() {
   const latestVote = voteHistory && voteHistory.length > 0 ? voteHistory[voteHistory.length - 1] : null;
 
   // 知识库计数
-  const knowledgeCount = (typeof knowledgeEntries !== 'undefined' ? knowledgeEntries.length : 0);
+  const knowledgeCount = (typeof knowledgeBase !== 'undefined' ? knowledgeBase.length : 0);
   // 研报归档数（已有 newsList）
   const reportCount = newsList.length;
 
