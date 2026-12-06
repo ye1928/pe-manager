@@ -111,14 +111,15 @@ function alertBarHtml() {
   const bg = 'var(--bg2)';
   const border = dangerCount ? 'var(--red-line)' : 'var(--yellow-line)';
 
-  // 每条压成一行：名称 / 类型标签 / 结论 / 补充信息，过窄时整段折行，不截断内容
+  // 每条压成一行：名称 / 类型标签 / 结论 / 补充信息（右对齐成一列）
+  // 版式交给 CSS（.alert-bar-item / .alert-bar-body），宽屏走两列把中间空白填掉
   const items = alerts.map(a => `
-    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;padding:5px 0;border-top:1px dashed ${border};">
-      <span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:${a.level === 'danger' ? 'var(--red)' : 'var(--yellow)'};flex-shrink:0;"></span>
-      <span style="font-size:12px;font-weight:600;cursor:pointer;color:var(--text);white-space:nowrap;" onclick="openDetail('${a.fundId}')">${a.fundName}</span>
-      <span style="font-size:11px;color:var(--text2);background:var(--gray-bg);border-radius:4px;padding:0 6px;line-height:1.6;white-space:nowrap;">${a.kind}</span>
-      <span style="font-size:12px;color:${color};white-space:nowrap;">${a.text}</span>
-      <span style="font-size:11px;color:var(--text2);white-space:nowrap;margin-left:auto;">${a.detail}</span>
+    <div class="alert-bar-item" style="border-top:1px dashed ${border};">
+      <span class="alert-dot" style="background:${a.level === 'danger' ? 'var(--red)' : 'var(--yellow)'};"></span>
+      <span class="alert-name" onclick="openDetail('${a.fundId}')">${a.fundName}</span>
+      <span class="alert-kind">${a.kind}</span>
+      <span class="alert-text" style="color:${color};">${a.text}</span>
+      <span class="alert-detail" title="${a.detail}">${a.detail}</span>
     </div>`).join('');
 
   return `<div class="alert-bar-card" style="background:${bg};border:1px solid ${border};border-left:3px solid ${color};border-radius:8px;padding:11px 15px;margin-bottom:14px;">
