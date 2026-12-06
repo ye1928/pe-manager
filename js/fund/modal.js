@@ -57,20 +57,28 @@ function saveFund() {
       };
     }
   } else {
-    funds.push({
+    const status = document.getElementById('fund-status').value;
+    const perfFee = parseFloat(document.getElementById('fund-perf-fee').value) || 0;
+    const newFund = {
       id: uuid(),
       name,
       company: document.getElementById('fund-company').value.trim(),
       strategy: document.getElementById('fund-strategy').value,
-      perfFee: parseFloat(document.getElementById('fund-perf-fee').value) || 0,
-      status: document.getElementById('fund-status').value,
+      perfFee, status,
       note: document.getElementById('fund-note').value.trim(),
       createdAt: new Date().toISOString(),
       latestNav: null,
       navDate: null,
       batches: [],
       dividends: []
-    });
+    };
+    // 在某个客户视图下新增，必须把基金挂到该客户名下（建一份客户账套）。
+    // 原来只写 fund 层级、不写 customers，导致新建的基金不属于任何客户，
+    // getActiveFunds 直接把它过滤掉 —— 保存后立刻从列表里"消失"。
+    if (currentCustomerId) {
+      newFund.customers = { [currentCustomerId]: { status, perfFee, batches: [], dividends: [] } };
+    }
+    funds.push(newFund);
   }
 
   DB.save('funds_v2', funds);

@@ -41,7 +41,7 @@ function renderPEFund() {
       }
     });
   }
-  const filtered = funds.filter(f => getCustomerStatus(f) === currentPETab);
+  const filtered = getActiveFunds().filter(f => getCustomerStatus(f) === currentPETab);
 
   if (filtered.length === 0) {
     list.innerHTML = `<div class="empty-state">
@@ -140,9 +140,10 @@ function renderPEFund() {
 }
 
 function getPEStats() {
-  // 汇总包含所有基金（持仓中 + 已退出），全面反映投资总览
-  const allFunds = funds;
-  const holdingFunds = funds.filter(f => f.status === 'holding');
+  // 汇总包含当前客户名下的所有基金（持仓中 + 已退出），全面反映投资总览
+  // 用 getActiveFunds 而不是全局 funds：基金页/总览的统计口径必须跟客户走
+  const allFunds = getActiveFunds();
+  const holdingFunds = allFunds.filter(f => getCustomerStatus(f) === 'holding');
   let totalCost = 0, totalFloating = 0, totalRealized = 0, totalPerfFee = 0, totalRealizedPerfFee = 0;
   allFunds.forEach(f => {
     const c = calcFund(f, currentCustomerId);

@@ -1784,10 +1784,13 @@ function showToast(msg) {
 }
 
 function refreshCurrentPage() {
+  // 切换客户后必须重绘"当前这一页"，否则界面还停在上一个客户的 DOM
+  // 原来漏了总览（overview），且资讯页写成了不存在的 'articles'，两页切换客户后完全不刷新
+  if (currentPage === 'overview') renderDashboard();
   if (currentPage === 'pe-fund') renderPEFund();
   if (currentPage === 'stock') renderStock();
   if (currentPage === 'futures') renderFutures();
-  if (currentPage === 'articles') renderArticles();
+  if (currentPage === 'news') initNewsPage();
   if (currentPage === 'attribution') renderAttribution();
   if (currentPage === 'calendar') renderCalendar();
 }

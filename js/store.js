@@ -350,15 +350,20 @@ function getCustomerData(fund) {
 /** 获取当前客户对某只基金的占位状态 */
 function getCustomerStatus(fund) {
   if (!currentCustomerId) return fund.status || 'holding';
-  return fund.customers?.[currentCustomerId]?.status || fund.status || 'holding';
+  const cd = fund.customers?.[currentCustomerId];
+  if (cd) return cd.status || fund.status || 'holding';
+  // 基金已有客户账套、但当前客户不在其中 —— 它就是"不属于这个客户"，
+  // 不能拿 fund.status 顶替，否则切到新客户后所有基金照旧出现
+  if (fund.customers && Object.keys(fund.customers).length > 0) return '';
+  return fund.status || 'holding'; // 旧数据（无 customers 结构）：全局共用
 }
 
 /** 获取当前客户可用的所有基金 status 列表（用于筛选） */
 function getActiveStatuses() {
   if (!currentCustomerId) return ['holding', 'tracking', 'exited'];
   const statuses = new Set();
-  funds.forEach(f => {
-    const s = f.customers?.[currentCustomerId]?.status || f.status;
+  getActiveFunds().forEach(f => {
+    const s = getCustomerStatus(f);
     if (s) statuses.add(s);
   });
   return [...statuses];

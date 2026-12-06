@@ -17,8 +17,8 @@ function renderAttribution() {
   let totalFuturesCost = 0, totalFuturesGain = 0, totalFuturesCount = 0;
   let profitableCount = 0, losingCount = 0;
 
-  // 基金
-  funds.forEach(f => {
+  // 基金（只算当前客户名下的）
+  getActiveFunds().forEach(f => {
     const c = calcFund(f, currentCustomerId);
     totalFundCost += c.totalCost;
     totalFundGain += c.netGain;
@@ -102,7 +102,7 @@ function renderAttribution() {
 
   // === 图2：盈亏排名（水平条形图）===
   const allEntities = [
-    ...funds.map(f => ({ name: f.name, gain: calcFund(f, currentCustomerId).netGain, type: '基金' })),
+    ...getActiveFunds().map(f => ({ name: f.name, gain: calcFund(f, currentCustomerId).netGain, type: '基金' })),
     ...stocks.map(s => ({ name: s.name, gain: calcStock(s).netGain, type: '股票' })),
     ...futures.map(f => ({ name: f.name, gain: calcFutures(f).netGain, type: '期货' })),
   ].sort((a, b) => b.gain - a.gain).slice(0, 10);
@@ -249,7 +249,7 @@ function buildCorrColors() {
 window.__onThemeChange = () => { CORR_COLORS = buildCorrColors(); };
 
 function getCorrelationFunds() {
-  return funds.filter(f => {
+  return getActiveFunds().filter(f => {
     const navs = f.navHistory || [];
     return navs.length >= 10;
   });
@@ -257,7 +257,7 @@ function getCorrelationFunds() {
 
 function calcCorrelationMatrix(selectedIds) {
   if (selectedIds.size < 2) return null;
-  const selFunds = funds.filter(f => selectedIds.has(String(f.id)));
+  const selFunds = getActiveFunds().filter(f => selectedIds.has(String(f.id)));
 
   // Pearson correlation - 每对基金严格按共同日期对齐
   const ids = selFunds.map(f => f.id);
@@ -641,7 +641,7 @@ let portfolioAlloc = {}; // { fundId: amount in 万 }
 let portfolioChart = null;
 
 function getPortfolioFunds() {
-  return funds.filter(f => {
+  return getActiveFunds().filter(f => {
     const navs = f.navHistory || [];
     return navs.length >= 5;
   });
@@ -975,7 +975,7 @@ function renderPortfolioSim() {
 }
 
 function getNavFitFunds() {
-  return funds.filter(f => {
+  return getActiveFunds().filter(f => {
     const navs = f.navHistory || [];
     return navs.length >= 5;
   });
@@ -1444,7 +1444,7 @@ function setPeriodMode(mode) {
 
 function renderPeriodAnalysis() {
   // 显示所有基金（含已退出），与总览页保持一致
-  const allFunds = funds;
+  const allFunds = getActiveFunds();
   // 有净值数据的基金（用于计算周期列表）
   const fundsWithNav = allFunds.filter(f => (f.navHistory || []).length > 0);
 

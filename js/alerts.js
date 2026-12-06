@@ -61,7 +61,7 @@ function computeAlerts() {
   const cfg = loadAlertsCfg();
   if (!cfg.enabled) return [];
   const out = [];
-  const list = (typeof funds !== 'undefined' ? funds : []).filter(f => f.status === 'holding');
+  const list = getActiveFunds().filter(f => getCustomerStatus(f) === 'holding');
 
   list.forEach(f => {
     const dd = fundCurrentDrawdown(f);

@@ -74,8 +74,9 @@ function renderDashboard() {
   if (!el) return;
 
   const fundStats = getPEStats();
-  const allFunds = funds;
-  const holdingFunds = allFunds.filter(f => f.status === 'holding');
+  // 必须按当前客户取；直接用全局 funds 会让新客户看到上一个客户的持仓和曲线
+  const allFunds = getActiveFunds();
+  const holdingFunds = allFunds.filter(f => getCustomerStatus(f) === 'holding');
   const stockList = stocks || [];
   const holdingStocks = stockList.filter(s => s.status === 'holding');
   const futuresList = futures || [];

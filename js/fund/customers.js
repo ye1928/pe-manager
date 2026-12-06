@@ -5,7 +5,6 @@
 function refreshCustomerSelect() {
   const sel = document.getElementById('customer-select');
   if (!sel) return;
-  const current = sel.value;
   sel.innerHTML = '<option value="">全部客户</option>';
   customers.forEach(c => {
     const opt = document.createElement('option');
@@ -13,11 +12,10 @@ function refreshCustomerSelect() {
     opt.textContent = c.name;
     sel.appendChild(opt);
   });
-  if (current && customers.some(c => c.id === current)) {
-    sel.value = current;
-  } else if (currentCustomerId && customers.some(c => c.id === currentCustomerId)) {
-    sel.value = currentCustomerId;
-  }
+  // 以 currentCustomerId 为准，不能沿用 select 上的旧值：
+  // 程序里调 switchCustomer / 删除当前客户时，select 还停在上一个客户，
+  // 沿用旧值会让"下拉显示张三、数据其实是客户一"
+  sel.value = (currentCustomerId && customers.some(c => c.id === currentCustomerId)) ? currentCustomerId : '';
 }
 
 function switchCustomer(customerId) {

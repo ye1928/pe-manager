@@ -869,7 +869,13 @@ function calcFund(fund, customerId) {
   let cd;
   if (customerId) {
     cd = fund.customers?.[customerId];
-    if (!cd) cd = fund; // fallback
+    if (!cd) {
+      // 原来一律 fallback 到 fund 本体：某客户没有这只基金时，也算成该客户的持仓，
+      // 于是切到新客户后总览金额、收益、图例全是上一个客户的数。
+      // 只有「旧数据（fund 上没有 customers 结构）」才该走全局共用的 fallback。
+      const hasAccounts = fund.customers && Object.keys(fund.customers).length > 0;
+      cd = hasAccounts ? { batches: [], dividends: [], perfFee: 0 } : fund;
+    }
   } else {
     cd = fund;
   }
