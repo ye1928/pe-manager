@@ -329,8 +329,8 @@ function saveExitBatch() {
       batch.exitNav = exitNav;
     });
     
-    // 将基金状态改为已退出
-    fund.status = 'exited';
+    // 状态同步到客户账套（原来只写顶层 fund.status，客户账套 status 从没动过）
+    syncFundCustomerStatus(fund);
     
     DB.save('funds_v2', funds);
     closeModal('modal-exit-batch');
@@ -383,6 +383,9 @@ function saveExitBatch() {
       batch.exitDate = exitDate;
       batch.exitNav = exitNav;
     }
+    // 单批次全退后也要同步状态：原来只有「批量退出」分支改状态，
+    // 而且只改顶层；单批次退完详情页仍显示「持仓中」。
+    syncFundCustomerStatus(fund);
 
     DB.save('funds_v2', funds);
     closeModal('modal-exit-batch');
@@ -392,8 +395,10 @@ function saveExitBatch() {
 }
 
 function openAddBatch(fundId) {
-  if (!requireCustomer('新增申购批次')) return;
   currentBatchFundId = fundId;
+  // 归属客户：批次记在客户账套下。原来用 requireCustomer 一律拦截，
+  // 「全部客户」视图就录不了批次；现在用下拉指定，拦截不再是唯一解法。
+  fillOwnerSelect('batch-owner', currentCustomerId);
   document.getElementById('batch-date').value = new Date().toISOString().slice(0,10);
   document.getElementById('batch-amount').value = '';
   document.getElementById('batch-nav').value = '';
@@ -403,17 +408,25 @@ function openAddBatch(fundId) {
 }
 
 function saveBatch() {
-  if (!requireCustomer('新增申购批次')) return;
   const fund = funds.find(f => f.id === currentBatchFundId);
   if (!fund) return;
+  // 显式写入目标账套，不再依赖 renderPEFund 在渲染时把 fund.batches 镜像成
+  // cd.batches —— 那个镜像只在渲染过之后才生效，直接调用会写进顶层空数组（数据隐形）。
+  const ownerSel = document.getElementById('batch-owner');
+  const ownerCid = (ownerSel && ownerSel.value) || currentCustomerId;
+  if (!ownerCid) { alert('请选择归属客户'); return; }
+  // 账套按需创建：客户开始投一只「别人已持有」的基金时，该客户名下还没有账套。
+  // 原来这里直接报「没有账套」把路堵死，等于新客户永远无法申购存量基金。
+  const accounts = fund.customers || (fund.customers = {});
+  const target = accounts[ownerCid] || (accounts[ownerCid] = { status: 'tracking', batches: [] });
   const date = document.getElementById('batch-date').value;
   const amount = parseFloat(document.getElementById('batch-amount').value);
   const costNav = parseFloat(document.getElementById('batch-nav').value);
   if (!date || isNaN(amount) || amount <= 0) { alert('请填写申购日期和金额'); return; }
   if (isNaN(costNav) || costNav <= 0) { alert('请填写成本净值'); return; }
 
-  fund.batches = fund.batches || [];
-  fund.batches.push({
+  target.batches = target.batches || [];
+  target.batches.push({
     id: uuid(),
     date,
     amount,
@@ -427,10 +440,16 @@ function saveBatch() {
     fund.navDate = date;
   }
 
+  syncFundCustomerStatus(fund);
   DB.save('funds_v2', funds);
   closeModal('modal-batch');
-  if (currentDetailFundId) renderDetailBody(fund);
-  renderPEFund();
+  // 存进了别的客户账套就切过去，免得在当前视图看不见以为丢了（同 saveStock）
+  if (currentCustomerId && ownerCid !== currentCustomerId) {
+    switchCustomer(ownerCid);
+  } else {
+    if (currentDetailFundId) renderDetailBody(fund);
+    renderPEFund();
+  }
 }
 
 function deleteBatch(fundId, batchId) {
@@ -464,13 +483,8 @@ function restoreBatch(fundId, batchId) {
       fund.batches = fund.batches.filter(b => b.id !== batch.id);
     }
   }
-  // 恢复后检查：只要有任意批次未退出，基金状态就改回持仓
-  const anyActive = (fund.batches || []).some(b => !b.exitNav);
-  if (!anyActive) {
-    fund.status = 'exited';
-  } else if (fund.status === 'exited') {
-    fund.status = 'holding';
-  }
+  // 恢复后同步状态：任意批次未退出即回到持仓
+  syncFundCustomerStatus(fund);
   DB.save('funds_v2', funds);
   if (currentDetailFundId) renderDetailBody(fund);
   renderPEFund();
@@ -837,9 +851,8 @@ function deleteNavHistory(fundId, navId) {
 let currentDivFundId = null;
 
 function openAddDividend(fundId) {
-  // 分红业务上是基金级属性，但当前实现存在客户账套里（DB.save 会把顶层同步到当前客户），
-  // 所以同样必须先选客户，否则这笔分红进不了任何账套。批次二会改成基金级存储。
-  if (!requireCustomer('记录分红')) return;
+  // 分红是基金级属性（fund.dividends），各客户账套在 calcBatch 里按自身份额分摊，
+  // 所以「全部客户」视图下也能录 —— 不需要归属客户下拉，也不该拦截。
   currentDivFundId = fundId;
   document.getElementById('div-date').value = new Date().toISOString().slice(0,10);
   document.getElementById('div-per-share').value = '';
@@ -849,7 +862,6 @@ function openAddDividend(fundId) {
 }
 
 function saveDividend() {
-  if (!requireCustomer('记录分红')) return;
   const fund = funds.find(f => f.id === currentDivFundId);
   if (!fund) return;
   const date = document.getElementById('div-date').value;
@@ -872,7 +884,7 @@ function saveDividend() {
 }
 
 function deleteDividend(fundId, divId) {
-  if (!requireCustomer('删除分红记录')) return;
+  // 分红是基金级数据，全部客户视图下删除对所有人一致生效，不需要限定客户
   const fund = funds.find(f => f.id === fundId);
   if (!fund || !confirm('确定删除该分红记录？')) return;
   fund.dividends = (fund.dividends || []).filter(d => d.id !== divId);

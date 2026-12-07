@@ -166,6 +166,10 @@ function saveStock() {
   const price = parseFloat(document.getElementById('stock-price').value) || 0;
   const market = document.getElementById('stock-market').value;
   const note = document.getElementById('stock-note').value.trim();
+  // 成本价 / 持仓数量：之前是死输入框（只在打开弹窗时被清空，保存从不读取）。
+  // 现在接上：新增时若填了这两项，直接生成一条买入流水，省掉「建完再录一笔交易」。
+  const initCost = parseFloat(document.getElementById('stock-cost').value);
+  const initQty = parseFloat(document.getElementById('stock-quantity').value);
   if (!code || !name) { alert('请填写股票代码和名称'); return; }
 
   if (currentStockId) {
@@ -177,11 +181,16 @@ function saveStock() {
     const ownerSel = document.getElementById('stock-owner');
     const ownerCid = (ownerSel && ownerSel.value) || currentCustomerId;
     if (!ownerCid) { alert('请选择归属客户（当前是「全部客户」视图）'); return; }
+    const hasInit = !isNaN(initCost) && initCost > 0 && !isNaN(initQty) && initQty > 0;
+    const initTrades = hasInit
+      ? [{ id: uuid(), type: 'buy', date: new Date().toISOString().slice(0, 10), price: initCost, qty: initQty, note: '初始建仓（新增时录入）' }]
+      : [];
+    const initStatus = hasInit ? 'holding' : 'watchlist';
     stocks.push({
       id: uuid(), code, name, market, price, note,
-      status: 'watchlist', trades: [],
+      status: initStatus, trades: [],
       createdAt: new Date().toISOString(),
-      customers: { [ownerCid]: { status: 'watchlist', trades: [] } }
+      customers: { [ownerCid]: { status: initStatus, trades: initTrades } }
     });
     // 在 A 客户视图下把股票存进 B 客户，视图里看不到它 —— 直接切过去，免得以为丢了
     if (currentCustomerId !== ownerCid) switchCustomer(ownerCid);
@@ -285,9 +294,6 @@ function saveStockTrade() {
   const cd = stock.customers[cid];
   cd.trades = cd.trades || [];
   cd.trades.push({ id: uuid(), type, date, price, qty, note });
-
-  // 自动更新当前价（行情是标的属性，跟客户无关）
-  if (type === 'buy') stock.price = price;
 
   // 自动判断状态：按该客户自己的流水算
   const calc = calcStock(getStockView(stock, cid));

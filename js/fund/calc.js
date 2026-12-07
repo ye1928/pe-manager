@@ -827,7 +827,10 @@ function calcBatch(batch, latestNav, dividends, perfFeeRate = 0) {
   const batchDate = batch.date || '1900-01-01';
   let divGain = 0;
   (dividends || []).forEach(div => {
-    if (div.date >= batchDate) {
+    // 分红归属区间：[申购日, 退出日]，两端含。
+    // 原判定只有下界 div.date >= batchDate，没有上界 —— 批次退出后基金再分红，
+    // 这笔仍会计入已退出批次（年中退出、年底分红时多算）。未退出批次无上界。
+    if (div.date >= batchDate && (!batch.exitDate || div.date <= batch.exitDate)) {
       divGain += Number(div.perShare) * remainingShares;
     }
   });

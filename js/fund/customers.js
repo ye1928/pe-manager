@@ -38,6 +38,34 @@ function requireCustomer(action) {
 }
 
 /**
+ * 按各客户账套的批次情况同步基金状态。
+ * 原来只有「批量退出」分支改状态、且只写顶层 fund.status：
+ *   - 单批次全额退完后仍是「持仓中」
+ *   - 客户账套的 status 从来没被写过，切到客户视图状态是错的
+ * tracking（没买过任何批次）的账套不动。
+ */
+function syncFundCustomerStatus(fund) {
+  if (!fund) return;
+  const cids = fund.customers ? Object.keys(fund.customers) : [];
+  if (!cids.length) {
+    fund.status = (fund.batches || []).some(b => !b.exitNav) ? 'holding' : 'exited';
+    return;
+  }
+  cids.forEach(cid => {
+    const cd = fund.customers[cid];
+    // 「跟踪」批次是观察仓、没有实际出资，不参与状态判定（批量退出分支同样排除它）
+    const active = (cd.batches || []).filter(b => b.note !== '跟踪');
+    if (!active.length) return;
+    cd.status = active.some(b => !b.exitNav) ? 'holding' : 'exited';
+  });
+  fund.status = cids.some(cid => fund.customers[cid].status === 'holding') ? 'holding' : 'exited';
+  // renderPEFund 在客户视图下会备份顶层 status 到 _savedStatus（渲染时临时镜像成客户层值），
+  // DB.save 的 hook 再把顶层还原成 _savedStatus —— 不跟着更新，这里算好的聚合状态
+  // 会在保存时被打回渲染前的旧值（实测：两个批次全退后顶层仍是 holding）。
+  if (fund._savedStatus !== undefined) fund._savedStatus = fund.status;
+}
+
+/**
  * 新增基金/股票/期货时填「归属客户」下拉。
  * 原来表单里没有这一项，"全部客户"视图下新建的记录会挂不到任何客户名下，
  * 切到具体客户后直接从列表消失。

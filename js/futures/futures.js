@@ -298,7 +298,6 @@ function saveFuturesTrade() {
   cd.trades = cd.trades || [];
   cd.trades.push({ id: uuid(), type, date, price, qty, note });
 
-  if (type === 'open') f.price = price; // 行情价是标的属性
 
   const calc = calcFutures(getFuturesView(f, cid));
   if (calc.qty > 0) cd.status = 'holding';
