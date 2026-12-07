@@ -73,8 +73,13 @@ function renderPEFund() {
       <div class="fund-group-body ${isCollapsed ? 'collapsed' : ''}" data-company="${company}">
         ${groupFunds.map(f => {
           const calc = calcFund(f, currentCustomerId);
-          const batches = f.batches || [];
-          const batchCount = batches.length;
+          // 申购日：直接读 f.batches 只在旧结构数据上成立。批次账套化之后顶层数组可能为空，
+          // 全部客户视图会显示成「-- 申购」，所以这里改成「所有客户账套 + 顶层」取最新的一笔。
+          const batchDates = Object.values(f.customers || {})
+            .flatMap(cd => (cd.batches || []).map(b => b.date))
+            .concat((f.batches || []).map(b => b.date))
+            .filter(Boolean);
+          const lastBatchDate = batchDates.sort().pop() || null;
           const statusTag = (getCustomerStatus(f)) === 'holding'
             ? '<span class="tag tag-blue">持仓中</span>'
             : f.status === 'tracking'
@@ -115,7 +120,7 @@ function renderPEFund() {
             <div class="fund-card-footer">
               <span>${f.company || '未知机构'}</span>
               <span>·</span>
-              <span>${batchCount > 0 ? batches[batches.length - 1].date : '--'} 申购</span>
+              <span>${lastBatchDate ? lastBatchDate + ' 申购' : '-- 申购'}</span>
               ${f.latestNav ? `<span>·</span><span>净值 ${f.navDate || '--'}</span>` : ''}
               <span style="margin-left:auto;color:var(--accent);cursor:pointer;" data-action="open-detail" data-fund-id="${f.id}">详情 →</span>
             </div>
@@ -191,7 +196,21 @@ let pnlDetailExpanded = {};
 
 function openPnlDetail(type) {
   const stats = getPEStats();
-  const allFunds = funds;
+  // 这里必须跟 getPEStats 的口径一致：同一客户、且换成客户视角的拷贝。
+  // 原实现直接拿全局 funds，两个后果：①客户视图下列出全部客户的基金，
+  // 但上方合计只统计当前客户，行列对不上；②渲染批次明细读顶层 f.batches，
+  // 账套化之后顶层为空，展开箭头消失、明细空白。
+  // 全部客户视图没有「单一账套」可读，批次要取所有账套的并集（旧结构基金顶层还有一份，
+  // 且迁移时与账套共用同一数组引用，所以必须按 id 去重，否则展开会看到重复批次）。
+  const allFunds = getActiveFunds().map(f => {
+    if (currentCustomerId) return getFundView(f);
+    const seen = new Set();
+    const merged = Object.values(f.customers || {})
+      .flatMap(cd => cd.batches || [])
+      .concat(f.batches || [])
+      .filter(b => b && b.id && !seen.has(b.id) && seen.add(b.id));
+    return { ...f, batches: merged };
+  });
 
   let title = '', sub = '';
   if (type === 'floating') {
