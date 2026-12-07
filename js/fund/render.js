@@ -25,22 +25,12 @@ function renderPEFund() {
     ` / 已实现 <span class="${pnlClass(stats.totalRealized)}">${stats.totalRealized >= 0 ? '+' : ''}${fmtWan(stats.totalRealized)}</span>`;
 
   const list = document.getElementById('pe-fund-list');
-  // 同步客户数据到 fund（使后续读写 fund.batches/fund.dividends 工作透明）
-  if (currentCustomerId) {
-    funds.forEach(f => {
-      const cd = f.customers?.[currentCustomerId];
-      if (cd) {
-        f._savedBatches = f.batches;
-        f._savedStatus = f.status;
-        f._savedPerfFee = f.perfFee;
-        f.batches = cd.batches || [];
-        // dividends 不参与切换：它是基金级数据，所有客户共用一份
-        f.status = cd.status || f.status;
-        f.perfFee = cd.perfFee ?? f.perfFee;
-      }
-    });
-  }
-  const filtered = getActiveFunds().filter(f => getCustomerStatus(f) === currentPETab);
+  // 客户视图：每只基金换成该客户视角的拷贝（batches/status/perfFee 取客户账套值）。
+  // 不再把客户层值就地写进 fund 顶层字段 —— 那会让渲染变成有副作用的数据改写，
+  // 且必须靠 _saved* 备份 + DB.save 还原才能复原，见 store.js 的 getFundView。
+  const filtered = getActiveFunds()
+    .map(f => getFundView(f))
+    .filter(f => getCustomerStatus(f) === currentPETab);
 
   if (filtered.length === 0) {
     list.innerHTML = `<div class="empty-state">
@@ -328,13 +318,15 @@ let currentDetailFuturesId = null;
 function openDetail(fundId) {
   const fund = funds.find(f => f.id === fundId);
   if (!fund) return;
+  // 头部展示的业绩报酬/状态是账套级字段，取当前客户视角（fund 顶层是旧结构兜底值）
+  const view = getFundView(fund);
   currentDetailFundId = fundId;
   currentDetailStockId = null;
   currentDetailFuturesId = null;
 
   document.getElementById('detail-fund-name').textContent = fund.name;
   document.getElementById('detail-fund-meta').textContent =
-    `${fund.company || ''} · ${fund.strategy || ''}${fund.perfFee > 0 ? ` · 业绩报酬 ${fund.perfFee}%` : ''} · ${fund.status === 'holding' ? '持仓中' : fund.status === 'tracking' ? '跟踪中' : '已退出'}`;
+    `${view.company || ''} · ${view.strategy || ''}${view.perfFee > 0 ? ` · 业绩报酬 ${view.perfFee}%` : ''} · ${view.status === 'holding' ? '持仓中' : view.status === 'tracking' ? '跟踪中' : '已退出'}`;
   // 显示基金专用按钮
   document.getElementById('btn-detail-edit').style.display = '';
   document.getElementById('btn-detail-edit').dataset.fundId = fundId;
@@ -408,20 +400,10 @@ function closeDetail() {
   currentDetailFuturesId = null;
 }
 
-function renderFundDetailBody(fund) {
-  // 同步客户数据
-  if (currentCustomerId) {
-    const cd = fund.customers?.[currentCustomerId];
-    if (cd) {
-      fund._savedBatches = fund.batches;
-      fund._savedStatus = fund.status;
-      fund._savedPerfFee = fund.perfFee;
-      fund.batches = cd.batches || [];
-      // dividends 是基金级数据，不随客户切换
-      fund.status = cd.status || fund.status;
-      fund.perfFee = cd.perfFee ?? fund.perfFee;
-    }
-  }
+function renderFundDetailBody(rawFund) {
+  // 客户视图：用拷贝渲染（batches/status/perfFee 取当前客户账套）。
+  // 原来是在 fund 上就地镜像并写 _saved* 备份，详情页和列表页各备份一次会互相覆盖。
+  const fund = getFundView(rawFund);
   const calc = calcFund(fund, currentCustomerId);
   const batches = fund.batches || [];
   const dividends = fund.dividends || [];
@@ -914,7 +896,13 @@ function renderFuturesDetailBody(f) {
 
   const body = document.getElementById('detail-body');
 
-  const summaryHtml = `
+  /* 多空并存时（全部客户视图下同一合约两个客户方向相反），单值卡片无法表达真实状态：
+     「3 手多 + 2 手空」会显示成 5 手，多空浮动互相抵销，均价变成无意义的加权平均。
+     所以这种情况下把持仓类指标改成按方向分行的表格，只有当前价与盈亏合计留在卡片上。 */
+  const dirGroups = getFuturesDirGroups(f);
+  const isMixed = dirGroups.length > 1;
+
+  const singleGrid = `
     <div class="info-grid">
       <div class="info-item">
         <div class="info-label">当前价</div>
@@ -948,7 +936,54 @@ function renderFuturesDetailBody(f) {
         <div class="info-label">净盈亏合计</div>
         <div class="info-value big ${pnlClass(calc.netGain)}" style="font-size:18px;">${calc.netGain >= 0 ? '+' : ''}${fmtYuan(calc.netGain)}</div>
       </div>
+    </div>`;
+
+  const mixedGrid = `
+    <div class="info-grid">
+      <div class="info-item">
+        <div class="info-label">当前价</div>
+        <div class="info-value big">¥${fmt(f.price || 0, 2)}</div>
+      </div>
+      <div class="info-item">
+        <div class="info-label">已平仓盈亏</div>
+        <div class="info-value big ${pnlClass(calc.realizedGain)}">${calc.realizedGain >= 0 ? '+' : ''}${fmtYuan(calc.realizedGain)}</div>
+      </div>
+      <div class="info-item">
+        <div class="info-label">净盈亏合计</div>
+        <div class="info-value big ${pnlClass(calc.netGain)}">${calc.netGain >= 0 ? '+' : ''}${fmtYuan(calc.netGain)}</div>
+      </div>
     </div>
+    <div class="section-title" style="margin-top:14px;">分方向持仓（多空并存）</div>
+    <div class="batch-table-wrap">
+      <table class="batch-table">
+        <thead><tr><th>方向</th><th>持仓</th><th>开仓均价</th><th>保证金</th><th>浮动盈亏</th><th>浮动收益率</th></tr></thead>
+        <tbody>
+          ${dirGroups.map(g => {
+            const pct = g.calc.costAccum > 0 ? (g.calc.floatGain / g.calc.costAccum * 100) : 0;
+            return `<tr>
+              <td style="color:${g.meta.color};font-weight:700;">${g.meta.label}</td>
+              <td>${g.calc.qty} 手</td>
+              <td>¥${fmt(g.calc.avgCost, 3)}</td>
+              <td>${fmtYuan(g.calc.margin)}</td>
+              <td class="${pnlClass(g.calc.floatGain)}">${g.calc.floatGain >= 0 ? '+' : ''}${fmtYuan(g.calc.floatGain)}</td>
+              <td class="${pnlClass(pct)}">${fmtPct(pct / 100)}</td>
+            </tr>`;
+          }).join('')}
+          <tr style="border-top:2px solid var(--border);font-weight:600;">
+            <td>合计</td>
+            <td>${calc.qty} 手</td>
+            <td style="color:var(--text3);">—</td>
+            <td>${fmtYuan(calc.margin)}</td>
+            <td class="${pnlClass(calc.floatGain)}">${calc.floatGain >= 0 ? '+' : ''}${fmtYuan(calc.floatGain)}</td>
+            <td class="${pnlClass(floatPct)}">${fmtPct(floatPct / 100)}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>`;
+
+  // 合计行的「开仓均价」写 — ：多空并存时加权均价没有交易含义，写了反而误导
+  const summaryHtml = `
+    ${isMixed ? mixedGrid : singleGrid}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
       <button class="btn btn-success btn-sm" data-action="futures-open" data-futures-id="${f.id}">开仓</button>
       <button class="btn btn-secondary btn-sm" data-action="futures-close" data-futures-id="${f.id}" ${calc.qty <= 0 ? 'disabled' : ''}>平仓</button>

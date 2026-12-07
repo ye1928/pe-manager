@@ -59,10 +59,6 @@ function syncFundCustomerStatus(fund) {
     cd.status = active.some(b => !b.exitNav) ? 'holding' : 'exited';
   });
   fund.status = cids.some(cid => fund.customers[cid].status === 'holding') ? 'holding' : 'exited';
-  // renderPEFund 在客户视图下会备份顶层 status 到 _savedStatus（渲染时临时镜像成客户层值），
-  // DB.save 的 hook 再把顶层还原成 _savedStatus —— 不跟着更新，这里算好的聚合状态
-  // 会在保存时被打回渲染前的旧值（实测：两个批次全退后顶层仍是 holding）。
-  if (fund._savedStatus !== undefined) fund._savedStatus = fund.status;
 }
 
 /**

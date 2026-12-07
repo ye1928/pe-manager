@@ -72,39 +72,69 @@ function renderAttribution() {
     </div>
   `;
 
-  // === 图1：收益来源分布（饼图）===
-  // 环形图几何上画不了负值，所以扇区用盈亏绝对值，正负号放在图例与 tooltip 里，
-  // 不能再用 Math.abs 后连符号一起丢掉——否则亏损的资产和盈利的长得一样。
+  // === 图1：收益来源分布（水平条形图）===
+  // 原为环形图，两个问题：
+  // ① 量级差。基金/股票/期货常差 70~100 倍（如基金 +101.94 万 vs 股票 +1.35 万），
+  //    环形图按面积分扇区，小额类别角度不到 1°，肉眼等于不存在。
+  // ② 环形几何画不了负值，只能拿 |value| 当扇区大小、把符号挪到图例里，
+  //    读者看扇形无法判断这类资产到底是赚还是亏。
+  // 改为水平条形图：线性轴 + 条形末端直接标金额，条形再短也能读到数值。
+  // 类别色沿用原配色（这张图回答「钱从哪来」），涨跌方向由数值文本的红/绿承担。
   const sourceData = [
     { label: '基金', value: totalFundGain, color: cv('--accent') },
     { label: '股票', value: totalStockGain, color: cv('--yellow') },
     { label: '期货', value: totalFuturesGain, color: cv('--purple') },
   ].filter(d => Math.abs(d.value) >= 0.005);
 
+  // 条形末端数值：正数贴右侧、负数贴左侧，颜色按 A 股口径红涨绿跌
+  const barValueLabels = {
+    id: 'barValueLabels',
+    afterDatasetsDraw(chart) {
+      const ctx = chart.ctx;
+      const meta = chart.getDatasetMeta(0);
+      ctx.save();
+      ctx.font = '600 12px ui-sans-serif, system-ui, sans-serif';
+      ctx.textBaseline = 'middle';
+      meta.data.forEach((bar, i) => {
+        const d = sourceData[i];
+        if (!d) return;
+        const txt = `${d.value >= 0 ? '+' : ''}${fmtWan(d.value)}`;
+        ctx.fillStyle = d.value >= 0 ? cv('--red') : cv('--green');
+        ctx.textAlign = d.value >= 0 ? 'left' : 'right';
+        ctx.fillText(txt, bar.x + (d.value >= 0 ? 7 : -7), bar.y);
+      });
+      ctx.restore();
+    }
+  };
+
   attrSourceChart = new Chart(document.getElementById('attribution-source-chart'), {
-    type: 'doughnut',
+    type: 'bar',
     data: {
-      labels: sourceData.map(d => `${d.label} ${d.value >= 0 ? '+' : ''}${fmtWan(d.value)}`),
+      labels: sourceData.map(d => d.label),
       datasets: [{
-        data: sourceData.map(d => Math.abs(d.value)),
-        backgroundColor: sourceData.map(d => d.value >= 0 ? d.color : cv('--green')),
-        borderColor: 'transparent',
+        data: sourceData.map(d => d.value),
+        backgroundColor: sourceData.map(d => d.color),
+        borderRadius: 4,
+        barThickness: 26,
       }]
     },
     options: {
       responsive: true, maintainAspectRatio: false,
+      indexAxis: 'y',
+      // 左右留白给条形末端的数值文本，否则数值会画到画布外
+      layout: { padding: { left: 82, right: 82 } },
       plugins: {
-        legend: { position: 'bottom', labels: { color: cv('--text3'), font: { size: 12 } } },
+        legend: { display: false },
         tooltip: {
-          callbacks: {
-            label: ctx => {
-              const d = sourceData[ctx.dataIndex];
-              return ` ${d.label}: ${d.value >= 0 ? '+' : ''}${fmtWan(d.value)}`;
-            }
-          }
+          callbacks: { label: ctx => `${ctx.raw >= 0 ? '+' : ''}${fmtWan(ctx.raw)}` }
         }
+      },
+      scales: {
+        x: { ticks: { color: cv('--text3'), callback: v => fmtWan(v) }, grid: { color: cv('--border') } },
+        y: { ticks: { color: cv('--text3'), font: { size: 13, weight: '600' } }, grid: { display: false } }
       }
-    }
+    },
+    plugins: [barValueLabels]
   });
 
   // === 图2：盈亏排名（水平条形图）===
@@ -611,7 +641,7 @@ function renderCorrelation() {
       return `<div class="corr-pair-card">
         <div>
           <div class="corr-pair-names" style="color:var(--accent);">${p.fi.name}</div>
-          <div style="font-size:12px;color:var(--text3);margin-top:2px;">${p.fi.status === 'tracking' ? '🔍跟踪' : '🏦持仓'} vs ${p.fj.status === 'tracking' ? '🔍跟踪' : '🏦持仓'} · ${direction}</div>
+          <div style="font-size:12px;color:var(--text3);margin-top:2px;">${getCustomerStatus(p.fi) === 'tracking' ? '🔍跟踪' : '🏦持仓'} vs ${getCustomerStatus(p.fj) === 'tracking' ? '🔍跟踪' : '🏦持仓'} · ${direction}</div>
         </div>
         <div>
           <div class="corr-pair-val" style="color:${Math.abs(p.v) > 0.8 ? 'var(--red)' : 'var(--yellow)'};">${p.v > 0 ? '+' : ''}${p.v.toFixed(3)}</div>
@@ -1229,7 +1259,7 @@ function renderNavFit() {
             <td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${s.color};margin-right:6px;"></span>${s.f.name}</td>
             <td>${(s.f.navHistory || []).length}</td>
             ${fmtPerf(s.perf)}
-            <td><span class="tag-sm" style="background:${s.f.status === 'holding' ? 'var(--accent-soft)' : s.f.status === 'tracking' ? 'var(--yellow-bg)' : 'var(--green-bg)'};color:${s.f.status === 'holding' ? 'var(--accent)' : s.f.status === 'tracking' ? 'var(--yellow)' : 'var(--green)'}">${s.f.status === 'holding' ? '🏦持仓' : s.f.status === 'tracking' ? '🔍跟踪' : '✅退出'}</span></td>
+            <td><span class="tag-sm" style="background:${getCustomerStatus(s.f) === 'holding' ? 'var(--accent-soft)' : getCustomerStatus(s.f) === 'tracking' ? 'var(--yellow-bg)' : 'var(--green-bg)'};color:${getCustomerStatus(s.f) === 'holding' ? 'var(--accent)' : getCustomerStatus(s.f) === 'tracking' ? 'var(--yellow)' : 'var(--green)'}">${getCustomerStatus(s.f) === 'holding' ? '🏦持仓' : getCustomerStatus(s.f) === 'tracking' ? '🔍跟踪' : '✅退出'}</span></td>
           </tr>`).join('')}
         </tbody>
       </table>
@@ -1509,7 +1539,10 @@ function renderPeriodAnalysis() {
     (periodMode === 'year' ? `按年度查看每只基金收益，共 ${periods.length} 个年度` : '自定义区间内的基金收益对比');
 
   // 辅助函数：计算某个基金在某个周期的收益数据（与 calcFund 逻辑一致）
-  function calcFundPeriod(f, period) {
+  function calcFundPeriod(rawF, period) {
+    // 批次与业绩报酬按当前客户账套取。getActiveFunds() 给的是原始对象，
+    // 删除 _saved* 镜像后它的 batches 是顶层字段（旧结构残留），不能直接用来算份额。
+    const f = getFundView(rawF);
     let startDate, endDate, label;
     // 'all' 模式：直接使用 calcFund 的结果，保证与总览口径完全一致
     if (period === '__ALL__') {
@@ -1655,7 +1688,9 @@ function renderPeriodAnalysis() {
 
   // ---- 组合级汇总卡片 ----
   // 基金资产（持仓市值 = 本金+浮动盈亏，仅持有中基金，与总览页完全一致）
-  const fundAssets = allFunds.filter(f => f.status === 'holding').reduce((s, f) => {
+  // 状态按当前客户账套判断：顶层 status 是「任一客户持仓」的聚合位，
+  // 客户视图下直接用它会把这位客户未持仓的基金也算进资产
+  const fundAssets = allFunds.filter(f => getCustomerStatus(f) === 'holding').reduce((s, f) => {
     const r = calcFund(f, currentCustomerId);
     return s + r.totalCost + r.totalFloating;
   }, 0);

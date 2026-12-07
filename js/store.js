@@ -6,33 +6,12 @@ const DB = {
     try { return JSON.parse(localStorage.getItem(key)) || def; } catch { return def; }
   },
   save(key, data) {
-    // 保存 funds_v2 前，自动把 fund 层级的 batches/dividends 同步回当前客户
-    if (key === 'funds_v2' && currentCustomerId && Array.isArray(data)) {
-      data.forEach(f => {
-        const cd = f.customers?.[currentCustomerId];
-        if (cd) {
-          cd.batches = f._savedKeep ? (f.batches || []) : (f.batches || []);
-          // dividends 不再同步到客户账套：分红是基金级事件，只存 fund.dividends 一份，
-          // 各客户在 calcBatch 里按自己的份额分摊。原实现同步到「当前客户」，
-          // 导致同一基金多客户持有时，没被录入分红的那位客户算不到。
-          cd.perfFee = f.perfFee;
-          cd.status = f.status;
-          // 同步后恢复原字段（如果有备份）
-          if (f._savedBatches !== undefined) {
-            f.batches = f._savedBatches;
-            delete f._savedBatches;
-          }
-          if (f._savedStatus !== undefined) {
-            f.status = f._savedStatus;
-            delete f._savedStatus;
-          }
-          if (f._savedPerfFee !== undefined) {
-            f.perfFee = f._savedPerfFee;
-            delete f._savedPerfFee;
-          }
-        }
-      });
-    }
+    // 这里原本有一段「保存 funds_v2 前把 fund.batches/status/perfFee 同步回当前客户」的
+    // 钩子，配着 renderPEFund 的 _saved* 镜像一起工作：渲染时把顶层字段替换成客户层值，
+    // 保存时再把这个值反写进客户账套、然后用备份还原顶层。
+    // 现在渲染改成读 getFundView 的拷贝（不再改 fund 对象），写操作也全部显式落到
+    // fund.customers[cid]（见 currentFundLedger），落盘时 data 里的顶层字段就是真实值，
+    // 不需要任何「反写 + 还原」。把这个钩子删掉，避免它把顶层真值覆盖成某个客户的值。
     // 写入 localStorage。
     // 原实现无异常保护：配额超限时 setItem 抛错，但调用方仍会提示"保存成功"，造成静默丢数据。
     // 这里改为捕获异常 + 明确告警 + 返回布尔值，让调用方能判断是否真的保存成功。
@@ -123,7 +102,7 @@ let currentCustomerId = null;
 // ============================================================
 // 数据迁移：现有 fund.batches/dividends → fund.customers
 // ============================================================
-(function migrateFundCustomers() {
+function migrateFundCustomers() {
   // 如果已有 customers 记录，说明已迁移
   if (!customers || customers.length === 0) {
     // 创建默认客户
@@ -160,7 +139,9 @@ let currentCustomerId = null;
     }
   });
   DB.save('funds_v2', funds);
-})();
+}
+// 保持原来的执行时机（脚本加载即迁移一次）
+migrateFundCustomers();
 
 // ============================================================
 // 数据迁移：部分退出记录反算（P1-1 份额重复扣减 / P1-2 资本利得丢失）
@@ -170,7 +151,7 @@ let currentCustomerId = null;
 //  ② 拆出的退出流水 costNav 被设成 exitNav，资本利得恒为 0 → 盈利部分永久丢失。
 // 新口径要求：amount 恒为原始申购额、costNav 恒为原始成本净值、退出流水不写 exitShares。
 // 下面按旧写法的痕迹反算回原始值，用 fund._exitSchema 标记保证幂等。
-(function migratePartialExitFix() {
+function migratePartialExitFix() {
   const r6 = x => Math.round((Number(x) || 0) * 1e6) / 1e6;
   let touched = 0;
 
@@ -239,7 +220,8 @@ let currentCustomerId = null;
   });
 
   if (touched) DB.save('funds_v2', funds);
-})();
+}
+migratePartialExitFix();
 
 // ============================================================
 // 数据迁移：分红上提到基金级
@@ -249,7 +231,7 @@ let currentCustomerId = null;
 // 同一基金的其他持有人完全算不到。现在分红统一存 fund.dividends 一份，
 // 各客户在 calcBatch 里按自己持有的份额分摊。
 // 这里把散落在各客户账套里的分红合并回基金级（按 id / 日期+每份金额去重），然后清空客户层。
-(function migrateDividendsToFundLevel() {
+function migrateDividendsToFundLevel() {
   let touched = 0;
 
   funds.forEach(f => {
@@ -271,7 +253,8 @@ let currentCustomerId = null;
   });
 
   if (touched) DB.save('funds_v2', funds);
-})();
+}
+migrateDividendsToFundLevel();
 
 // ============================================================
 // DATA EXPORT / IMPORT (选择性导出/导入)
@@ -409,6 +392,16 @@ function doSelectiveImport() {
       calendarEvents = DB.load('calendar_events_v1', []);
       customers = DB.load('customers_v1', []);
 
+      // 导入的备份可能是旧格式（基金/股票/期货没有 customers 账套），
+      // 不在这里补跑迁移，这些记录在任何客户视图下都会被「无账套」过滤掉，
+      // 表现成「导入成功但数据不见了」。四个迁移都是幂等的，对新格式数据无副作用。
+      runAllMigrations();
+      // 迁移会改写 funds/stocks/futures，重新指向最新落盘结果
+      funds = DB.load('funds_v2', []);
+      stocks = DB.load('stocks_v2', []);
+      futures = DB.load('futures_v2', []);
+      customers = DB.load('customers_v1', []);
+
       closeModal('modal-import-select');
       _pendingImportFile = null;
       refreshCurrentPage();
@@ -448,6 +441,54 @@ function getActiveFunds() {
   return funds.filter(f => f.customers?.[currentCustomerId]);
 }
 
+/**
+ * 基金在某个客户视角下的样子：batches/status/perfFee 换成该客户账套里的值。
+ * 返回浅拷贝，**只供读取**；写操作必须显式落到 fund.customers[cid]。
+ *
+ * 替代原实现：以前是在 renderPEFund / renderFundDetailBody 里把 fund 顶层字段
+ * 「就地」替换成客户层值，同时把原值备份进 _savedBatches/_savedStatus/_savedPerfFee，
+ * 再靠 DB.save 的 hook 还原。这套镜像带来三个问题：
+ *   ① 渲染之后 fund 对象处于「顶层字段 = 某个客户的值」的污染态，任何不经过 DB.save
+ *      的读取都会拿到错值；
+ *   ② 列表渲染和详情渲染各备份一次，备份层层覆盖，_savedStatus 会被打回旧值
+ *      （实测：两个批次全退后顶层仍是 holding）；
+ *   ③ 为了让同步结果不被还原覆盖，syncFundCustomerStatus 里还得反向修补 _savedStatus，
+ *      补丁叠补丁。
+ * 改成返回拷贝后，渲染是纯函数，fund 对象任何时刻都持有真实数据。
+ */
+function getFundView(fund, customerId) {
+  if (!fund) return null;
+  const cid = customerId !== undefined ? customerId : currentCustomerId;
+  if (!cid) return fund;
+  const cd = fund.customers?.[cid];
+  if (!cd) return fund;
+  return {
+    ...fund,
+    batches: cd.batches || [],
+    status: cd.status || fund.status,
+    perfFee: cd.perfFee ?? fund.perfFee,
+  };
+}
+
+/**
+ * 当前客户账套的写入口。所有对 batches/status/perfFee 的修改都必须走这里。
+ * 返回 null 表示「没有可写的账套」（全部客户视图，或该基金不属于当前客户）。
+ * @param {object} fund 基金原始对象（不是 getFundView 的拷贝）
+ * @param {{create?: boolean}} opts create=true 时按需建账套（新增批次/首次买入用）
+ */
+function currentFundLedger(fund, opts) {
+  if (!fund || !currentCustomerId) return null;
+  const create = !!(opts && opts.create);
+  fund.customers = fund.customers || {};
+  let cd = fund.customers[currentCustomerId];
+  if (!cd) {
+    if (!create) return null;
+    cd = fund.customers[currentCustomerId] = { status: 'tracking', batches: [], dividends: [] };
+  }
+  cd.batches = cd.batches || [];
+  return cd;
+}
+
 /** 获取当前客户对某只基金的持仓数据（batches, dividends 等） */
 function getCustomerData(fund) {
   if (!currentCustomerId) return fund; // 全部模式：返回 fund 本身，兼容旧字段
@@ -485,7 +526,7 @@ function getActiveStatuses() {
 // 保证金率、备注），客户专属的持仓状态与成交流水放进 customers[客户id]。
 // 股票 clients 里存 { status, trades }；期货多一个 direction —— 同一合约
 // 两个客户一个做多一个做空是合法的，方向不能放在顶层。
-(function migrateStockFuturesCustomers() {
+function migrateStockFuturesCustomers() {
   if (!customers || !customers.length) return;
   const firstCid = customers[0].id;
   let changedS = false, changedF = false;
@@ -509,7 +550,8 @@ function getActiveStatuses() {
   });
   if (changedS) DB.save('stocks_v2', stocks);
   if (changedF) DB.save('futures_v2', futures);
-})();
+}
+migrateStockFuturesCustomers();
 
 /** 股票在某个客户视角下的样子：通用属性不动，status/trades 换成该客户的 */
 function getStockView(stock, customerId) {
@@ -626,6 +668,29 @@ function calcStockView(stock, customerId) {
   return acc;
 }
 
+/** 期货汇总口径的零值。按客户合并、按方向合并共用同一套字段清单 */
+function emptyFuturesAcc() {
+  return { qty: 0, avgCost: 0, avgCostTotal: 0, margin: 0, floatGain: 0, realizedGain: 0, netGain: 0, costAccum: 0, openQty: 0, closeQty: 0 };
+}
+
+/**
+ * 把单个期货计算结果累加进汇总。
+ * 抽成函数是因为「把各个字段逐一相加」这件事原来散在三四处的写法，
+ * 每加一个字段就要记得同步所有地方，漏一个就静默算错。
+ */
+function addFuturesResult(acc, r) {
+  acc.qty += r.qty || 0;
+  acc.margin += r.margin || 0;
+  acc.floatGain += r.floatGain || 0;
+  acc.realizedGain += r.realizedGain || 0;
+  acc.netGain += r.netGain || 0;
+  acc.costAccum += r.costAccum || 0;
+  acc.avgCostTotal += (r.avgCost || 0) * (r.qty || 0); // 按手数加权
+  acc.openQty += r.openQty || 0;
+  acc.closeQty += r.closeQty || 0;
+  return acc;
+}
+
 /**
  * 期货当前视图下的盈亏。
  * 客户视图：单客户流水直接算。
@@ -637,19 +702,45 @@ function calcFuturesView(fut, customerId) {
   if (cid) return calcFutures(getFuturesView(fut, cid));
   const owners = Object.keys(fut.customers || {});
   if (!owners.length) return calcFutures(fut);
-  const acc = { qty: 0, avgCost: 0, avgCostTotal: 0, margin: 0, floatGain: 0, realizedGain: 0, netGain: 0, costAccum: 0 };
-  owners.forEach(o => {
-    const r = calcFutures(getFuturesView(fut, o));
-    acc.qty += r.qty || 0;
-    acc.margin += r.margin || 0;
-    acc.floatGain += r.floatGain || 0;
-    acc.realizedGain += r.realizedGain || 0;
-    acc.netGain += r.netGain || 0;
-    acc.costAccum += r.costAccum || 0;          // 持仓成本额，浮动收益率的分母
-    acc.avgCostTotal += (r.avgCost || 0) * (r.qty || 0); // 按手数加权
-  });
+  const acc = emptyFuturesAcc();
+  owners.forEach(o => addFuturesResult(acc, calcFutures(getFuturesView(fut, o))));
   acc.avgCost = acc.qty > 0 ? acc.avgCostTotal / acc.qty : 0;
   return acc;
+}
+
+/**
+ * 按「方向」拆开的期货视图：多空并存时返回两组，各自带独立的持仓/保证金/浮动。
+ * 全部客户视图下同一合约「A 客户做多、B 客户做空」是合法状态。合并成一个数会失真：
+ * 3 手多 + 2 手空 显示成「5 手」，浮动 +100 与 -200 抵成 -100，方向标签只能写「多空」。
+ * 读者既看不出多空各自多少手，也看不出各自赚亏。
+ * 单客户视图、或全部客户下方向一致时，只返回一组，调用方按普通单行渲染即可。
+ */
+function getFuturesDirGroups(fut, customerId) {
+  const cid = customerId !== undefined ? customerId : currentCustomerId;
+  const pack = (dir, calc) => ({ direction: dir, meta: futuresDirMeta(dir, true), calc });
+
+  if (cid) {
+    const v = getFuturesView(fut, cid);
+    return [pack(v.direction || 'long', calcFutures(v))];
+  }
+  const owners = Object.keys(fut.customers || {});
+  if (!owners.length) return [pack(fut.direction || 'long', calcFutures(fut))];
+
+  const byDir = new Map();
+  owners.forEach(o => {
+    const v = getFuturesView(fut, o);
+    const dir = v.direction || 'long';
+    if (!byDir.has(dir)) byDir.set(dir, emptyFuturesAcc());
+    addFuturesResult(byDir.get(dir), calcFutures(v));
+  });
+  // 固定「多在前、空在后」，否则行序会随客户创建顺序变化，看着像数据在跳
+  const dirs = ['long', 'short'].filter(d => byDir.has(d))
+    .concat([...byDir.keys()].filter(d => d !== 'long' && d !== 'short'));
+  return dirs.map(d => {
+    const c = byDir.get(d);
+    c.avgCost = c.qty > 0 ? c.avgCostTotal / c.qty : 0;
+    return pack(d, c);
+  });
 }
 
 /** 期货方向的展示文案：多 / 空 / 多空混合（多客户方向不一致时） */
@@ -657,4 +748,17 @@ function futuresDirMeta(dir, short) {
   if (dir === 'long') return { label: short ? '多' : '做多', color: 'var(--red)' };
   if (dir === 'short') return { label: short ? '空' : '做空', color: 'var(--green)' };
   return { label: short ? '多空' : '多空混合', color: 'var(--text2)' };
+}
+
+/**
+ * 重跑全部数据迁移。
+ * 用途：导入备份之后必须再跑一遍。备份可能是旧格式（基金/股票/期货没有 customers 账套），
+ * 不迁移的话这些记录在任何客户视图下都会因为「无账套」被过滤掉，用户会以为导入丢了数据。
+ * 四个迁移函数本身都是幂等的（靠 customers 是否存在、_exitSchema 等标记判断），重复跑无副作用。
+ */
+function runAllMigrations() {
+  [migrateFundCustomers, migratePartialExitFix, migrateDividendsToFundLevel, migrateStockFuturesCustomers]
+    .forEach(fn => {
+      try { fn(); } catch (e) { console.error('[migrate] ' + (fn.name || 'step') + ' 失败', e); }
+    });
 }

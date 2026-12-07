@@ -1888,3 +1888,69 @@ input::placeholder, textarea::placeholder { color: var(--text3); opacity: 0.75; 
 @media (min-width: 1440px) {
   .alert-bar-body { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 34px; }
 }
+
+/* ============================================================
+   移动端适配（<= 768px）
+   原来只有总览页几个卡片网格加了断点，页面骨架本身没做：
+   body 是 display:flex 横排 + 侧栏固定 232px，375px 屏上正文只剩约 140px，
+   卡片被压成竖条、汉字逐字换行。这种布局不产生横向滚动条，
+   但内容完全不可读，所以只看 scrollWidth 是查不出来的。
+   这里把骨架改成「侧栏在上、正文在下」，侧栏限高可滚。
+   ============================================================ */
+@media (max-width: 768px) {
+  body {
+    flex-direction: column;
+    height: 100dvh;
+    overflow: hidden;
+  }
+
+  /* 侧栏：横向占满、限高可滚，避免吃掉正文宽度 */
+  .sidebar {
+    width: 100%;
+    height: auto;
+    max-height: 42vh;
+    flex-shrink: 0;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
+    overflow-y: auto;
+  }
+  .sidebar-header { padding: 12px 14px; }
+  .logo-sub { display: none; }
+  .customer-selector { padding: 8px 14px; }
+  .sidebar-footer { display: none; }
+  .nav-item { padding: 9px 14px; }
+  .nav-label { padding: 8px 14px 4px; }
+
+  /* 正文：占满剩余高度并能独立滚动 */
+  .main { flex: 1; min-width: 0; min-height: 0; }
+  .topbar { min-height: auto; padding: 10px 14px; gap: 8px; flex-wrap: wrap; }
+  .topbar-sub, .topbar-date { display: none; }
+  .topbar-right { gap: 6px; }
+  .topbar-right .btn { padding: 6px 9px; font-size: 12px; }
+  .page { padding: 14px 14px 32px; }
+
+  /* 双列/多列网格在窄屏一律单列：再挤下去数字会被折行截断 */
+  .info-grid,
+  .form-grid,
+  .decision-advisor-layout,
+  .decision-analysis-grid,
+  .dash-mid-row,
+  .dash-bottom-row { grid-template-columns: 1fr; }
+
+  .dash-stat-row,
+  .dash-stat-row2,
+  .news-stat-row { grid-template-columns: 1fr 1fr; }
+
+  /* 表格：容器横向滚动，不要撑破页面 */
+  .batch-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+  /* 图表容器在窄屏降低高度，避免一屏只看到半张图 */
+  .chart-container { height: 240px !important; }
+}
+
+/* 更窄（<= 420px）：指标卡两列仍然太挤，退回单列 */
+@media (max-width: 420px) {
+  .dash-stat-row,
+  .dash-stat-row2,
+  .news-stat-row { grid-template-columns: 1fr; }
+}

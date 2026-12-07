@@ -176,7 +176,9 @@ function buildFundReportHtml(fund) {
 }
 
 function exportFundReport(fundId) {
-  const fund = (typeof funds !== 'undefined' ? funds : []).find(f => f.id === fundId);
+  // 报告按「当前客户视角」出：状态/业绩报酬/批次都是账套级字段，
+  // 直接用顶层对象会把别的客户或旧结构的数据写进报告
+  const fund = getFundView((typeof funds !== 'undefined' ? funds : []).find(f => f.id === fundId));
   if (!fund) { alert('未找到该基金'); return; }
   const html = buildFundReportHtml(fund);
   const w = window.open('', '_blank');
@@ -190,7 +192,8 @@ function exportFundReport(fundId) {
 }
 
 function downloadFundReport(fundId) {
-  const fund = (typeof funds !== 'undefined' ? funds : []).find(f => f.id === fundId);
+  const rawFund = (typeof funds !== 'undefined' ? funds : []).find(f => f.id === fundId);
+  const fund = getFundView(rawFund);
   if (!fund) { alert('未找到该基金'); return; }
   const stamp = new Date().toISOString().slice(0, 10);
   const blob = new Blob([buildFundReportHtml(fund)], { type: 'text/html;charset=utf-8' });

@@ -9,6 +9,9 @@
  * rfRate: 无风险利率（年化，默认 0.03）
  */
 function calcPerformance(fund, startDate = null, endDate = null, benchmarkNavs = null) {
+  // 批次要按当前客户的账套取（分红收益率的分母是「自己持有的份额」）。
+  // 在这里统一换成 view 拷贝，6 个调用点不必各自记得传客户视角。
+  fund = getFundView(fund);
   const rfRate = parseFloat(localStorage.getItem('perf_rf_rate')) || 0.03;
   let navs = (fund.navHistory || []).slice().sort((a, b) => a.date.localeCompare(b.date));
   if (navs.length < 2) return null;
@@ -717,9 +720,9 @@ function generateNavFitAnalysis(selFundStats, benchFund) {
       ${_exRating ? `<br><span style="display:inline-block;margin-top:6px;padding:2px 7px;border-radius:4px;font-size:12px;font-weight:700;color:#fff;background:${_rCol[_exRating]};">超额能力(${_exLabel}):${_exRating}</span>` : ''}
     </div>`);
     
-    // ③ 持有建议（根据基金状态）
+    // 持有建议要看「这个客户」的状态，不能读基金顶层 status（那是多客户聚合位）
     let _hSug = "";
-    const _fSt = s.f.status || "holding";
+    const _fSt = getCustomerStatus(s.f) || "holding";
     if (_fSt === "holding") {
       if (sharpe != null && sharpe > 1 && annRet > 0.10 && maxDD > -0.15) _hSug = "建议继续持有，业绩优秀、风险可控。";
       else if (annRet < 0 || (sharpe != null && sharpe < 0)) _hSug = "建议审慎评估，当前亏损或风险补偿不足。";

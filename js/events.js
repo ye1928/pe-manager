@@ -14,7 +14,10 @@ document.addEventListener('blur', function(e) {
   const fund = funds.find(f => f.id === currentDetailFundId);
   if (!fund) return;
 
-  const batch = (fund.batches || []).find(b => b.id === batchId);
+  // 批次存在客户账套里：fund.batches 是顶层字段（旧结构/无账套时才是数据本体），
+  // 有客户账套时它不是这个客户的批次
+  const view = getFundView(fund);
+  const batch = (view.batches || []).find(b => b.id === batchId);
   if (!batch) return;
 
   // 获取编辑后的值
@@ -235,17 +238,21 @@ document.addEventListener('click', function(e) {
       case 'to-holding':
         if (!requireCustomer('修改持仓状态')) break;
         const f1 = funds.find(f => f.id === fundId);
-        if (f1) { f1.status = 'holding'; DB.save('funds_v2', funds); closeDetail(); renderPEFund(); }
+        // 状态是账套级字段：写当前客户账套，同时更新顶层（全部客户视图读顶层聚合位）。
+        // 原来只写顶层、靠 DB.save 的反写钩子同步到账套，那个钩子已随 _saved* 机制移除。
+        const l1 = currentFundLedger(f1);
+        if (l1) { l1.status = 'holding'; f1.status = 'holding'; DB.save('funds_v2', funds); closeDetail(); renderPEFund(); }
         break;
       case 'to-exited':
         // 标记退出：需要填写退出净值，不能只改状态
         if (!requireCustomer('标记退出')) break;
         const f2 = funds.find(f => f.id === fundId);
         if (f2) {
-          const activeBatches = (f2.batches || []).filter(b => !b.exitNav && b.note !== '跟踪');
+          const activeBatches = (getFundView(f2).batches || []).filter(b => !b.exitNav && b.note !== '跟踪');
           if (activeBatches.length === 0) {
             // 所有批次都已退出
-            f2.status = 'exited';
+            const l2 = currentFundLedger(f2);
+            if (l2) { l2.status = 'exited'; f2.status = 'exited'; }
             DB.save('funds_v2', funds);
             closeDetail();
             renderPEFund();

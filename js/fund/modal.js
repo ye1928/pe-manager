@@ -31,13 +31,15 @@ function openAddFund() {
 function openEditFund(fundId) {
   const fund = funds.find(f => f.id === fundId);
   if (!fund) return;
+  // 业绩报酬与状态是账套级字段：客户视图下要显示这个客户账套的值，不是 fund 顶层
+  const view = getFundView(fund);
   editingFundId = fundId;
   document.getElementById('modal-fund-title').textContent = '编辑基金';
   document.getElementById('fund-name').value = fund.name || '';
   document.getElementById('fund-company').value = fund.company || '';
   document.getElementById('fund-strategy').value = fund.strategy || '股票多头';
-  document.getElementById('fund-perf-fee').value = fund.perfFee || '';
-  document.getElementById('fund-status').value = fund.status || 'holding';
+  document.getElementById('fund-perf-fee').value = view.perfFee ?? '';
+  document.getElementById('fund-status').value = view.status || 'holding';
   document.getElementById('fund-note').value = fund.note || '';
   document.getElementById('fund-owner-group').style.display = 'none';
   openModal('modal-fund');
@@ -50,15 +52,31 @@ function saveFund() {
   if (editingFundId) {
     const idx = funds.findIndex(f => f.id === editingFundId);
     if (idx >= 0) {
-      funds[idx] = {
-        ...funds[idx],
+      const nextPerfFee = parseFloat(document.getElementById('fund-perf-fee').value) || 0;
+      const nextStatus = document.getElementById('fund-status').value;
+      const old = funds[idx];
+      const nextFund = {
+        ...old,
         name,
         company: document.getElementById('fund-company').value.trim(),
         strategy: document.getElementById('fund-strategy').value,
-        perfFee: parseFloat(document.getElementById('fund-perf-fee').value) || 0,
-        status: document.getElementById('fund-status').value,
         note: document.getElementById('fund-note').value.trim(),
       };
+      // 业绩报酬和状态是账套级字段：
+      // 有客户账套时只写当前客户账套，顶层保持原样 —— 顶层在「全部客户视图」里是聚合位，
+      // 把某一个客户的值写上去会让其他客户的读取跟着变（实测：c1 改成 25% 后
+      // 全部客户视图的业绩报酬也变成 25%）。
+      // 只有完全没有账套的旧数据才写顶层，因为那时没有账套层可写。
+      // 名称/公司/策略是基金级共用字段，写顶层即可。
+      const ledger = currentFundLedger(old);
+      if (ledger) {
+        ledger.perfFee = nextPerfFee;
+        ledger.status = nextStatus;
+      } else if (!old.customers || Object.keys(old.customers).length === 0) {
+        nextFund.perfFee = nextPerfFee;
+        nextFund.status = nextStatus;
+      }
+      funds[idx] = nextFund;
     }
   } else {
     const status = document.getElementById('fund-status').value;
@@ -129,7 +147,9 @@ function openExitBatch(fundId, batchId) {
   currentExitBatchId = batchId;
   currentExitAllBatches = false;
   const fund = funds.find(f => f.id === fundId);
-  const batch = fund?.batches?.find(b => b.id === batchId);
+  // 批次要从「当前客户视角」里找：fund.batches 是顶层字段（旧结构/无账套的兜底），
+  // 有客户账套时它不是这个客户的数据
+  const batch = getFundView(fund)?.batches?.find(b => b.id === batchId);
   if (!batch) return;
 
   const totalShares = Number(batch.amount) / Number(batch.costNav);
@@ -151,7 +171,7 @@ function openExitAllBatches(fundId) {
   const fund = funds.find(f => f.id === fundId);
   if (!fund) return;
 
-  const activeBatches = (fund.batches || []).filter(b => !b.exitNav && b.note !== '跟踪');
+  const activeBatches = (getFundView(fund).batches || []).filter(b => !b.exitNav && b.note !== '跟踪');
   if (activeBatches.length === 0) {
     alert('没有需要退出的实际持仓批次（跟踪记录除外）');
     return;
@@ -190,8 +210,12 @@ function openExitAllBatches(fundId) {
 }
 
 function updateExitPreview() {
-  const fund = funds.find(f => f.id === currentExitBatchFundId);
-  if (!fund || !currentExitBatchFundId) return;
+  const rawFund = funds.find(f => f.id === currentExitBatchFundId);
+  if (!rawFund || !currentExitBatchFundId) return;
+  // 整个预览都按「当前客户视角」算：批量/单批次的份额、业绩报酬率、分红都要取客户账套。
+  // 让局部变量 fund 直接指向 view 拷贝，函数体内原有的 fund.xxx 读法全部自动正确，
+  // 只有确实要写的场合才需要另外拿 ledger。
+  const fund = getFundView(rawFund);
 
   const exitNav = parseFloat(document.getElementById('exit-batch-nav').value);
   if (isNaN(exitNav) || exitNav <= 0) {
@@ -244,7 +268,9 @@ function updateExitPreview() {
   }
 
   // 单个批次退出预览
-  const batch = fund?.batches?.find(b => b.id === currentExitBatchId);
+  // 用 (fund.batches || []) 兜底：迁移过来的基金顶层可能已经没有 batches 字段，
+  // getFundView 在「该基金没有此客户账套」时原样返回 fund，不能假设数组一定存在
+  const batch = (fund.batches || []).find(b => b.id === currentExitBatchId);
   if (!batch) return;
 
   const origShares = Number(batch.amount) / Number(batch.costNav);
@@ -308,6 +334,8 @@ function saveExitBatch() {
   if (!requireCustomer('登记批次退出')) return;
   const fund = funds.find(f => f.id === currentExitBatchFundId);
   if (!fund) return;
+  const ledger = currentFundLedger(fund);
+  if (!ledger) return;
 
   const exitDate = document.getElementById('exit-batch-date').value;
   const exitNav = parseFloat(document.getElementById('exit-batch-nav').value);
@@ -317,7 +345,7 @@ function saveExitBatch() {
 
   if (currentExitAllBatches) {
     // 批量退出所有未退出批次
-    const activeBatches = (fund.batches || []).filter(b => !b.exitNav && b.note !== '跟踪');
+    const activeBatches = ledger.batches.filter(b => !b.exitNav && b.note !== '跟踪');
     if (activeBatches.length === 0) {
       alert('没有需要退出的批次');
       return;
@@ -339,7 +367,7 @@ function saveExitBatch() {
     alert(`已成功退出 ${activeBatches.length} 个批次！\n退出日期：${exitDate}\n退出净值：${exitNav}`);
   } else {
     // 单个批次退出
-    const batch = fund?.batches?.find(b => b.id === currentExitBatchId);
+    const batch = ledger.batches.find(b => b.id === currentExitBatchId);
     if (!batch) return;
 
     const exitSharesInput = document.getElementById('exit-batch-shares').value;
@@ -368,7 +396,7 @@ function saveExitBatch() {
       // 这样 exitCapitalGain = (exitNav - origCostNav) × 退出份额 才有得算；
       // 原实现 costNav = exitNav，资本利得恒为 0，盈利部分永久丢失。
       // 这条流水不写 exitShares：它自身的 amount/costNav 已经等于退出份额。
-      fund.batches.push({
+      ledger.batches.push({
         id: uuid(),
         date: batch.date,
         amount: exitShares * origCostNav,
@@ -456,7 +484,12 @@ function deleteBatch(fundId, batchId) {
   if (!requireCustomer('删除申购批次')) return;
   const fund = funds.find(f => f.id === fundId);
   if (!fund || !confirm('确定删除该申购批次？')) return;
-  fund.batches = (fund.batches || []).filter(b => b.id !== batchId);
+  const ledger = currentFundLedger(fund);
+  if (!ledger) return;
+  // 就地替换数组内容而不是 ledger.batches = filter(...)：账套数组可能在别处被持有引用，
+  // 整体赋值会断开引用，那些地方读到的是过期数组
+  const kept = ledger.batches.filter(b => b.id !== batchId);
+  ledger.batches.splice(0, ledger.batches.length, ...kept);
   DB.save('funds_v2', funds);
   if (currentDetailFundId) renderDetailBody(fund);
   renderPEFund();
@@ -466,7 +499,9 @@ function restoreBatch(fundId, batchId) {
   if (!requireCustomer('恢复批次')) return;
   const fund = funds.find(f => f.id === fundId);
   if (!fund) return;
-  const batch = (fund.batches || []).find(b => b.id === batchId);
+  const ledger = currentFundLedger(fund);
+  if (!ledger) return;
+  const batch = ledger.batches.find(b => b.id === batchId);
   if (!batch) return;
   if (!confirm(`确定恢复该批次？\n\n将撤销退出日期（${batch.exitDate}）和退出净值（${batch.exitNav}），恢复为持仓状态。`)) return;
   batch.exitDate = null;
@@ -474,13 +509,14 @@ function restoreBatch(fundId, batchId) {
   batch.exitShares = null;
   // 如果是从部分退出恢复，把退出份额加回到本金
   if (batch.partialExitFrom) {
-    const origBatch = (fund.batches || []).find(b => b.id === batch.partialExitFrom);
+    const origBatch = ledger.batches.find(b => b.id === batch.partialExitFrom);
     if (origBatch) {
       origBatch.amount += Number(batch.amount);
       origBatch.exitShares = null;
       origBatch.exitDate = null;
       origBatch.exitNav = null;
-      fund.batches = fund.batches.filter(b => b.id !== batch.id);
+      const kept = ledger.batches.filter(b => b.id !== batch.id);
+      ledger.batches.splice(0, ledger.batches.length, ...kept);
     }
   }
   // 恢复后同步状态：任意批次未退出即回到持仓
@@ -902,14 +938,16 @@ function updateDivPreview() {
     return;
   }
   const fund = funds.find(f => f.id === currentDivFundId);
-  if (!fund || !fund.batches || fund.batches.length === 0) {
+  // 预览按「当前客户名下的批次份额」算：分红是基金级事件，但分到谁头上取决于谁持有
+  const view = getFundView(fund);
+  if (!view || !view.batches || view.batches.length === 0) {
     document.getElementById('div-preview').style.display = 'none';
     return;
   }
 
   let html = '';
   let grandTotal = 0;
-  fund.batches.forEach(b => {
+  view.batches.forEach(b => {
     // 计算剩余份额（与 calcBatch 逻辑一致）
     const origShares = Number(b.amount) / Number(b.costNav);
     const exitShares = Number(b.exitShares) || 0;
@@ -955,9 +993,11 @@ function renderBatchNavList() {
   const list = document.getElementById('batch-nav-list');
   if (!list) return;
 
+  // 客户视图下只该看到这个客户的基金，状态也按他的账套判断
+  const source = currentCustomerId ? getActiveFunds() : funds;
   const filtered = batchNavCurrentTab === 'all'
-    ? funds
-    : funds.filter(f => f.status === batchNavCurrentTab);
+    ? source
+    : source.filter(f => getCustomerStatus(f) === batchNavCurrentTab);
 
   if (filtered.length === 0) {
     list.innerHTML = '<div style="text-align:center;padding:20px;color:var(--text3);font-size:12px;">该分类下暂无基金</div>';
@@ -972,7 +1012,7 @@ function renderBatchNavList() {
     const lastCum = lastNav && lastNav.cumNav != null ? lastNav.cumNav : lastUnit;
     const displayUnit = lastUnit != null ? lastUnit.toFixed(4) : '--';
     const displayCum = lastCum != null ? lastCum.toFixed(4) : '--';
-    const checked = f.status === 'holding' ? 'checked' : '';
+    const checked = getCustomerStatus(f) === 'holding' ? 'checked' : '';
     return `<div style="padding:6px 10px;border-bottom:1px solid var(--border);font-size:12px;">
       <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
         <input type="checkbox" class="batch-nav-cb" data-fund-id="${f.id}" ${checked}>

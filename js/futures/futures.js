@@ -76,18 +76,25 @@ function renderFuturesList() {
       const dirMeta = futuresDirMeta(f.direction, true);
       const dirLabel = dirMeta.label;
       const dirColor = dirMeta.color;
-      return `<div class="card" style="cursor:pointer;" onclick="openFuturesDetail('${f.id}')">
-        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
-          <div>
-            <div style="font-weight:700;font-size:14px;">${f.name}</div>
-            <div style="font-size:12px;color:var(--text3);margin-top:2px;">${f.code} · ×${f.multiplier || 1} · <span style="color:${dirColor};font-weight:600;">${dirLabel}</span></div>
-          </div>
-          <div style="text-align:right;">
-            <div style="font-size:12px;font-weight:600;">¥${fmt(f.price || 0, 2)}</div>
-            <div style="font-size:12px;color:var(--text3);">保证金率 ${f.marginRate || 10}%</div>
-          </div>
-        </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px;">
+      /* 全部客户视图下同一合约可能一多一空。合并成一行会出现「3 手多 + 2 手空 = 5 手」、
+         多空浮动互相抵销、方向只能写「多空」——三个数字全部失真。
+         拆成每个方向一行，手数/保证金/浮动各算各的。单方向时仍走原来的三格布局。 */
+      const dirGroups = getFuturesDirGroups(f);
+      const isMixed = dirGroups.length > 1;
+      const metricsHtml = isMixed
+        ? `<div style="margin-bottom:8px;">
+            <div style="display:grid;grid-template-columns:30px 1fr 1fr 1fr;gap:6px;font-size:11px;color:var(--text3);padding:0 4px 4px;">
+              <span></span><span>持仓</span><span>保证金</span><span style="text-align:right;">浮动</span>
+            </div>` +
+          dirGroups.map(g => `
+            <div style="display:grid;grid-template-columns:30px 1fr 1fr 1fr;gap:6px;align-items:center;padding:6px 4px;background:var(--bg3);border-radius:6px;margin-bottom:4px;">
+              <span style="font-size:12px;font-weight:700;color:${g.meta.color};">${g.meta.label}</span>
+              <span style="font-size:12px;font-weight:600;">${g.calc.qty}手</span>
+              <span style="font-size:12px;">${fmtYuan(g.calc.margin)}</span>
+              <span style="font-size:12px;font-weight:600;text-align:right;" class="${pnlClass(g.calc.floatGain)}">${g.calc.floatGain >= 0 ? '+' : ''}${fmtYuan(g.calc.floatGain)}</span>
+            </div>`).join('') +
+          `</div>`
+        : `<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:8px;">
           <div style="text-align:center;padding:6px;background:var(--bg3);border-radius:6px;">
             <div style="font-size:11px;color:var(--text3);">持仓</div>
             <div style="font-size:13px;font-weight:600;">${calc.qty}手</div>
@@ -101,7 +108,19 @@ function renderFuturesList() {
             <div style="font-size:13px;font-weight:600;" class="${pnlClass(calc.floatGain)}">${calc.floatGain >= 0 ? '+' : ''}${fmtYuan(calc.floatGain)}</div>
           </div>
         </div>
-        ${calc.qty > 0 ? `<div style="font-size:12px;color:${calc.floatGain >= 0 ? 'var(--red)' : 'var(--green)'};">开仓均价 ¥${fmt(calc.avgCost, 2)}</div>` : ''}
+        ${calc.qty > 0 ? `<div style="font-size:12px;color:${calc.floatGain >= 0 ? 'var(--red)' : 'var(--green)'};">开仓均价 ¥${fmt(calc.avgCost, 2)}</div>` : ''}`;
+      return `<div class="card" style="cursor:pointer;" onclick="openFuturesDetail('${f.id}')">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
+          <div>
+            <div style="font-weight:700;font-size:14px;">${f.name}</div>
+            <div style="font-size:12px;color:var(--text3);margin-top:2px;">${f.code} · ×${f.multiplier || 1} · <span style="color:${dirColor};font-weight:600;">${dirLabel}</span></div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:12px;font-weight:600;">¥${fmt(f.price || 0, 2)}</div>
+            <div style="font-size:12px;color:var(--text3);">保证金率 ${f.marginRate || 10}%</div>
+          </div>
+        </div>
+        ${metricsHtml}
         <div style="display:flex;gap:6px;margin-top:8px;">
           <button class="btn btn-success btn-sm" style="flex:1;" data-action="futures-open" data-futures-id="${f.id}">开仓</button>
           <button class="btn btn-secondary btn-sm" style="flex:1;" data-action="futures-close" data-futures-id="${f.id}" ${calc.qty <= 0 ? 'disabled' : ''}>平仓</button>
