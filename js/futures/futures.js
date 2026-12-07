@@ -221,8 +221,32 @@ function saveFutures() {
 
 function deleteFutures(futuresId) {
   const f = futures.find(x => x.id === futuresId);
-  if (!f || !confirm(`确定删除合约"${f.name}"？所有成交记录将一并删除。`)) return;
-  futures = futures.filter(x => x.id !== futuresId);
+  if (!f) return;
+  const accounts = f.customers || {};
+  const owners = Object.keys(accounts);
+
+  if (currentCustomerId) {
+    // 同 deleteStock：客户视图下只能操作自己的账套，不属于当前客户就拒绝，
+    // 不能落到整条删除把别人的成交记录一起清掉。
+    if (!accounts[currentCustomerId]) {
+      alert(`当前客户没有"${f.name}"的账套，无法在此视图删除。\n请切到持有它的客户，或切到「全部客户」视图操作。`);
+      return;
+    }
+    const others = owners.filter(cid => cid !== currentCustomerId);
+    const tip = others.length
+      ? `确定将合约"${f.name}"从当前客户账套中移除？\n该合约还属于 ${others.map(customerNameById).join('、')}，他们的成交记录会保留。`
+      : `确定删除合约"${f.name}"？\n这是它最后一个客户账套，全部成交记录将被彻底删除。`;
+    if (!confirm(tip)) return;
+    delete accounts[currentCustomerId];
+    if (others.length === 0) futures = futures.filter(x => x.id !== futuresId);
+  } else {
+    const tip = owners.length
+      ? `确定删除合约"${f.name}"？\n将从 ${owners.length} 个客户账套（${owners.map(customerNameById).join('、')}）中一并删除，不可撤销。`
+      : `确定删除合约"${f.name}"？所有成交记录将一并删除。`;
+    if (!confirm(tip)) return;
+    futures = futures.filter(x => x.id !== futuresId);
+  }
+
   DB.save('futures_v2', futures);
   renderFuturesList();
 }

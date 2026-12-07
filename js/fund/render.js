@@ -31,11 +31,10 @@ function renderPEFund() {
       const cd = f.customers?.[currentCustomerId];
       if (cd) {
         f._savedBatches = f.batches;
-        f._savedDividends = f.dividends;
         f._savedStatus = f.status;
         f._savedPerfFee = f.perfFee;
         f.batches = cd.batches || [];
-        f.dividends = cd.dividends || [];
+        // dividends 不参与切换：它是基金级数据，所有客户共用一份
         f.status = cd.status || f.status;
         f.perfFee = cd.perfFee ?? f.perfFee;
       }
@@ -415,11 +414,10 @@ function renderFundDetailBody(fund) {
     const cd = fund.customers?.[currentCustomerId];
     if (cd) {
       fund._savedBatches = fund.batches;
-      fund._savedDividends = fund.dividends;
       fund._savedStatus = fund.status;
       fund._savedPerfFee = fund.perfFee;
       fund.batches = cd.batches || [];
-      fund.dividends = cd.dividends || [];
+      // dividends 是基金级数据，不随客户切换
       fund.status = cd.status || fund.status;
       fund.perfFee = cd.perfFee ?? fund.perfFee;
     }

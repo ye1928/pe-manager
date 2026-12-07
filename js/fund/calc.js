@@ -818,20 +818,24 @@ function calcBatch(batch, latestNav, dividends, perfFeeRate = 0) {
   // 浮动盈亏 = (当前净值 - 成本净值) × 剩余份额（只有未退出批次才算浮动）
   const floatingGain = isExited ? 0 : (evalNav - costNav) * shares;
 
-  // 分红收益 = 仅统计申购日期之后发生的分红
+  // 分红收益 = 仅统计申购日期之后发生的分红。
+  // 基数统一为「本流水实际持有的份额」remainingShares：
+  //  - 未退出批次：原始份额 - 累计已退出份额
+  //  - 拆出的退出流水：该流水只承载退出那部分（amount 按原始成本计、不写 exitShares）
+  //  - 全额退出批次：原始份额（此前无部分退出时）；有部分退出时只算剩下的那部分
+  // 原实现退出一律用 origShares，在「先部分退出、后全额退出」时会把已退出的份额再算一遍分红。
   const batchDate = batch.date || '1900-01-01';
   let divGain = 0;
   (dividends || []).forEach(div => {
     if (div.date >= batchDate) {
-      // 已退出：用原始份额计算历史分红（分红在退出前发生）
-      // 未退出：用剩余份额计算
-      const shares = isExited ? origShares : remainingShares;
-      divGain += Number(div.perShare) * shares;
+      divGain += Number(div.perShare) * remainingShares;
     }
   });
 
-  // 退出时资本利得（用于计算已实现盈亏和业绩报酬）
-  const exitCapitalGain = isExited ? (evalNav - costNav) * origShares : 0;
+  // 退出时资本利得（用于计算已实现盈亏和业绩报酬）。
+  // 同样按 remainingShares：这条流水只结算它自己持有的份额，
+  // 已部分退出的份额由拆出的退出流水各自结算，否则会重复计提。
+  const exitCapitalGain = isExited ? (evalNav - costNav) * remainingShares : 0;
 
   // 已实现盈亏 = 退出时资本利得 + 分红（退出才计入；未退出只有分红）
   const realizedGain = isExited ? exitCapitalGain + divGain : divGain;
@@ -891,7 +895,10 @@ function calcFund(fund, customerId) {
 
   accounts.forEach(cd => {
     const batches = cd.batches || [];
-    const dividends = cd.dividends || [];
+    // 分红是基金级事件，只存一份（fund.dividends），各账套按自己的份额在 calcBatch 里分摊。
+    // 原实现读 cd.dividends：分红经 DB.save 的同步 hook 落到「录入时那个客户」的账套，
+    // 同一基金多客户持有时，其他客户完全算不到这笔分红。
+    const dividends = fund.dividends || [];
     const perfFeeRate = (Number(cd.perfFee ?? fund.perfFee) || 0) / 100;
     batches.forEach(b => {
       const r = calcBatch(b, latestNav, dividends, perfFeeRate);

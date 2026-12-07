@@ -12,17 +12,15 @@ const DB = {
         const cd = f.customers?.[currentCustomerId];
         if (cd) {
           cd.batches = f._savedKeep ? (f.batches || []) : (f.batches || []);
-          cd.dividends = f.dividends || [];
+          // dividends 不再同步到客户账套：分红是基金级事件，只存 fund.dividends 一份，
+          // 各客户在 calcBatch 里按自己的份额分摊。原实现同步到「当前客户」，
+          // 导致同一基金多客户持有时，没被录入分红的那位客户算不到。
           cd.perfFee = f.perfFee;
           cd.status = f.status;
           // 同步后恢复原字段（如果有备份）
           if (f._savedBatches !== undefined) {
             f.batches = f._savedBatches;
             delete f._savedBatches;
-          }
-          if (f._savedDividends !== undefined) {
-            f.dividends = f._savedDividends;
-            delete f._savedDividends;
           }
           if (f._savedStatus !== undefined) {
             f.status = f._savedStatus;
@@ -162,6 +160,117 @@ let currentCustomerId = null;
     }
   });
   DB.save('funds_v2', funds);
+})();
+
+// ============================================================
+// 数据迁移：部分退出记录反算（P1-1 份额重复扣减 / P1-2 资本利得丢失）
+// ============================================================
+// 旧实现往数据里写了两处错：
+//  ① 原批次 amount 被改成「剩余份额本金」，calcBatch 再减一次 exitShares → 份额被扣两次；
+//  ② 拆出的退出流水 costNav 被设成 exitNav，资本利得恒为 0 → 盈利部分永久丢失。
+// 新口径要求：amount 恒为原始申购额、costNav 恒为原始成本净值、退出流水不写 exitShares。
+// 下面按旧写法的痕迹反算回原始值，用 fund._exitSchema 标记保证幂等。
+(function migratePartialExitFix() {
+  const r6 = x => Math.round((Number(x) || 0) * 1e6) / 1e6;
+  let touched = 0;
+
+  // 批次可能放在基金顶层，也可能在该基金的某个客户账套里（新结构就是后者），
+  // 必须逐账套修。只读 f.batches 的话，新结构基金的顶层为空 → 什么都没改却已打了
+  // _exitSchema=2 标记，数据永远没机会再修。
+  const fixList = (batches) => {
+    if (!Array.isArray(batches) || !batches.length) return false;
+    const byId = {};
+    batches.forEach(b => { if (b.id) byId[b.id] = b; });
+    let changed = false;
+
+    // 「原批次 amount 曾被减过」只凭 exitShares 判断不出来：新口径同样是
+    // amount 为原始值 + exitShares 累计，两者形态一致。能依赖的伴生痕迹是
+    // 旧逻辑一定会生成一条 costNav 被写成 exitNav、且自带 exitShares 的退出流水。
+    // 只有找到这条流水，才认定原批次的 amount 被减过并回补。
+    const legacyParents = new Set();
+    batches.forEach(b => {
+      if (!b.partialExitFrom) return;
+      if (b.exitShares != null || Number(b.costNav) === Number(b.exitNav)) legacyParents.add(b.partialExitFrom);
+    });
+
+    batches.forEach(b => {
+      const exitShares = Number(b.exitShares) || 0;
+
+      // ① 原批次（非退出流水）：amount 曾被减去 exitShares × costNav，补回
+      if (exitShares > 0 && !b.partialExitFrom && legacyParents.has(b.id)) {
+        const costNav = Number(b.costNav) || 1;
+        b.amount = r6((Number(b.amount) || 0) + exitShares * costNav);
+        changed = true;
+      }
+
+      // ② 退出流水：costNav 曾被写成 exitNav，恢复为原批次的原始成本净值并重算本金
+      if (b.partialExitFrom) {
+        const isLegacy = b.exitShares != null
+          || Number(b.costNav) === Number(b.exitNav);
+        if (isLegacy) {
+          const parent = byId[b.partialExitFrom];
+          const origCostNav = parent ? (Number(parent.costNav) || 1) : (Number(b.costNav) || 1);
+          const sh = Number(b.exitShares) || r6((Number(b.amount) || 0) / (Number(b.costNav) || 1));
+          b.amount = r6(sh * origCostNav);
+          b.costNav = origCostNav;
+          delete b.exitShares;
+          changed = true;
+        }
+      }
+    });
+    return changed;
+  };
+
+  funds.forEach(f => {
+    if (Number(f._exitSchema) >= 2) return;
+    // 顶层与客户层可能指向同一个数组（客户视图的 _saved 镜像），按引用去重避免重复加
+    const seen = new Set();
+    const run = (list) => {
+      if (!Array.isArray(list) || seen.has(list)) return false;
+      seen.add(list);
+      return fixList(list);
+    };
+
+    let changed = run(f.batches);
+    Object.values(f.customers || {}).forEach(cd => { if (run(cd.batches)) changed = true; });
+
+    f._exitSchema = 2;
+    if (changed) touched++;
+  });
+
+  if (touched) DB.save('funds_v2', funds);
+})();
+
+// ============================================================
+// 数据迁移：分红上提到基金级
+// ============================================================
+// 旧实现中 saveDividend 写 fund.dividends，而 DB.save 的同步 hook 会把它复制到
+// 「当前客户」账套，calcFund 又读 cd.dividends —— 结果分红只属于录入它的那位客户，
+// 同一基金的其他持有人完全算不到。现在分红统一存 fund.dividends 一份，
+// 各客户在 calcBatch 里按自己持有的份额分摊。
+// 这里把散落在各客户账套里的分红合并回基金级（按 id / 日期+每份金额去重），然后清空客户层。
+(function migrateDividendsToFundLevel() {
+  let touched = 0;
+
+  funds.forEach(f => {
+    const top = Array.isArray(f.dividends) ? f.dividends.slice() : [];
+    const keyOf = d => d.id || `${d.date}|${d.perShare}`;
+    const seen = new Set(top.map(keyOf));
+    let changed = !Array.isArray(f.dividends);
+
+    Object.values(f.customers || {}).forEach(cd => {
+      const list = Array.isArray(cd.dividends) ? cd.dividends : [];
+      list.forEach(d => {
+        const k = keyOf(d);
+        if (!seen.has(k)) { seen.add(k); top.push(d); changed = true; }
+      });
+      if (list.length) { cd.dividends = []; changed = true; }
+    });
+
+    if (changed) { f.dividends = top; touched++; }
+  });
+
+  if (touched) DB.save('funds_v2', funds);
 })();
 
 // ============================================================

@@ -358,25 +358,25 @@ function saveExitBatch() {
     const isPartial = exitSharesInput && exitShares > 0 && exitShares < currentShares;
 
     if (isPartial) {
-      // 部分退出：拆分批次
-      const remainingShares = currentShares - exitShares;
-      const remainingAmount = remainingShares * Number(batch.costNav);
+      // 部分退出：原批次只「累加已退出份额」，amount 始终保持原始申购额不变。
+      // 原实现同时把 amount 改成剩余份额本金，而 calcBatch 又按 amount/costNav 重算原始份额、
+      // 再减一次 exitShares —— 份额被扣两次（50 万份退 20 万，剩 10 万而应剩 30 万）。
+      const origCostNav = Number(batch.costNav) || 1;
+      batch.exitShares = prevExitShares + exitShares;  // 累加历史已退出份额
 
-      // 更新原批次为剩余份额
-      batch.amount = remainingAmount;
-      batch.exitShares = prevExitShares + exitShares;  // 累加历史退出份额
-
-      // 创建新批次记录退出的份额
+      // 退出的份额拆成一条独立流水：本金按「原始成本净值」计，costNav 也保留原始成本。
+      // 这样 exitCapitalGain = (exitNav - origCostNav) × 退出份额 才有得算；
+      // 原实现 costNav = exitNav，资本利得恒为 0，盈利部分永久丢失。
+      // 这条流水不写 exitShares：它自身的 amount/costNav 已经等于退出份额。
       fund.batches.push({
         id: uuid(),
         date: batch.date,
-        amount: exitShares * Number(batch.costNav),  // 退出的本金（原始份额×成本净值）
-        costNav: exitNav,                             // 退出净值作为成本，这样资本利得 = 0
+        amount: exitShares * origCostNav,
+        costNav: origCostNav,
         note: batch.note,
         exitDate: exitDate,
         exitNav: exitNav,
         partialExitFrom: currentExitBatchId,
-        exitShares: exitShares
       });
     } else {
       // 全部退出

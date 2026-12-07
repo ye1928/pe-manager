@@ -193,8 +193,36 @@ function saveStock() {
 
 function deleteStock(stockId) {
   const s = stocks.find(x => x.id === stockId);
-  if (!s || !confirm(`确定删除股票"${s.name}"？所有交易记录将一并删除。`)) return;
-  stocks = stocks.filter(x => x.id !== stockId);
+  if (!s) return;
+  const accounts = s.customers || {};
+  const owners = Object.keys(accounts);
+
+  if (currentCustomerId) {
+    // 客户视图下只能操作本客户的账套。若这只股票不属于当前客户（正常列表已过滤，
+    // 但详情页/外部调用仍可能触达），绝不能落到下面的「整条删除」分支把别人的数据删掉。
+    if (!accounts[currentCustomerId]) {
+      alert(`当前客户没有"${s.name}"的账套，无法在此视图删除。\n请切到持有它的客户，或切到「全部客户」视图操作。`);
+      return;
+    }
+    // 只摘掉当前客户的账套，别人持有的部分必须保留。
+    // 原实现无条件 stocks.filter(...) 整条删除，在客户A视图删一只与客户B共享的股票，
+    // 客户B的交易记录和已实现盈亏会一起消失。
+    const others = owners.filter(cid => cid !== currentCustomerId);
+    const tip = others.length
+      ? `确定将股票"${s.name}"从当前客户账套中移除？\n该股票还属于 ${others.map(customerNameById).join('、')}，他们的交易记录会保留。`
+      : `确定删除股票"${s.name}"？\n这是它最后一个客户账套，全部交易记录将被彻底删除。`;
+    if (!confirm(tip)) return;
+    delete accounts[currentCustomerId];
+    if (others.length === 0) stocks = stocks.filter(x => x.id !== stockId);
+  } else {
+    // 全部客户视图（或没有账套结构的旧数据）：整条删除，文案写清影响范围
+    const tip = owners.length
+      ? `确定删除股票"${s.name}"？\n将从 ${owners.length} 个客户账套（${owners.map(customerNameById).join('、')}）中一并删除，不可撤销。`
+      : `确定删除股票"${s.name}"？所有交易记录将一并删除。`;
+    if (!confirm(tip)) return;
+    stocks = stocks.filter(x => x.id !== stockId);
+  }
+
   DB.save('stocks_v2', stocks);
   renderStockList();
 }
