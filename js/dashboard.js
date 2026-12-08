@@ -348,10 +348,12 @@ function renderDashNavChart(stats, holdingFunds) {
           }
         },
         tooltip: {
-          backgroundColor: chartPalette().bg3,
+          // 必须走 chartBase().tooltip：原先只设了 backgroundColor=bg3，没设 titleColor/bodyColor，
+          // 于是继承 Chart.js 默认的 #fff。亮色主题 --bg3 是 #F6F7F9（近白），等于白底白字，
+          // 悬停时只看得到一块空白框（用户反馈「字体显示有问题」就是这个）。
+          ...chartBase().tooltip,
           titleFont: { size: 11 },
           bodyFont: { size: 11 },
-          padding: 10,
           callbacks: {
             label: ctx => {
               const val = ctx.raw;
@@ -413,10 +415,10 @@ function renderDashPieChart(fundAssets, stockAssets, futuresAssets) {
       plugins: {
         legend: { display: false },
         tooltip: {
-          backgroundColor: chartPalette().bg3,
+          // 同上：不补文字色就是亮色主题下的白底白字
+          ...chartBase().tooltip,
           titleFont: { size: 11 },
           bodyFont: { size: 11 },
-          padding: 10,
           callbacks: {
             label: ctx => `${ctx.label}: ¥${fmtWan(ctx.raw)} (${total > 0 ? Math.round(ctx.raw/total*100) : 0}%)`
           }
