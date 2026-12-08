@@ -1378,7 +1378,11 @@ function renderNavFit() {
         // 默认 或 选了区间起点：以各基金在区间内第一个可用日期归一化
         baseNav = allSeries[0].nav;
       }
-      normalizedSeries[f.id] = allSeries.map(p => ({ date: p.date, nav: p.nav / baseNav }));
+      // nav 是归一化值（起点=1），raw 保留原始净值。
+      // tooltip 必须两个都给：只看归一化值时，用户会把它当成实际净值 ——
+      // 实测「日出16号」起点 1.0930、12-04 实际 0.8966，归一化 0.8203，
+      // 卡片写 0.8966 而图里写 0.8203，看起来就像数据算错了。
+      normalizedSeries[f.id] = allSeries.map(p => ({ date: p.date, nav: p.nav / baseNav, raw: p.nav }));
     }
   });
 
@@ -1388,7 +1392,7 @@ function renderNavFit() {
     const color = CORR_COLORS[i % CORR_COLORS.length];
     return {
       label: f.name,
-      data: series.map(p => ({ x: new Date(p.date + 'T00:00:00Z').getTime(), y: p.nav })),
+      data: series.map(p => ({ x: new Date(p.date + 'T00:00:00Z').getTime(), y: p.nav, raw: p.raw })),
       borderColor: color,
       backgroundColor: color + '22',
       tension: 0.2,
@@ -1426,8 +1430,14 @@ function renderNavFit() {
               return new Date(items[0].parsed.x).toLocaleDateString('zh-CN');
             },
             label: ctx => {
-              const date = new Date(ctx.parsed.x).toLocaleDateString('zh-CN');
-              return ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(4)} (${date})`;
+              // 同时给实际净值和归一化值。只给归一化值时，图上 0.8203 与卡片
+              // 「最新净值 0.8966」对不上，会被当成算错（实际 0.8966/1.0930=0.8203）。
+              const norm = ctx.parsed.y.toFixed(4);
+              const raw = ctx.raw && ctx.raw.raw;
+              const navLabel = navFitNavMode === 'cum' ? '累计净值' : '净值';
+              return raw != null
+                ? ` ${ctx.dataset.label}: ${navLabel} ${raw.toFixed(4)}（相对起点 ${norm}）`
+                : ` ${ctx.dataset.label}: ${navLabel} ${norm}（相对起点）`;
             },
           }
         }
