@@ -68,7 +68,7 @@ function renderAttribution() {
     <div class="stat-card">
       <div class="stat-label">投资标的数</div>
       <div class="stat-value">${totalCount}</div>
-      <div class="stat-sub">私募${totalFundCount} · 股${totalStockCount} · 期${totalFuturesCount}</div>
+      <div class="stat-sub">基金${totalFundCount} · 股票${totalStockCount} · 期货${totalFuturesCount}</div>
     </div>
   `;
 
