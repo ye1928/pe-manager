@@ -289,11 +289,13 @@ function writeAppSettings(obj) {
   return ok;
 }
 
+// ledger:true 表示这条记录带 customers{客户id: 账套}，是「多个客户各有一份」的容器。
+// 覆盖导入时不能整条替换，否则会把本地其他客户的持仓一起抹掉（见 applyArrayCategory）。
 const DATA_CATEGORIES = {
-  funds:           { label: '基金',      kind: 'array',  read: () => DB.load('funds_v2', []),           write: v => DB.save('funds_v2', v) },
+  funds:           { label: '基金',      kind: 'array',  ledger: true, read: () => DB.load('funds_v2', []),           write: v => DB.save('funds_v2', v) },
   customers:       { label: '客户',      kind: 'array',  read: () => DB.load('customers_v1', []),       write: v => DB.save('customers_v1', v) },
-  stocks:          { label: '股票',      kind: 'array',  read: () => DB.load('stocks_v2', []),          write: v => DB.save('stocks_v2', v) },
-  futures:         { label: '期货',      kind: 'array',  read: () => DB.load('futures_v2', []),         write: v => DB.save('futures_v2', v) },
+  stocks:          { label: '股票',      kind: 'array',  ledger: true, read: () => DB.load('stocks_v2', []),          write: v => DB.save('stocks_v2', v) },
+  futures:         { label: '期货',      kind: 'array',  ledger: true, read: () => DB.load('futures_v2', []),         write: v => DB.save('futures_v2', v) },
   articles:        { label: '资讯',      kind: 'array',  read: () => DB.load('articles_v1', []),        write: v => DB.save('articles_v1', v) },
   knowledgeBase:   { label: '知识库',    kind: 'array',  read: () => DB.load('knowledge_v1', []),       write: v => DB.save('knowledge_v1', v) },
   voteHistory:     { label: '投票历史',  kind: 'array',  read: () => DB.load('voteHistory_v1', []),     write: v => DB.save('voteHistory_v1', v) },
@@ -471,24 +473,110 @@ function reloadAllData() {
 }
 
 // 数组类：merge = 只补本地没有的 id；overwrite = 同 id 整条替换（本地独有记录保留）
-function applyArrayCategory(cat, incoming, mode) {
+function applyArrayCategory(cat, incoming, mode, cidMap) {
   const existing = cat.read() || [];
-  const stat = { added: 0, kept: 0, updated: 0 };
+  const stat = { added: 0, kept: 0, updated: 0, ledgerKept: 0, failed: false };
+  const map = cidMap || {};
+  const remap = cid => map[cid] || cid;
   const pos = new Map();
   existing.forEach((it, i) => { if (it && it.id != null) pos.set(it.id, i); });
   incoming.forEach(it => {
     const hasId = it && it.id != null;
     if (hasId && pos.has(it.id)) {
-      if (mode === 'overwrite') { existing[pos.get(it.id)] = it; stat.updated++; }
-      else stat.kept++;
+      if (mode === 'overwrite') {
+        const local = existing[pos.get(it.id)];
+        // 基金/股票/期货带 customers{客户id: 账套}，是「每个客户各自一份持仓」的容器。
+        // 整条替换会连本地其他客户的账套一起抹掉 —— 文件往往只带一个客户的数据
+        // （跨设备/跨环境导入时尤其明显），覆盖完那些客户就凭空清仓了。
+        // 所以按 cid 合并：文件里的 cid 覆盖同名账套，本地独有的 cid 原样保留。
+        if (cat.ledger && local && local.customers && it.customers) {
+          const merged = {};
+          Object.keys(local.customers).forEach(cid => {
+            const to = remap(cid);
+            if (!(to in merged)) merged[to] = local.customers[cid];
+          });
+          const localOnly = Object.keys(merged).filter(cid => !Object.keys(it.customers).some(f => remap(f) === cid));
+          Object.keys(it.customers).forEach(cid => { merged[remap(cid)] = it.customers[cid]; });
+          stat.ledgerKept += localOnly.length;
+          existing[pos.get(it.id)] = { ...it, customers: merged };
+        } else {
+          existing[pos.get(it.id)] = it;
+        }
+        stat.updated++;
+      } else stat.kept++;
     } else {
       existing.push(it);
       if (hasId) pos.set(it.id, existing.length - 1);
       stat.added++;
     }
   });
-  cat.write(existing);
+  // write 返回 false 表示配额不足等写入失败。不检查的话会给用户报「新增 25 条」，
+  // 实际一条都没落盘。
+  if (cat.write(existing) === false) stat.failed = true;
   return stat;
+}
+
+/**
+ * 跨环境导入的「客户 id 对齐」。
+ *
+ * 账套靠 cid 挂客户，而「默认客户」是程序自动生成的占位符（id = default-<时间戳>）：
+ * 换台电脑、清一次浏览器数据、或从旧环境导出的文件，这个 id 必然不同。
+ * 直接把文件的基金灌进去，所有账套就挂在一个本地客户下拉里根本选不到的 cid 上 ——
+ * 界面上表现为「导入成功了，但一只基金都没有」。
+ *
+ * 只处理自动客户，真人客户一律不猜：
+ *   文件里的 cid 本地没有 + 以 default- 开头 → 对齐到本地那个「正在用的」自动客户。
+ * 本地有多个自动客户时（历史上多次导入会攒出好几个「默认客户」），
+ * 取被本地持仓引用最多的那个：用户真正常用的默认客户必然是挂账套最多的。
+ * 并列或全为 0 时取最早创建的那个。
+ *
+ * 对齐之后，被清空的自动客户会被 pruneUnusedDefaultCustomers 顺手删掉。
+ */
+function buildCustomerIdMap(src, localCustomers) {
+  const map = {};
+  const defaultIds = (localCustomers || [])
+    .filter(c => c && /^default-/.test(c.id))
+    .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')))
+    .map(c => c.id);
+  if (!defaultIds.length) return map;
+
+  let target = defaultIds[0];
+  if (defaultIds.length > 1) {
+    const usage = new Map(defaultIds.map(id => [id, 0]));
+    [funds, stocks, futures].forEach(list => (list || []).forEach(item => {
+      Object.keys((item && item.customers) || {}).forEach(cid => {
+        if (usage.has(cid)) usage.set(cid, usage.get(cid) + 1);
+      });
+    }));
+    target = defaultIds.reduce((best, id) => usage.get(id) > usage.get(best) ? id : best, defaultIds[0]);
+  }
+
+  const srcIds = new Set();
+  ['funds', 'stocks', 'futures'].forEach(k => {
+    (src[k] || []).forEach(item => Object.keys((item && item.customers) || {}).forEach(cid => srcIds.add(cid)));
+  });
+  (src.customers || []).forEach(c => { if (c && c.id) srcIds.add(c.id); });
+  // 注意这里不判「本地有没有」：本地可能已经攒着一个同名 but 不同 id 的自动客户
+  // （之前几次导入留下的），那种情况下文件里的 cid 照样得并到 target，
+  // 否则账套分挂在两个都叫「默认客户」的条目上，用户在其中一个视图下就是空列表。
+  srcIds.forEach(cid => {
+    if (/^default-/.test(cid) && cid !== target) map[cid] = target;
+  });
+  return map;
+}
+
+/** 按 cid 映射改写账套归属；两个 cid 撞到同一目标时保留先出现的那个账套。 */
+function remapLedgerCids(list, cidMap) {
+  if (!cidMap || !Object.keys(cidMap).length) return list;
+  return (list || []).map(item => {
+    if (!item || !item.customers) return item;
+    const nc = {};
+    Object.keys(item.customers).forEach(cid => {
+      const to = cidMap[cid] || cid;
+      if (!(to in nc)) nc[to] = item.customers[cid];
+    });
+    return { ...item, customers: nc };
+  });
 }
 
 // 对象类（基准绑定、设置）：按「键」合并 / 覆盖，本地独有的键始终保留
@@ -602,12 +690,18 @@ function doSelectiveImport() {
       if (!backedUp && !confirm('⚠️ 无法写入「导入前备份」（本地存储空间不足）。\n\n继续导入后如果没有备份，结果不理想时无法一键回退。\n\n是否仍然继续？')) return;
 
       // 2) 逐类别写入，每类的真实结果都记下来
+      // 先做一次自动客户对齐：文件的 default-<时间戳> 与本地不同时，把账套改挂到本地客户上，
+      // 否则导入后所有持仓都归属到一个下拉里选不到的客户，界面看着像没数据。
+      const cidMap = buildCustomerIdMap(src, customers);
+      const cidMappedCount = Object.keys(cidMap).length;
+
       const lines = [], problems = [];
-      let added = 0, updated = 0, kept = 0, written = 0;
+      let added = 0, updated = 0, kept = 0, written = 0, ledgerKept = 0;
+      const failedCats = [];
       keys.forEach(k => {
         const cat = DATA_CATEGORIES[k];
         if (!cat) return;
-        const v = src[k];
+        let v = src[k];
         if (v == null) { problems.push(`${cat.label}：文件里没有这一类数据`); return; }
         const shapeOk = cat.kind === 'array'
           ? Array.isArray(v)
@@ -620,10 +714,20 @@ function doSelectiveImport() {
         // 否则提示里会排一串「新增 0，覆盖 0」的废话。
         const empty = cat.kind === 'array' ? v.length === 0 : Object.keys(v).length === 0;
         if (empty) { lines.push(`${cat.label}：文件里为空，已跳过`); return; }
+        if (cat.kind === 'array' && cidMappedCount) {
+          if (k === 'customers') {
+            // 已对齐掉的自动客户不要再新增一条，否则客户下拉里凭空多出一个空客户。
+            v = v.filter(c => !(c && cidMap[c.id]));
+            if (!v.length) { lines.push(`${cat.label}：文件里的客户已对齐到本地，无需新增`); return; }
+          } else if (cat.ledger) {
+            v = remapLedgerCids(v, cidMap);
+          }
+        }
         const s = cat.kind === 'array'
-          ? applyArrayCategory(cat, v, mode)
+          ? applyArrayCategory(cat, v, mode, cidMap)
           : applyObjectCategory(cat, v, mode);
-        added += s.added; updated += s.updated; kept += s.kept;
+        added += s.added; updated += s.updated; kept += s.kept; ledgerKept += s.ledgerKept || 0;
+        if (s.failed) failedCats.push(cat.label);
         written++;
         lines.push(`${cat.label}：新增 ${s.added}` + (mode === 'overwrite' ? `，覆盖 ${s.updated}` : `，跳过 ${s.kept}`));
       });
@@ -669,6 +773,16 @@ function doSelectiveImport() {
         msg += `\n\n本次新增 ${added} 条` + (mode === 'overwrite' ? `、覆盖 ${updated} 条` : `、跳过 ${kept} 条`) + '。';
       }
       if (problems.length) msg += '\n\n⚠️ ' + problems.join('\n⚠️ ');
+      if (cidMappedCount) {
+        msg += `\n\nℹ️ 文件里的 ${cidMappedCount} 个自动客户 id 与本地不同，已自动对齐到本地的「默认客户」。`;
+      }
+      if (ledgerKept) {
+        msg += `\n\nℹ️ 覆盖时保留了 ${ledgerKept} 份本地其他客户的账套（文件里没有这些客户的数据）。`;
+      }
+      if (failedCats.length) {
+        msg += `\n\n⚠️ 这些类别写入失败（多半是本地存储空间不足）：${failedCats.join('、')}。`
+             + '\n本次修改没有全部保存成功，请立刻导出备份，不要关闭页面。';
+      }
       const orphan = countOrphanLedgers();
       if (orphan) {
         msg += `\n\n⚠️ 有 ${orphan} 份账套找不到对应的客户（文件里没带客户数据）。`
