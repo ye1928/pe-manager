@@ -354,31 +354,48 @@ function doSelectiveImport() {
       DB.save(backupKey, backupData);
       cleanupOldBackups(3);
 
-      // 合并导入（只合并选中的类别）
+      // 导入方式：merge（只补新增）/ overwrite（同 ID 覆盖）
+      // 原来只有合并一种，且不管有没有真的写进去都提示「导入完成」。
+      // 本地已存在同 ID 时（最常见的场景：把本机导出的备份再导回来），
+      // 25 条全部被跳过，界面却显示成功，用户看到的就是「导入了但数据没更新」。
+      const modeInput = document.querySelector('input[name="import-mode"]:checked');
+      const mode = modeInput ? modeInput.value : 'merge';
+      const apply = mode === 'overwrite' ? upsertById : mergeById;
+      const lines = [];
+      let totalAdded = 0, totalUpdated = 0;
+      const take = (key, rows, label) => {
+        if (!rows || !rows.length) return;
+        const s = apply(key, rows);
+        totalAdded += s.added;
+        totalUpdated += s.updated || 0;
+        lines.push(`${label}：新增 ${s.added}` + (mode === 'overwrite' ? `，覆盖 ${s.updated}` : `，跳过 ${s.kept}`));
+      };
+
+      // 合并导入（只处理选中的类别）
       if (selected.funds && data.data.funds) {
-        mergeById('funds_v2', data.data.funds);
-        if (data.data.customers) mergeById('customers_v1', data.data.customers);
+        take('funds_v2', data.data.funds, '基金');
+        if (data.data.customers) take('customers_v1', data.data.customers, '客户');
       }
       if (selected.articles && data.data.articles) {
-        mergeById('articles_v1', data.data.articles);
+        take('articles_v1', data.data.articles, '资讯');
       }
       if (selected.stocks && data.data.stocks) {
-        mergeById('stocks_v2', data.data.stocks);
+        take('stocks_v2', data.data.stocks, '股票');
       }
       if (selected.futures && data.data.futures) {
-        mergeById('futures_v2', data.data.futures);
+        take('futures_v2', data.data.futures, '期货');
       }
       if (selected.knowledgeBase && data.data.knowledgeBase) {
-        mergeById('knowledge_v1', data.data.knowledgeBase);
+        take('knowledge_v1', data.data.knowledgeBase, '知识库');
       }
       if (selected.voteHistory && data.data.voteHistory) {
-        mergeById('voteHistory_v1', data.data.voteHistory);
+        take('voteHistory_v1', data.data.voteHistory, '投票历史');
       }
       if (selected.decisionHistory && data.data.decisionHistory) {
-        mergeById('decisionHistory_v1', data.data.decisionHistory);
+        take('decisionHistory_v1', data.data.decisionHistory, '决策历史');
       }
       if (selected.calendarEvents && data.data.calendarEvents) {
-        mergeById('calendar_events_v1', data.data.calendarEvents);
+        take('calendar_events_v1', data.data.calendarEvents, '日历事件');
       }
 
       // 重新加载
@@ -405,7 +422,17 @@ function doSelectiveImport() {
       closeModal('modal-import-select');
       _pendingImportFile = null;
       refreshCurrentPage();
-      alert('✅ 选择性导入完成！\n已合并：' + Object.keys(selected).join('、') + '\n💡 如需恢复，请在浏览器开发者工具中查找 backup_ 开头的键。');
+      let msg = (mode === 'overwrite' ? '✅ 选择性导入完成（覆盖同 ID）' : '✅ 选择性导入完成（合并）')
+        + '\n' + (lines.length ? lines.join('\n') : '（所选类别在文件中为空）');
+      if (totalAdded === 0 && totalUpdated === 0) {
+        msg += '\n\n⚠️ 数据没有任何变化：本地已有同 ID 的记录，'
+             + (mode === 'overwrite' ? '且文件内容与本地相同。' : '而「合并」不会改写它们。')
+             + (mode === 'overwrite' ? '' : '\n如需用文件内容替换这些记录，请重新导入并选择「覆盖同 ID」。');
+      } else {
+        msg += `\n\n本次共新增 ${totalAdded} 条` + (mode === 'overwrite' ? `、覆盖 ${totalUpdated} 条` : '') + '。';
+      }
+      msg += '\n💡 导入前的数据已自动备份（localStorage 中 backup_ 开头的键），需要回退可在开发者工具里恢复。';
+      alert(msg);
     } catch (err) {
       alert('导入失败：' + err.message);
     }
@@ -413,17 +440,49 @@ function doSelectiveImport() {
   reader.readAsText(_pendingImportFile);
 }
 
-// 按 id 合并辅助函数（不存在的新增，存在的跳过）
+/**
+ * 按 id 合并：只补充本地没有的记录，已存在的原样保留。
+ * 返回 {added, kept} —— 调用方要把条数如实报给用户，否则同 ID 全命中时
+ * 界面会提示「导入完成」而数据毫无变化，用户根本不知道发生了什么。
+ */
 function mergeById(key, incoming) {
   const existing = DB.load(key, []);
   const idSet = new Set(existing.map(item => item.id));
+  const stat = { added: 0, kept: 0 };
   incoming.forEach(item => {
     if (!item.id || !idSet.has(item.id)) {
       existing.push(item);
       if (item.id) idSet.add(item.id);
+      stat.added++;
+    } else {
+      stat.kept++;
     }
   });
   DB.save(key, existing);
+  return stat;
+}
+
+/**
+ * 按 id 覆盖：同 id 用文件里的整条记录替换，本地独有的记录保留。
+ * 返回 {added, updated}。
+ */
+function upsertById(key, incoming) {
+  const existing = DB.load(key, []);
+  const pos = new Map();
+  existing.forEach((item, i) => { if (item.id) pos.set(item.id, i); });
+  const stat = { added: 0, updated: 0 };
+  incoming.forEach(item => {
+    if (item.id && pos.has(item.id)) {
+      existing[pos.get(item.id)] = item;
+      stat.updated++;
+    } else {
+      existing.push(item);
+      if (item.id) pos.set(item.id, existing.length - 1);
+      stat.added++;
+    }
+  });
+  DB.save(key, existing);
+  return stat;
 }
 
 function cleanupOldBackups(keep) {

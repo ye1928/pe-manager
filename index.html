@@ -1613,8 +1613,19 @@
       <button class="modal-close" onclick="closeModal('modal-import-select')">&times;</button>
     </div>
     <div class="modal-body" style="padding:16px;">
-      <p style="font-size:12px;color:var(--text3);margin-bottom:12px;">勾选要导入的数据类别（文件中的数据将合并到当前数据，不会覆盖未勾选的类别）。</p>
+      <p style="font-size:12px;color:var(--text3);margin-bottom:12px;">勾选要导入的数据类别（不会影响未勾选的类别）。</p>
       <div id="import-file-name" style="font-size:12px;color:var(--accent);margin-bottom:12px;"></div>
+      <div style="margin-bottom:12px;padding:10px 12px;background:var(--bg3);border-radius:8px;">
+        <div style="font-size:12px;font-weight:600;color:var(--text2);margin-bottom:8px;">导入方式</div>
+        <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;margin-bottom:8px;">
+          <input type="radio" name="import-mode" value="merge" checked style="margin-top:2px;">
+          <span style="font-size:12px;line-height:1.5;">合并<span style="color:var(--text3);"> — 只补充本地没有的记录；本地已有的同 ID 记录保持原样</span></span>
+        </label>
+        <label style="display:flex;align-items:flex-start;gap:8px;cursor:pointer;">
+          <input type="radio" name="import-mode" value="overwrite" style="margin-top:2px;">
+          <span style="font-size:12px;line-height:1.5;">覆盖同 ID<span style="color:var(--text3);"> — 文件中与本地同 ID 的记录整条替换为文件内容（本地较新的修改会丢失）</span></span>
+        </label>
+      </div>
       <label style="display:flex;align-items:center;gap:8px;padding:8px 0;cursor:pointer;border-bottom:1px solid var(--border);">
         <input type="checkbox" class="import-cb" value="funds" checked> <span>📈 基金数据（含净值历史、批次、分红）</span>
       </label>
@@ -1642,7 +1653,7 @@
     </div>
     <div class="modal-footer">
       <button class="btn btn-secondary" onclick="closeModal('modal-import-select')">取消</button>
-      <button class="btn btn-primary" onclick="doSelectiveImport()">导入选中（合并）</button>
+      <button class="btn btn-primary" onclick="doSelectiveImport()">导入选中</button>
     </div>
   </div>
 </div>
