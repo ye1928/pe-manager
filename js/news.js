@@ -94,7 +94,9 @@ function getFilteredArticles() {
       if (!haystack.includes(search)) return false;
     }
     return true;
-  }).sort((a, b) => b.date.localeCompare(a.date));
+  // 日期缺失时兜底到 createdAt：导入/旧数据里可能存在没有 date 的文章，
+  // 直接 a.date.localeCompare 会抛异常，整页资讯直接白屏。
+  }).sort((a, b) => String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || '')));
 }
 
 // 渲染资讯视图
@@ -125,7 +127,8 @@ function renderTimelineView(articles) {
   const grouped = {};
 
   articles.forEach(a => {
-    const month = a.date.substring(0, 7);
+    // 同上：没有 date 的文章不能让时间线视图整段抛错
+    const month = String(a.date || a.createdAt || '').slice(0, 7) || '未标日期';
     if (!grouped[month]) grouped[month] = [];
     grouped[month].push(a);
   });
@@ -133,7 +136,7 @@ function renderTimelineView(articles) {
   let html = '';
   Object.keys(grouped).sort().reverse().forEach(month => {
     const monthArticles = grouped[month];
-    const monthLabel = month + '月';
+    const monthLabel = /^\d{4}-\d{2}$/.test(month) ? month + '月' : month;
     html += `<div class="news-timeline-date">${monthLabel}</div>`;
     html += monthArticles.map(a => renderArticleCard(a)).join('');
   });

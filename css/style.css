@@ -1958,3 +1958,28 @@ input::placeholder, textarea::placeholder { color: var(--text3); opacity: 0.75; 
   .dash-stat-row2,
   .news-stat-row { grid-template-columns: 1fr; }
 }
+
+/* 导出/导入弹窗：类别多（12 类），内容超过 85vh 时按钮会被顶到滚动区外，
+   用户得先滚到底才看得到「导入选中」。
+   做法是把弹窗改成「头 + 可滚动主体 + 固定底栏」，而不是整窗滚动 +
+   sticky 底栏——后者会盖住最后一行类别（实测日历事件那行被压掉一半）。 */
+#modal-export-select .modal,
+#modal-import-select .modal {
+  display: flex;
+  flex-direction: column;
+  max-height: 85vh;
+  overflow: hidden;
+}
+#modal-export-select .modal-body,
+#modal-import-select .modal-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+#modal-export-select .modal-footer,
+#modal-import-select .modal-footer {
+  flex: 0 0 auto;
+  padding: 12px 0 0;
+  margin-top: 10px;
+  border-top: 1px solid var(--border);
+}

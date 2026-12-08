@@ -260,46 +260,160 @@ migrateDividendsToFundLevel();
 // DATA EXPORT / IMPORT (选择性导出/导入)
 // ============================================================
 
+// ------------------------------------------------------------
+// 类别表：导出与导入共用同一份定义。
+// 原先导出、导入各写一套 if，两边慢慢偏斜：导出漏了基准指数/基准绑定/预警配置
+// （换台电脑基准全丢，信息比率永远「需设定基准」），导入又把客户静默绑在基金上。
+// 现在只需要维护这张表。
+// ------------------------------------------------------------
+const EXPORT_VERSION = 3;
+const IMPORT_BACKUP_KEY = 'backup_before_import';
+
+// 设置类特殊：perf_rf_rate 历史上是裸字符串写入的（setItem('perf_rf_rate','0.0300')），
+// 若走 DB 的 JSON 包装会存成 '"0.0300"'，读回时 parseFloat 得 NaN、设置静默失效。
+// 所以它单独裸读写，其余设置仍走 DB。
+function readAppSettings() {
+  const s = {};
+  const rf = localStorage.getItem('perf_rf_rate');
+  if (rf != null) s.rfRate = rf;
+  const alerts = DB.load('alerts_cfg_v1', null);
+  if (alerts) s.alerts = alerts;
+  return s;
+}
+function writeAppSettings(obj) {
+  let ok = true;
+  if (obj.rfRate != null) {
+    try { localStorage.setItem('perf_rf_rate', String(obj.rfRate)); } catch (e) { ok = false; }
+  }
+  if (obj.alerts) ok = DB.save('alerts_cfg_v1', obj.alerts) && ok;
+  return ok;
+}
+
+const DATA_CATEGORIES = {
+  funds:           { label: '基金',      kind: 'array',  read: () => DB.load('funds_v2', []),           write: v => DB.save('funds_v2', v) },
+  customers:       { label: '客户',      kind: 'array',  read: () => DB.load('customers_v1', []),       write: v => DB.save('customers_v1', v) },
+  stocks:          { label: '股票',      kind: 'array',  read: () => DB.load('stocks_v2', []),          write: v => DB.save('stocks_v2', v) },
+  futures:         { label: '期货',      kind: 'array',  read: () => DB.load('futures_v2', []),         write: v => DB.save('futures_v2', v) },
+  articles:        { label: '资讯',      kind: 'array',  read: () => DB.load('articles_v1', []),        write: v => DB.save('articles_v1', v) },
+  knowledgeBase:   { label: '知识库',    kind: 'array',  read: () => DB.load('knowledge_v1', []),       write: v => DB.save('knowledge_v1', v) },
+  voteHistory:     { label: '投票历史',  kind: 'array',  read: () => DB.load('voteHistory_v1', []),     write: v => DB.save('voteHistory_v1', v) },
+  decisionHistory: { label: '决策历史',  kind: 'array',  read: () => DB.load('decisionHistory_v1', []), write: v => DB.save('decisionHistory_v1', v) },
+  calendarEvents:  { label: '日历事件',  kind: 'array',  read: () => DB.load('calendar_events_v1', []), write: v => DB.save('calendar_events_v1', v) },
+  benchIndexes:    { label: '基准指数',  kind: 'array',  read: () => DB.load('bench_indexes_v1', []),   write: v => DB.save('bench_indexes_v1', v) },
+  benchMap:        { label: '基准绑定',  kind: 'object', read: () => DB.load('fund_bench_map_v1', {}),  write: v => DB.save('fund_bench_map_v1', v) },
+  settings:        { label: '设置与预警', kind: 'object', read: readAppSettings, write: writeAppSettings },
+};
+const ALL_CATEGORY_KEYS = Object.keys(DATA_CATEGORIES);
+
+// 载荷：{ app, version, exportedAt, data: { 类别: 数组或对象 } }
+// 「导入前备份」也用同一结构，所以备份本身就是一个可导入的文件。
+function buildPayload(keys) {
+  const data = {};
+  keys.forEach(k => {
+    const c = DATA_CATEGORIES[k];
+    if (!c) return;
+    const v = c.read();
+    if (v == null) return;
+    const ok = c.kind === 'array'
+      ? Array.isArray(v)
+      : (typeof v === 'object' && !Array.isArray(v));
+    if (!ok) return;
+    data[k] = v;
+  });
+  return { app: 'pe-manager', version: EXPORT_VERSION, exportedAt: new Date().toISOString(), data };
+}
+
+function payloadCountText(v) {
+  return Array.isArray(v) ? (v.length + ' 条') : (Object.keys(v || {}).length + ' 项');
+}
+
+function payloadSummary(data) {
+  // 只列真的有数据的类别：导出的文件里空类别会有一串「0 条」，
+  // 弹窗里那行小字本来就窄，全列出来会把真正重要的条数淹没。
+  const parts = Object.keys(data)
+    .filter(k => (Array.isArray(data[k]) ? data[k].length : Object.keys(data[k] || {}).length) > 0)
+    .map(k => `${DATA_CATEGORIES[k].label} ${payloadCountText(data[k])}`);
+  return parts.length ? parts.join('、') : '无数据';
+}
+
+// 本地时间戳。toISOString 是 UTC，早上 8 点前导出会写成前一天；
+// 只到日期的话同一天导两次还会重名，浏览器给文件名加 (1)(2)。
+function localStamp() {
+  const d = new Date(), p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`;
+}
+
 // 导出：显示选择模态框
 function exportAllData() {
   document.getElementById('modal-export-select').classList.add('open');
 }
 
+function toggleAllExportCb(on) {
+  document.querySelectorAll('.export-cb').forEach(cb => { cb.checked = !!on; });
+}
+
 // 执行选择性导出
 function doSelectiveExport() {
-  const checkboxes = document.querySelectorAll('.export-cb');
-  const selected = {};
-  let hasSelection = false;
-  checkboxes.forEach(cb => {
-    if (cb.checked) { selected[cb.value] = true; hasSelection = true; }
-  });
-  if (!hasSelection) { alert('请至少选择一个数据类别！'); return; }
+  const keys = [...document.querySelectorAll('.export-cb')]
+    .filter(cb => cb.checked).map(cb => cb.value);
+  if (!keys.length) { alert('请至少选择一个数据类别！'); return; }
 
-  const data = { version: 2, exportedAt: new Date().toISOString(), data: {} };
-  if (selected.funds)      data.data.funds       = DB.load('funds_v2', []);
-  if (selected.articles)   data.data.articles    = DB.load('articles_v1', []);
-  if (selected.stocks)     data.data.stocks      = DB.load('stocks_v2', []);
-  if (selected.futures)    data.data.futures     = DB.load('futures_v2', []);
-  if (selected.knowledgeBase) data.data.knowledgeBase = DB.load('knowledge_v1', []);
-  if (selected.voteHistory)    data.data.voteHistory    = DB.load('voteHistory_v1', []);
-  if (selected.decisionHistory) data.data.decisionHistory = DB.load('decisionHistory_v1', []);
-  if (selected.calendarEvents) data.data.calendarEvents = DB.load('calendar_events_v1', []);
-  if (selected.funds)      data.data.customers   = DB.load('customers_v1', []); // 客户数据随基金一起
+  // 基金/股票/期货的账套靠 cid 关联客户。只导持仓不导客户，换台电脑后这些账套
+  // 找不到主人（客户下拉为空），所有持仓只能挤在「全部客户」里。
+  const forced = [];
+  if (['funds', 'stocks', 'futures'].some(k => keys.includes(k)) && !keys.includes('customers')) {
+    keys.push('customers');
+    forced.push('客户');
+  }
 
-  const json = JSON.stringify(data, null, 2);
+  const payload = buildPayload(keys);
+  const stamp = localStamp();
+  const json = JSON.stringify(payload, null, 2);
   const blob = new Blob([json], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `投资数据_选择性_${new Date().toISOString().slice(0,10)}.json`;
+  a.download = `投资数据_选择性_${stamp}.json`;
   a.click();
   URL.revokeObjectURL(url);
   closeModal('modal-export-select');
-  alert('✅ 选择性导出完成！\n已导出：' + Object.keys(selected).join('、'));
+
+  alert(`✅ 已导出（约 ${Math.round(blob.size / 1024)} KB）\n${payloadSummary(payload.data)}`
+    + (forced.length ? `\n\n已自动带上${forced.join('、')}：持仓账套依赖客户，不带会失去归属。` : '')
+    + `\n📄 投资数据_选择性_${stamp}.json`);
 }
 
 // 导入：存储文件并显示选择模态框
 let _pendingImportFile = null;
+
+/**
+ * 解析导入文件，兼容两种来源：
+ *   ① 本系统导出/备份（data 包裹）
+ *   ② 从开发者工具复制出来的旧备份（扁平键，如 { funds: [...], customers: [...] }）
+ * 老备份没有 data 包裹，直接判「格式无效」会让用户以为文件坏了。
+ */
+function parseImportPayload(text) {
+  let obj;
+  try { obj = JSON.parse(text); } catch (e) { throw new Error('文件不是合法的 JSON'); }
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('文件内容不是对象');
+  if (obj.data && typeof obj.data === 'object' && !Array.isArray(obj.data)) return obj;
+
+  const flat = {};
+  ALL_CATEGORY_KEYS.forEach(k => { if (obj[k] != null) flat[k] = obj[k]; });
+  if (!Object.keys(flat).length) {
+    throw new Error('这不是本系统导出的文件（既没有 data 字段，也没有可识别的数据类别）');
+  }
+  return { app: obj.app, version: obj.version, exportedAt: obj.exportedAt || obj.backupTime, data: flat };
+}
+
+function fmtExportTime(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return String(iso);
+  const p = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
 function importAllData(file) {
   // 确定要读取的文件
   const f = file || (() => {
@@ -312,13 +426,30 @@ function importAllData(file) {
   const reader = new FileReader();
   reader.onload = function(e) {
     try {
-      const data = JSON.parse(e.target.result);
-      if (!data.data) throw new Error('无效的数据格式');
-      document.getElementById('import-file-name').textContent = '📁 ' + _pendingImportFile.name;
-      ['funds','articles','stocks','futures','knowledgeBase','voteHistory','decisionHistory','calendarEvents'].forEach(key => {
+      const payload = parseImportPayload(e.target.result);
+      // 只勾选文件里真正存在的类别：默认勾上空的类别没有任何意义，
+      // 只会让「导入完成但没变化」的困惑多一层。
+      ALL_CATEGORY_KEYS.forEach(key => {
         const cb = document.querySelector(`.import-cb[value="${key}"]`);
-        if (cb) cb.checked = (data.data[key] != null);
+        if (cb) cb.checked = (payload.data[key] != null);
       });
+      // 导入方式每次都回到「合并」：上次选的「覆盖」不该被静默继承。
+      const mergeRadio = document.querySelector('input[name="import-mode"][value="merge"]');
+      if (mergeRadio) mergeRadio.checked = true;
+
+      document.getElementById('import-file-name').textContent = '📁 ' + _pendingImportFile.name;
+      const timeText = payload.exportedAt ? `导出/备份于 ${fmtExportTime(payload.exportedAt)}` : '没有时间标记（旧格式）';
+      const meta = document.getElementById('import-file-meta');
+      if (meta) meta.textContent = `${timeText} · ${payloadSummary(payload.data)}`;
+
+      const hasLedger = ['funds', 'stocks', 'futures'].some(k => payload.data[k] != null);
+      const hasCustomers = payload.data.customers != null;
+      const tip = document.getElementById('import-orphan-tip');
+      if (tip) {
+        tip.style.display = (hasLedger && !hasCustomers) ? 'block' : 'none';
+        tip.textContent = '⚠️ 这个文件有持仓但没有客户数据：导入后这些账套找不到归属，只会出现在「全部客户」视图。';
+      }
+
       document.getElementById('modal-import-select').classList.add('open');
     } catch(err) { alert('文件读取失败：' + err.message); _pendingImportFile = null; }
   };
@@ -326,168 +457,233 @@ function importAllData(file) {
 }
 
 
-// 执行选择性导入（合并，不覆盖未选类别）
+// 把内存变量重新指向落盘结果。导入、还原、迁移之后都要做，否则页面还拿着旧数组。
+function reloadAllData() {
+  funds = DB.load('funds_v2', []);
+  customers = DB.load('customers_v1', []);
+  stocks = DB.load('stocks_v2', []);
+  futures = DB.load('futures_v2', []);
+  articles = DB.load('articles_v1', []);
+  knowledgeBase = DB.load('knowledge_v1', []);
+  voteHistory = DB.load('voteHistory_v1', []);
+  decisionHistory = DB.load('decisionHistory_v1', []);
+  calendarEvents = DB.load('calendar_events_v1', []);
+}
+
+// 数组类：merge = 只补本地没有的 id；overwrite = 同 id 整条替换（本地独有记录保留）
+function applyArrayCategory(cat, incoming, mode) {
+  const existing = cat.read() || [];
+  const stat = { added: 0, kept: 0, updated: 0 };
+  const pos = new Map();
+  existing.forEach((it, i) => { if (it && it.id != null) pos.set(it.id, i); });
+  incoming.forEach(it => {
+    const hasId = it && it.id != null;
+    if (hasId && pos.has(it.id)) {
+      if (mode === 'overwrite') { existing[pos.get(it.id)] = it; stat.updated++; }
+      else stat.kept++;
+    } else {
+      existing.push(it);
+      if (hasId) pos.set(it.id, existing.length - 1);
+      stat.added++;
+    }
+  });
+  cat.write(existing);
+  return stat;
+}
+
+// 对象类（基准绑定、设置）：按「键」合并 / 覆盖，本地独有的键始终保留
+function applyObjectCategory(cat, incoming, mode) {
+  const existing = cat.read() || {};
+  const stat = { added: 0, kept: 0, updated: 0 };
+  Object.keys(incoming).forEach(k => {
+    const has = Object.prototype.hasOwnProperty.call(existing, k);
+    if (has && mode !== 'overwrite') { stat.kept++; return; }
+    if (has) stat.updated++; else stat.added++;
+    existing[k] = incoming[k];
+  });
+  cat.write(existing);
+  return stat;
+}
+
+// 账套引用了本地不存在的客户 id 的数量（导入只带持仓、不带客户时会出现）
+function countOrphanLedgers() {
+  const ids = new Set((customers || []).map(c => c.id));
+  let orphan = 0;
+  [funds, stocks, futures].forEach(list => {
+    (list || []).forEach(item => {
+      Object.keys((item && item.customers) || {}).forEach(cid => { if (!ids.has(cid)) orphan++; });
+    });
+  });
+  return orphan;
+}
+
+/**
+ * 清掉「自动创建的默认客户」中被任何账套引用不到的那些。
+ * migrateFundCustomers 在客户表为空时会无脑建一个「默认客户」（id 以 default- 开头），
+ * 所以全新浏览器先打开页面、再导入自带客户的备份，客户下拉里就永远夹着一个空客户，
+ * 看起来像导入带进来的脏数据。只删自动生成且无人引用的，用户自己建的客户一律不动。
+ */
+function pruneUnusedDefaultCustomers() {
+  const used = new Set();
+  [funds, stocks, futures].forEach(list => {
+    (list || []).forEach(item => {
+      Object.keys((item && item.customers) || {}).forEach(cid => used.add(cid));
+    });
+  });
+  const before = customers.length;
+  customers = customers.filter(c => !(c && /^default-/.test(c.id) && !used.has(c.id)));
+  if (customers.length !== before) DB.save('customers_v1', customers);
+  return before - customers.length;
+}
+
+/**
+ * 导入前备份：固定单键，整份快照（与导出文件同结构，因此可直接导入回来）。
+ * 原来每次导入写一个 backup_<时间戳> 并保留 3 份 —— 真实数据一份就 1MB+，
+ * 三份足以吃光 5MB 配额，于是从第二份起就写不进去，用户以为有 3 个回退点其实一个都没有。
+ * 单键覆盖既不会累积，也是「导入前」这一个语义唯一需要的状态。
+ */
+function savePreImportBackup() {
+  const payload = buildPayload(ALL_CATEGORY_KEYS);
+  payload.backupTime = new Date().toISOString();
+  let ok = DB.save(IMPORT_BACKUP_KEY, payload);
+  if (!ok) {
+    const legacy = Object.keys(localStorage)
+      .filter(k => k.startsWith('backup_') && k !== IMPORT_BACKUP_KEY);
+    if (legacy.length && confirm(`本地存储空间不足。\n检测到 ${legacy.length} 份旧版导入备份（backup_ 时间戳），它们是历史快照且已不再使用。\n\n删除旧备份后重试写入本次备份？`)) {
+      legacy.forEach(k => { try { localStorage.removeItem(k); } catch (e) { /* 忽略 */ } });
+      ok = DB.save(IMPORT_BACKUP_KEY, payload);
+    }
+  }
+  return ok;
+}
+
+// 一键还原到导入前的快照
+function restorePreImportBackup() {
+  const b = DB.load(IMPORT_BACKUP_KEY, null);
+  if (!b || !b.data) {
+    alert('没有可恢复的「导入前备份」。\n\n每次导入前会自动生成一份，导入过之后这里才有内容。');
+    return;
+  }
+  const when = fmtExportTime(b.backupTime || b.exportedAt) || '未知时间';
+  if (!confirm(`把数据整份还原成 ${when} 的备份？\n\n备份内容：${payloadSummary(b.data)}\n\n当前数据会被整份替换（导入之后新增的记录也会消失），这一步本身不可撤销。`)) return;
+  let ok = true;
+  Object.keys(b.data).forEach(k => {
+    const cat = DATA_CATEGORIES[k];
+    if (!cat) return;
+    if (cat.write(b.data[k]) === false) ok = false;
+  });
+  reloadAllData();
+  if (currentCustomerId && !customers.some(c => c.id === currentCustomerId)) {
+    currentCustomerId = null;
+    refreshCustomerSelect();
+  }
+  refreshCurrentPage();
+  if (typeof updateStorageSize === 'function') updateStorageSize();
+  alert(ok ? '✅ 已还原到导入前的数据。' : '⚠️ 还原时有类别写入失败（多半是空间不足），请立刻导出一次备份。');
+}
+
+// 执行选择性导入
 function doSelectiveImport() {
   if (!_pendingImportFile) { alert('没有待导入的文件！'); return; }
-  const checkboxes = document.querySelectorAll('.import-cb');
-  const selected = {};
-  checkboxes.forEach(cb => { if (cb.checked) selected[cb.value] = true; });
-  if (!Object.keys(selected).length) { alert('请至少选择一个数据类别！'); return; }
+  const keys = [...document.querySelectorAll('.import-cb')]
+    .filter(cb => cb.checked).map(cb => cb.value);
+  if (!keys.length) { alert('请至少选择一个数据类别！'); return; }
+  const modeInput = document.querySelector('input[name="import-mode"]:checked');
+  const mode = modeInput ? modeInput.value : 'merge';
 
   const reader = new FileReader();
   reader.onload = function(e) {
     try {
-      const data = JSON.parse(e.target.result);
-      if (!data.data) throw new Error('无效的数据格式');
+      const payload = parseImportPayload(e.target.result);
+      const src = payload.data;
 
-      // 导入前自动备份（保留最近3份）
-      const backupKey = 'backup_' + Date.now();
-      const backupData = {
-        funds: DB.load('funds_v2', []),
-        articles: DB.load('articles_v1', []),
-        stocks: DB.load('stocks_v2', []),
-        futures: DB.load('futures_v2', []),
-        knowledgeBase: DB.load('knowledge_v1', []),
-        customers: DB.load('customers_v1', []),
-        backupTime: new Date().toLocaleString()
-      };
-      DB.save(backupKey, backupData);
-      cleanupOldBackups(3);
+      // 1) 先备份当前全部数据。备份失败必须让用户知情：没有回退点的导入是最危险的。
+      const backedUp = savePreImportBackup();
+      if (!backedUp && !confirm('⚠️ 无法写入「导入前备份」（本地存储空间不足）。\n\n继续导入后如果没有备份，结果不理想时无法一键回退。\n\n是否仍然继续？')) return;
 
-      // 导入方式：merge（只补新增）/ overwrite（同 ID 覆盖）
-      // 原来只有合并一种，且不管有没有真的写进去都提示「导入完成」。
-      // 本地已存在同 ID 时（最常见的场景：把本机导出的备份再导回来），
-      // 25 条全部被跳过，界面却显示成功，用户看到的就是「导入了但数据没更新」。
-      const modeInput = document.querySelector('input[name="import-mode"]:checked');
-      const mode = modeInput ? modeInput.value : 'merge';
-      const apply = mode === 'overwrite' ? upsertById : mergeById;
-      const lines = [];
-      let totalAdded = 0, totalUpdated = 0;
-      const take = (key, rows, label) => {
-        if (!rows || !rows.length) return;
-        const s = apply(key, rows);
-        totalAdded += s.added;
-        totalUpdated += s.updated || 0;
-        lines.push(`${label}：新增 ${s.added}` + (mode === 'overwrite' ? `，覆盖 ${s.updated}` : `，跳过 ${s.kept}`));
-      };
+      // 2) 逐类别写入，每类的真实结果都记下来
+      const lines = [], problems = [];
+      let added = 0, updated = 0, kept = 0, written = 0;
+      keys.forEach(k => {
+        const cat = DATA_CATEGORIES[k];
+        if (!cat) return;
+        const v = src[k];
+        if (v == null) { problems.push(`${cat.label}：文件里没有这一类数据`); return; }
+        const shapeOk = cat.kind === 'array'
+          ? Array.isArray(v)
+          : (v !== null && typeof v === 'object' && !Array.isArray(v));
+        if (!shapeOk) {
+          problems.push(`${cat.label}：文件里的格式不是${cat.kind === 'array' ? '数组' : '对象'}，已跳过`);
+          return;
+        }
+        // 文件里这一类的空数组/空对象：写入也是空转，直接说明更清楚，
+        // 否则提示里会排一串「新增 0，覆盖 0」的废话。
+        const empty = cat.kind === 'array' ? v.length === 0 : Object.keys(v).length === 0;
+        if (empty) { lines.push(`${cat.label}：文件里为空，已跳过`); return; }
+        const s = cat.kind === 'array'
+          ? applyArrayCategory(cat, v, mode)
+          : applyObjectCategory(cat, v, mode);
+        added += s.added; updated += s.updated; kept += s.kept;
+        written++;
+        lines.push(`${cat.label}：新增 ${s.added}` + (mode === 'overwrite' ? `，覆盖 ${s.updated}` : `，跳过 ${s.kept}`));
+      });
 
-      // 合并导入（只处理选中的类别）
-      if (selected.funds && data.data.funds) {
-        take('funds_v2', data.data.funds, '基金');
-        if (data.data.customers) take('customers_v1', data.data.customers, '客户');
-      }
-      if (selected.articles && data.data.articles) {
-        take('articles_v1', data.data.articles, '资讯');
-      }
-      if (selected.stocks && data.data.stocks) {
-        take('stocks_v2', data.data.stocks, '股票');
-      }
-      if (selected.futures && data.data.futures) {
-        take('futures_v2', data.data.futures, '期货');
-      }
-      if (selected.knowledgeBase && data.data.knowledgeBase) {
-        take('knowledge_v1', data.data.knowledgeBase, '知识库');
-      }
-      if (selected.voteHistory && data.data.voteHistory) {
-        take('voteHistory_v1', data.data.voteHistory, '投票历史');
-      }
-      if (selected.decisionHistory && data.data.decisionHistory) {
-        take('decisionHistory_v1', data.data.decisionHistory, '决策历史');
-      }
-      if (selected.calendarEvents && data.data.calendarEvents) {
-        take('calendar_events_v1', data.data.calendarEvents, '日历事件');
-      }
-
-      // 重新加载
-      funds = DB.load('funds_v2', []);
-      articles = DB.load('articles_v1', []);
-      stocks = DB.load('stocks_v2', []);
-      futures = DB.load('futures_v2', []);
-      knowledgeBase = DB.load('knowledge_v1', []);
-      voteHistory = DB.load('voteHistory_v1', []);
-      decisionHistory = DB.load('decisionHistory_v1', []);
-      calendarEvents = DB.load('calendar_events_v1', []);
-      customers = DB.load('customers_v1', []);
-
-      // 导入的备份可能是旧格式（基金/股票/期货没有 customers 账套），
-      // 不在这里补跑迁移，这些记录在任何客户视图下都会被「无账套」过滤掉，
-      // 表现成「导入成功但数据不见了」。四个迁移都是幂等的，对新格式数据无副作用。
+      // 3) 重新加载 → 旧格式补跑迁移 → 再加载
+      // 文件可能来自旧版本（基金/股票/期货没有 customers 账套），不迁移的话这些记录
+      // 在任何客户视图下都会被「无账套」过滤掉，表现成「导入成功但数据不见了」。
+      // 四个迁移都是幂等的，对新格式无副作用。
+      reloadAllData();
       runAllMigrations();
-      // 迁移会改写 funds/stocks/futures，重新指向最新落盘结果
-      funds = DB.load('funds_v2', []);
-      stocks = DB.load('stocks_v2', []);
-      futures = DB.load('futures_v2', []);
-      customers = DB.load('customers_v1', []);
+      reloadAllData();
+      // 迁移可能在客户表为空时补了个「默认客户」；导入的备份自带客户时，
+      // 这个空客户会一直夹在客户下拉里（看起来像导入带进来的脏数据）。
+      const pruned = pruneUnusedDefaultCustomers();
+      if (pruned) reloadAllData();
+
+      // 4) 原先选中的客户可能不在新数据里（换电脑导入最典型）。
+      // 不清掉的话页面会按一个不存在的 cid 过滤，看起来像「导入成功但一片空白」。
+      let customerReset = false;
+      if (currentCustomerId && !customers.some(c => c.id === currentCustomerId)) {
+        currentCustomerId = null;
+        refreshCustomerSelect();
+        customerReset = true;
+      }
 
       closeModal('modal-import-select');
       _pendingImportFile = null;
       refreshCurrentPage();
-      let msg = (mode === 'overwrite' ? '✅ 选择性导入完成（覆盖同 ID）' : '✅ 选择性导入完成（合并）')
-        + '\n' + (lines.length ? lines.join('\n') : '（所选类别在文件中为空）');
-      if (totalAdded === 0 && totalUpdated === 0) {
-        msg += '\n\n⚠️ 数据没有任何变化：本地已有同 ID 的记录，'
-             + (mode === 'overwrite' ? '且文件内容与本地相同。' : '而「合并」不会改写它们。')
-             + (mode === 'overwrite' ? '' : '\n如需用文件内容替换这些记录，请重新导入并选择「覆盖同 ID」。');
+      if (typeof updateStorageSize === 'function') updateStorageSize();
+
+      // 5) 如实报告
+      let msg = (mode === 'overwrite' ? '✅ 导入完成（覆盖同 ID）' : '✅ 导入完成（合并）')
+        + '\n' + (lines.length ? lines.join('\n') : '（所选类别在文件里都不存在）');
+      const changed = added + updated;
+      if (written === 0) {
+        msg += '\n\n⚠️ 没有写入任何数据：所选类别在文件里都不存在或格式不对。';
+      } else if (changed === 0) {
+        msg += mode === 'overwrite'
+          ? '\n\n⚠️ 数据没有任何变化：文件内容与本地完全一致。'
+          : '\n\n⚠️ 数据没有任何变化：本地已有同 ID 的记录，而「合并」不会改写它们。'
+            + '\n如需用文件内容替换，请重新导入并选择「覆盖同 ID」。';
       } else {
-        msg += `\n\n本次共新增 ${totalAdded} 条` + (mode === 'overwrite' ? `、覆盖 ${totalUpdated} 条` : '') + '。';
+        msg += `\n\n本次新增 ${added} 条` + (mode === 'overwrite' ? `、覆盖 ${updated} 条` : `、跳过 ${kept} 条`) + '。';
       }
-      msg += '\n💡 导入前的数据已自动备份（localStorage 中 backup_ 开头的键），需要回退可在开发者工具里恢复。';
+      if (problems.length) msg += '\n\n⚠️ ' + problems.join('\n⚠️ ');
+      const orphan = countOrphanLedgers();
+      if (orphan) {
+        msg += `\n\n⚠️ 有 ${orphan} 份账套找不到对应的客户（文件里没带客户数据）。`
+             + '\n这些持仓只会出现在「全部客户」视图，请在「客户账套」里补建客户后再分配。';
+      }
+      if (customerReset) msg += '\n\nℹ️ 原先选中的客户在新数据里不存在，已切回「全部客户」。';
+      msg += backedUp
+        ? '\n\n💡 导入前的数据已备份，可在「导入」弹窗点「恢复导入前的数据」一键还原。'
+        : '\n\n⚠️ 本次没有备份，无法一键回退。建议立刻导出一次。';
       alert(msg);
     } catch (err) {
       alert('导入失败：' + err.message);
     }
   };
   reader.readAsText(_pendingImportFile);
-}
-
-/**
- * 按 id 合并：只补充本地没有的记录，已存在的原样保留。
- * 返回 {added, kept} —— 调用方要把条数如实报给用户，否则同 ID 全命中时
- * 界面会提示「导入完成」而数据毫无变化，用户根本不知道发生了什么。
- */
-function mergeById(key, incoming) {
-  const existing = DB.load(key, []);
-  const idSet = new Set(existing.map(item => item.id));
-  const stat = { added: 0, kept: 0 };
-  incoming.forEach(item => {
-    if (!item.id || !idSet.has(item.id)) {
-      existing.push(item);
-      if (item.id) idSet.add(item.id);
-      stat.added++;
-    } else {
-      stat.kept++;
-    }
-  });
-  DB.save(key, existing);
-  return stat;
-}
-
-/**
- * 按 id 覆盖：同 id 用文件里的整条记录替换，本地独有的记录保留。
- * 返回 {added, updated}。
- */
-function upsertById(key, incoming) {
-  const existing = DB.load(key, []);
-  const pos = new Map();
-  existing.forEach((item, i) => { if (item.id) pos.set(item.id, i); });
-  const stat = { added: 0, updated: 0 };
-  incoming.forEach(item => {
-    if (item.id && pos.has(item.id)) {
-      existing[pos.get(item.id)] = item;
-      stat.updated++;
-    } else {
-      existing.push(item);
-      if (item.id) pos.set(item.id, existing.length - 1);
-      stat.added++;
-    }
-  });
-  DB.save(key, existing);
-  return stat;
-}
-
-function cleanupOldBackups(keep) {
-  const keys = Object.keys(localStorage).filter(k => k.startsWith('backup_')).sort().reverse();
-  keys.slice(keep).forEach(k => localStorage.removeItem(k));
 }
 
 // ============================================================
