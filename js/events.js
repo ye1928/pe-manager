@@ -410,7 +410,7 @@ function initExcelImport() {
         const rows = XLSX.utils.sheet_to_json(sheet, { header: 1, raw: false });
 
         if (rows.length < 2) {
-          alert('Excel文件内容为空或只有表头，请检查文件格式。');
+          uiAlert('Excel文件内容为空或只有表头，请检查文件格式。');
           return;
         }
 
@@ -465,7 +465,7 @@ function initExcelImport() {
         }
 
         if (pendingNavImport.length === 0) {
-          alert('未找到有效的净值数据，请确保第一列是日期、第二列是净值。');
+          uiAlert('未找到有效的净值数据，请确保第一列是日期、第二列是净值。');
           return;
         }
 
@@ -502,7 +502,7 @@ function initExcelImport() {
 
       } catch (err) {
         console.error(err);
-        alert('Excel解析失败：' + err.message);
+        uiAlert('Excel解析失败：' + err.message);
       }
     };
     reader.readAsArrayBuffer(file);
@@ -560,7 +560,7 @@ function initExcelImport() {
     if (unitAdded > 0 && cumAdded > 0) msg += `，`;
     if (cumAdded > 0) msg += `累计净值 ${cumAdded} 条`;
     if (skipped > 0) msg += `；跳过 ${skipped} 条重复`;
-    alert(msg);
+    uiAlert(msg);
   });
 
   document.getElementById('btn-cancel-import-nav').addEventListener('click', function() {

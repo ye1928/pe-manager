@@ -481,7 +481,7 @@ function runDecisionAnalysis() {
   const category = document.getElementById('decision-category').value;
 
   if (!question) {
-    alert('请先描述你的问题');
+    uiAlert('请先描述你的问题');
     return;
   }
 
@@ -844,7 +844,7 @@ function saveKnowledge() {
   const relatedSymbolsStr = document.getElementById('knowledge-related-symbols').value.trim();
 
   if (!title || !content) {
-    alert('请填写标题和内容');
+    uiAlert('请填写标题和内容');
     return;
   }
 

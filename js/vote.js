@@ -1765,23 +1765,8 @@ function escapeHtml(text) {
   return div.innerHTML;
 }
 
-// Toast 提示
-function showToast(msg) {
-  const existing = document.getElementById('vote-toast');
-  if (existing) existing.remove();
-
-  const toast = document.createElement('div');
-  toast.id = 'vote-toast';
-  toast.style.cssText = 'position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:10px 20px;border-radius:8px;font-size:13px;z-index:10000;opacity:0;transition:opacity 0.3s;';
-  toast.textContent = msg;
-  document.body.appendChild(toast);
-
-  requestAnimationFrame(() => toast.style.opacity = '1');
-  setTimeout(() => {
-    toast.style.opacity = '0';
-    setTimeout(() => toast.remove(), 300);
-  }, 2000);
-}
+// Toast 提示由 ui-kit.js 统一提供（showToast），此处不再重复定义，
+// 否则同名函数会覆盖 ui-kit 版本、导致其他页面拿不到支持 type 的实现。
 
 function refreshCurrentPage() {
   // 切换客户后必须重绘"当前这一页"，否则界面还停在上一个客户的 DOM

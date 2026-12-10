@@ -29,7 +29,7 @@ const DB = {
         ? '浏览器本地存储空间已满（通常在 5MB 左右）。\n\n请先「导出备份」，再清理部分历史净值或旧数据后重试。'
         : '写入本地存储时出错：' + (err && err.message ? err.message : '未知错误') +
           '\n\n本次修改【没有】保存成功，请先「导出备份」，不要关闭页面。';
-      try { alert('⚠️ 保存失败\n\n' + hint); } catch (e) { /* 忽略告警失败 */ }
+      try { uiAlert('⚠️ 保存失败\n\n' + hint); } catch (e) { /* 忽略告警失败 */ }
       return false;
     }
   }
@@ -358,7 +358,7 @@ function toggleAllExportCb(on) {
 function doSelectiveExport() {
   const keys = [...document.querySelectorAll('.export-cb')]
     .filter(cb => cb.checked).map(cb => cb.value);
-  if (!keys.length) { alert('请至少选择一个数据类别！'); return; }
+  if (!keys.length) { uiAlert('请至少选择一个数据类别！'); return; }
 
   // 基金/股票/期货的账套靠 cid 关联客户。只导持仓不导客户，换台电脑后这些账套
   // 找不到主人（客户下拉为空），所有持仓只能挤在「全部客户」里。
@@ -385,7 +385,7 @@ function doSelectiveExport() {
   try { localStorage.setItem('last_export_at', String(Date.now())); } catch (e) { /* 忽略 */ }
   if (typeof renderBackupHint === 'function') renderBackupHint();
 
-  alert(`✅ 已导出（约 ${Math.round(blob.size / 1024)} KB）\n${payloadSummary(payload.data)}`
+  uiAlert(`✅ 已导出（约 ${Math.round(blob.size / 1024)} KB）\n${payloadSummary(payload.data)}`
     + (forced.length ? `\n\n已自动带上${forced.join('、')}：持仓账套依赖客户，不带会失去归属。` : '')
     + `\n📄 投资数据_选择性_${stamp}.json`);
 }
@@ -458,7 +458,7 @@ function importAllData(file) {
       }
 
       document.getElementById('modal-import-select').classList.add('open');
-    } catch(err) { alert('文件读取失败：' + err.message); _pendingImportFile = null; }
+    } catch(err) { uiAlert('文件读取失败：' + err.message); _pendingImportFile = null; }
   };
   reader.readAsText(_pendingImportFile);
 }
@@ -654,7 +654,7 @@ function savePreImportBackup() {
 function restorePreImportBackup() {
   const b = DB.load(IMPORT_BACKUP_KEY, null);
   if (!b || !b.data) {
-    alert('没有可恢复的「导入前备份」。\n\n每次导入前会自动生成一份，导入过之后这里才有内容。');
+    uiAlert('没有可恢复的「导入前备份」。\n\n每次导入前会自动生成一份，导入过之后这里才有内容。');
     return;
   }
   const when = fmtExportTime(b.backupTime || b.exportedAt) || '未知时间';
@@ -672,15 +672,15 @@ function restorePreImportBackup() {
   }
   refreshCurrentPage();
   if (typeof updateStorageSize === 'function') updateStorageSize();
-  alert(ok ? '✅ 已还原到导入前的数据。' : '⚠️ 还原时有类别写入失败（多半是空间不足），请立刻导出一次备份。');
+  uiAlert(ok ? '✅ 已还原到导入前的数据。' : '⚠️ 还原时有类别写入失败（多半是空间不足），请立刻导出一次备份。');
 }
 
 // 执行选择性导入
 function doSelectiveImport() {
-  if (!_pendingImportFile) { alert('没有待导入的文件！'); return; }
+  if (!_pendingImportFile) { uiAlert('没有待导入的文件！'); return; }
   const keys = [...document.querySelectorAll('.import-cb')]
     .filter(cb => cb.checked).map(cb => cb.value);
-  if (!keys.length) { alert('请至少选择一个数据类别！'); return; }
+  if (!keys.length) { uiAlert('请至少选择一个数据类别！'); return; }
   const modeInput = document.querySelector('input[name="import-mode"]:checked');
   const mode = modeInput ? modeInput.value : 'merge';
 
@@ -797,9 +797,9 @@ function doSelectiveImport() {
       msg += backedUp
         ? '\n\n💡 导入前的数据已备份，可在「导入」弹窗点「恢复导入前的数据」一键还原。'
         : '\n\n⚠️ 本次没有备份，无法一键回退。建议立刻导出一次。';
-      alert(msg);
+      uiAlert(msg);
     } catch (err) {
-      alert('导入失败：' + err.message);
+      uiAlert('导入失败：' + err.message);
     }
   };
   reader.readAsText(_pendingImportFile);

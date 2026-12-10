@@ -99,12 +99,44 @@ function computeAlerts() {
   return out;
 }
 
+// 跟踪中的基金不产生持仓盈亏，但净值断更意味着整个跟踪记录失去意义。
+// 这类基金数量可能很多（实际数据里 10 只），逐条列会把预警条刷屏，
+// 所以合并成一条汇总，点进去看具体列表。
+function trackingStaleSummary() {
+  const cfg = loadAlertsCfg();
+  if (!cfg.enabled) return null;
+  const list = getActiveFunds().filter(f => getCustomerStatus(f) === 'tracking');
+  const stale = [];
+  list.forEach(f => {
+    const navs = (f.navHistory || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const lastDate = navs.length ? navs[navs.length - 1].date : (f.navDate || '');
+    const d = daysSince(lastDate);
+    if (d != null && d >= cfg.staleDays) stale.push({ name: f.name, days: d, date: lastDate });
+  });
+  if (!stale.length) return null;
+  stale.sort((a, b) => b.days - a.days);
+  return { count: stale.length, max: stale[0].days, oldestDate: stale[0].date, staleDays: cfg.staleDays, names: stale.map(s => s.name) };
+}
+
+// 点汇总条 → 切到「投前跟踪」页签，直接看到这批基金
+// （总览页也用这条预警条，所以先切页再点页签）
+function jumpToTrackingStale() {
+  if (typeof switchPage === 'function') switchPage('pe-fund');
+  const tab = document.querySelector('#page-pe-fund .tabs .tab[data-tab="tracking"]');
+  if (!tab) return;
+  tab.closest('.tabs').querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  tab.classList.add('active');
+  currentPETab = 'tracking';
+  renderPEFund();
+}
+
 // 收起状态：只存内存，本次会话内保持（阈值保存触发重渲染时不会自己弹回来）
 let alertBarCollapsed = false;
 
 function alertBarHtml() {
   const alerts = computeAlerts();
-  if (!alerts.length) return '';
+  const trk = trackingStaleSummary();
+  if (!alerts.length && !trk) return '';
   const dangerCount = alerts.filter(a => a.level === 'danger').length;
   const color = dangerCount ? 'var(--red)' : 'var(--yellow)';
   // 整块红底在深色下过重；改用常规卡片底 + 左侧色条表达严重性
@@ -120,12 +152,20 @@ function alertBarHtml() {
       <span class="alert-kind">${a.kind}</span>
       <span class="alert-text" style="color:${color};">${a.text}</span>
       <span class="alert-detail" title="${a.detail}">${a.detail}</span>
-    </div>`).join('');
+    </div>`).join('')
+    + (trk ? `
+    <div class="alert-bar-item" style="border-top:1px dashed ${border};">
+      <span class="alert-dot" style="background:var(--yellow);"></span>
+      <span class="alert-name" onclick="jumpToTrackingStale()" style="cursor:pointer;">跟踪基金</span>
+      <span class="alert-kind">断更</span>
+      <span class="alert-text" style="color:var(--yellow);">${trk.count} 只跟踪基金净值超 ${trk.staleDays} 天未更新（最久 ${trk.max} 天）</span>
+      <span class="alert-detail" title="点击切到「投前跟踪」">${trk.oldestDate} 起未更新 · 点击查看 →</span>
+    </div>` : '');
 
   return `<div class="alert-bar-card" style="background:${bg};border:1px solid ${border};border-left:3px solid ${color};border-radius:8px;padding:11px 15px;margin-bottom:14px;">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
       <div style="font-size:13px;font-weight:600;color:${color};">
-        ${icon('alert', 14)} ${alerts.length} 条持仓预警${dangerCount ? `（其中 ${dangerCount} 条严重）` : ''}
+        ${icon('alert', 14)} ${alerts.length + (trk ? 1 : 0)} 条预警${dangerCount ? `（其中 ${dangerCount} 条严重）` : ''}
       </div>
       <div style="display:flex;gap:6px;">
         <button class="btn btn-sm btn-secondary" style="font-size:12px;padding:2px 10px;" onclick="openAlertsSetting()">阈值设置</button>

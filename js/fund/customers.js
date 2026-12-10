@@ -33,7 +33,7 @@ function switchCustomer(customerId) {
  */
 function requireCustomer(action) {
   if (currentCustomerId) return true;
-  alert('「全部客户」是汇总视图，不能直接' + action + '。\n\n请先在左上角「客户账套」里选择一个具体客户，再操作。');
+  uiAlert('「全部客户」是汇总视图，不能直接' + action + '。\n\n请先在左上角「客户账套」里选择一个具体客户，再操作。');
   return false;
 }
 
@@ -134,7 +134,7 @@ function saveCustomer() {
   const name = document.getElementById('customer-name').value.trim();
   const note = document.getElementById('customer-note').value.trim();
   const editId = document.getElementById('customer-edit-id').value;
-  if (!name) { alert('请输入客户名称'); return; }
+  if (!name) { uiAlert('请输入客户名称'); return; }
 
   if (editId) {
     const c = customers.find(x => x.id === editId);

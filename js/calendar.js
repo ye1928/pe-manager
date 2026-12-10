@@ -123,7 +123,7 @@ function showCalEventDetail(eventId) {
   if (!ev) {
     // 分红等自动生成的事件不落在 calendarEvents 里，没有独立记录可查。
     // 原代码此处引用未定义的 evId → 每次点击必抛 ReferenceError，弹窗永远弹不出来。
-    alert(`该事件为系统自动生成（编号 ${eventId}），暂无独立详情可查看。`);
+    uiAlert(`该事件为系统自动生成（编号 ${eventId}），暂无独立详情可查看。`);
     return;
   }
   if (confirm(`📅 ${ev.title}\n📆 日期：${ev.date}\n\n删除此事件？`)) {

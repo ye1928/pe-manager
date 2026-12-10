@@ -47,7 +47,7 @@ function openEditFund(fundId) {
 
 function saveFund() {
   const name = document.getElementById('fund-name').value.trim();
-  if (!name) { alert('请填写基金名称'); return; }
+  if (!name) { uiAlert('请填写基金名称'); return; }
 
   if (editingFundId) {
     const idx = funds.findIndex(f => f.id === editingFundId);
@@ -86,7 +86,7 @@ function saveFund() {
     // 新建的基金不属于任何人，切到具体客户后直接看不到。
     const ownerSel = document.getElementById('fund-owner');
     const ownerCid = (ownerSel && ownerSel.value) || currentCustomerId;
-    if (!ownerCid) { alert('请选择归属客户（当前是「全部客户」视图）'); return; }
+    if (!ownerCid) { uiAlert('请选择归属客户（当前是「全部客户」视图）'); return; }
     const newFund = {
       id: uuid(),
       name,
@@ -173,7 +173,7 @@ function openExitAllBatches(fundId) {
 
   const activeBatches = (getFundView(fund).batches || []).filter(b => !b.exitNav && b.note !== '跟踪');
   if (activeBatches.length === 0) {
-    alert('没有需要退出的实际持仓批次（跟踪记录除外）');
+    uiAlert('没有需要退出的实际持仓批次（跟踪记录除外）');
     return;
   }
 
@@ -340,14 +340,14 @@ function saveExitBatch() {
   const exitDate = document.getElementById('exit-batch-date').value;
   const exitNav = parseFloat(document.getElementById('exit-batch-nav').value);
   if (!exitDate || isNaN(exitNav) || exitNav <= 0) {
-    alert('请填写退出日期和退出净值'); return;
+    uiAlert('请填写退出日期和退出净值'); return;
   }
 
   if (currentExitAllBatches) {
     // 批量退出所有未退出批次
     const activeBatches = ledger.batches.filter(b => !b.exitNav && b.note !== '跟踪');
     if (activeBatches.length === 0) {
-      alert('没有需要退出的批次');
+      uiAlert('没有需要退出的批次');
       return;
     }
     
@@ -364,7 +364,7 @@ function saveExitBatch() {
     closeModal('modal-exit-batch');
     closeDetail();
     renderPEFund();
-    alert(`已成功退出 ${activeBatches.length} 个批次！\n退出日期：${exitDate}\n退出净值：${exitNav}`);
+    uiAlert(`已成功退出 ${activeBatches.length} 个批次！\n退出日期：${exitDate}\n退出净值：${exitNav}`);
   } else {
     // 单个批次退出
     const batch = ledger.batches.find(b => b.id === currentExitBatchId);
@@ -377,10 +377,10 @@ function saveExitBatch() {
     let exitShares = exitSharesInput ? parseFloat(exitSharesInput) : currentShares;
 
     if (isNaN(exitShares) || exitShares <= 0) {
-      alert('退出份额必须大于0'); return;
+      uiAlert('退出份额必须大于0'); return;
     }
     if (exitShares > currentShares) {
-      alert(`退出份额不能超过当前持有 ${fmt(currentShares, 4)} 万份`); return;
+      uiAlert(`退出份额不能超过当前持有 ${fmt(currentShares, 4)} 万份`); return;
     }
 
     const isPartial = exitSharesInput && exitShares > 0 && exitShares < currentShares;
@@ -442,7 +442,7 @@ function saveBatch() {
   // cd.batches —— 那个镜像只在渲染过之后才生效，直接调用会写进顶层空数组（数据隐形）。
   const ownerSel = document.getElementById('batch-owner');
   const ownerCid = (ownerSel && ownerSel.value) || currentCustomerId;
-  if (!ownerCid) { alert('请选择归属客户'); return; }
+  if (!ownerCid) { uiAlert('请选择归属客户'); return; }
   // 账套按需创建：客户开始投一只「别人已持有」的基金时，该客户名下还没有账套。
   // 原来这里直接报「没有账套」把路堵死，等于新客户永远无法申购存量基金。
   const accounts = fund.customers || (fund.customers = {});
@@ -450,8 +450,8 @@ function saveBatch() {
   const date = document.getElementById('batch-date').value;
   const amount = parseFloat(document.getElementById('batch-amount').value);
   const costNav = parseFloat(document.getElementById('batch-nav').value);
-  if (!date || isNaN(amount) || amount <= 0) { alert('请填写申购日期和金额'); return; }
-  if (isNaN(costNav) || costNav <= 0) { alert('请填写成本净值'); return; }
+  if (!date || isNaN(amount) || amount <= 0) { uiAlert('请填写申购日期和金额'); return; }
+  if (isNaN(costNav) || costNav <= 0) { uiAlert('请填写成本净值'); return; }
 
   target.batches = target.batches || [];
   target.batches.push({
@@ -547,8 +547,8 @@ function saveNav() {
   const unitNav = parseFloat(document.getElementById('nav-unit-value').value);
   const cumNav = parseFloat(document.getElementById('nav-cum-value').value);
   
-  if (!navDate) { alert('请填写净值日期'); return; }
-  if (isNaN(unitNav) && isNaN(cumNav)) { alert('请填写至少一个净值'); return; }
+  if (!navDate) { uiAlert('请填写净值日期'); return; }
+  if (isNaN(unitNav) && isNaN(cumNav)) { uiAlert('请填写至少一个净值'); return; }
   
   // 优先使用单位净值
   const navValue = isNaN(unitNav) ? cumNav : unitNav;
@@ -705,8 +705,8 @@ function saveNavHistory() {
   const cumNav = parseFloat(document.getElementById('nav-h-cum').value);
   const note = document.getElementById('nav-h-note').value.trim();
   
-  if (!date) { alert('请填写净值日期'); return; }
-  if (isNaN(unitNav) && isNaN(cumNav)) { alert('请填写至少一个净值'); return; }
+  if (!date) { uiAlert('请填写净值日期'); return; }
+  if (isNaN(unitNav) && isNaN(cumNav)) { uiAlert('请填写至少一个净值'); return; }
   
   // 优先使用单位净值，累计净值作为辅助
   const navValue = isNaN(unitNav) ? cumNav : unitNav;
@@ -715,7 +715,7 @@ function saveNavHistory() {
   // 检查该日期是否已有记录
   const exists = fund.navHistory?.find(h => h.date === date);
   if (exists) {
-    alert(`已有 ${date} 的净值记录，请先删除后再添加。`);
+    uiAlert(`已有 ${date} 的净值记录，请先删除后再添加。`);
     return;
   }
 
@@ -804,14 +804,14 @@ function saveEditedNavHistory() {
   const cumNav = parseFloat(document.getElementById('edit-nav-cum').value);
   const newNote = document.getElementById('edit-nav-note').value.trim();
   
-  if (!newDate) { alert('请填写净值日期'); return; }
-  if (isNaN(unitNav) && isNaN(cumNav)) { alert('请填写至少一个净值'); return; }
+  if (!newDate) { uiAlert('请填写净值日期'); return; }
+  if (isNaN(unitNav) && isNaN(cumNav)) { uiAlert('请填写至少一个净值'); return; }
   
   // 如果日期改变了，检查是否与已有记录冲突（排除自己）
   if (newDate !== navRecord.date) {
     const exists = fund.navHistory?.find(h => h.date === newDate && h.id !== currentEditNavId);
     if (exists) {
-      alert(`已有 ${newDate} 的净值记录，不能重复。`);
+      uiAlert(`已有 ${newDate} 的净值记录，不能重复。`);
       return;
     }
   }
@@ -902,7 +902,7 @@ function saveDividend() {
   if (!fund) return;
   const date = document.getElementById('div-date').value;
   const perShare = parseFloat(document.getElementById('div-per-share').value);
-  if (!date || isNaN(perShare) || perShare <= 0) { alert('请填写分红日期和每份额分红金额'); return; }
+  if (!date || isNaN(perShare) || perShare <= 0) { uiAlert('请填写分红日期和每份额分红金额'); return; }
 
   fund.dividends = fund.dividends || [];
   fund.dividends.push({
@@ -978,18 +978,21 @@ function updateDivPreview() {
 let batchNavCurrentTab = 'all';
 
 function openBatchNav() {
-  const today = new Date().toISOString().slice(0, 10);
+  // 不能直接 toISOString()：那是 UTC，北京时间 00:00–08:00 之间会取到昨天的日期。
+  const d = new Date();
+  const today = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
   document.getElementById('batch-nav-date').value = today;
-  batchNavCurrentTab = 'holding';
+  // 默认「全部」而不是「持仓中」：跟踪中的基金同样靠净值反映表现，
+  // 只默认给持仓中会让那批人永远补不上净值。已退出的在列表里沉底且默认不勾。
+  batchNavCurrentTab = 'all';
   document.querySelectorAll('#batch-nav-tab .tab.mini').forEach(t => {
-    t.classList.toggle('active', t.dataset.tab === 'holding');
+    t.classList.toggle('active', t.dataset.tab === 'all');
   });
   renderBatchNavList();
   document.getElementById('modal-batch-nav').classList.add('open');
 }
 
 function renderBatchNavList() {
-  const date = document.getElementById('batch-nav-date').value;
   const list = document.getElementById('batch-nav-list');
   if (!list) return;
 
@@ -1004,34 +1007,57 @@ function renderBatchNavList() {
     return;
   }
 
-  list.innerHTML = filtered.map(f => {
-    const lastNav = (f.navHistory || [])
-      .sort((a, b) => a.date.localeCompare(b.date))
-      .slice(-1)[0];
-    const lastUnit = lastNav ? lastNav.nav : null;
-    const lastCum = lastNav && lastNav.cumNav != null ? lastNav.cumNav : lastUnit;
-    const displayUnit = lastUnit != null ? lastUnit.toFixed(4) : '--';
-    const displayCum = lastCum != null ? lastCum.toFixed(4) : '--';
-    const checked = getCustomerStatus(f) === 'holding' ? 'checked' : '';
+  // 补净值时最先要知道「谁最该补」。按最后一条净值距今天数降序，
+  // 已退出的沉底（退出后净值不再影响持仓收益），每行再把上期日期和天数写出来。
+  const rows = filtered.map(f => {
+    const navs = (f.navHistory || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    const last = navs[navs.length - 1] || null;
+    const lastDate = (last && last.date) || f.navDate || null;
+    const days = lastDate ? Math.max(0, Math.floor((Date.now() - new Date(lastDate).getTime()) / 86400000)) : null;
+    const lastUnit = last && last.nav != null ? Number(last.nav) : (Number(f.latestNav) || null);
+    const lastCum = last && last.cumNav != null ? Number(last.cumNav) : lastUnit;
+    return { f, status: getCustomerStatus(f), lastDate, days, lastUnit, lastCum };
+  });
+
+  rows.sort((a, b) => {
+    const ae = a.status === 'exited', be = b.status === 'exited';
+    if (ae !== be) return ae ? 1 : -1;
+    return (b.days == null ? 99999 : b.days) - (a.days == null ? 99999 : a.days);
+  });
+
+  list.innerHTML = rows.map(r => {
+    const days = r.days;
+    const unitText = r.lastUnit != null ? r.lastUnit.toFixed(4) : '--';
+    const cumText = r.lastCum != null ? r.lastCum.toFixed(4) : '--';
+    // 默认勾选：持仓中的一律勾；跟踪中的只在断更超过 30 天时勾（刚更新过的勾上容易误录）
+    const checked = (r.status === 'holding' || (r.status === 'tracking' && days != null && days > 30)) ? 'checked' : '';
+    const ageCls = (days == null || days > 90) ? 'nav-age-old' : (days > 30 ? 'nav-age-warn' : '');
+    const ageText = days == null ? '无净值记录' : (days === 0 ? '今天' : days + ' 天前');
     return `<div style="padding:6px 10px;border-bottom:1px solid var(--border);font-size:12px;">
-      <div style="display:flex;align-items:center;gap:6px;margin-bottom:4px;">
-        <input type="checkbox" class="batch-nav-cb" data-fund-id="${f.id}" ${checked}>
-        <span style="width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;">${f.name}</span>
-        <span style="color:var(--text3);font-size:12px;">上期：单位${displayUnit} / 累计${displayCum}</span>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+        <input type="checkbox" class="batch-nav-cb" data-fund-id="${r.f.id}" ${checked}>
+        <span style="min-width:140px;max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;">${r.f.name}</span>
+        <span style="color:var(--text3);">上期：单位${unitText} / 累计${cumText}</span>
+        <span class="${ageCls}" style="margin-left:auto;white-space:nowrap;">${r.lastDate || '--'}${days == null ? '' : ' · '}${ageText}</span>
       </div>
       <div style="display:flex;gap:6px;padding-left:22px;">
-        <input type="number" class="form-input batch-nav-unit" data-fund-id="${f.id}"
+        <input type="number" class="form-input batch-nav-unit" data-fund-id="${r.f.id}"
           placeholder="单位净值" step="0.0001" style="width:110px;padding:3px 6px;font-size:12px;">
-        <input type="number" class="form-input batch-nav-cum" data-fund-id="${f.id}"
+        <input type="number" class="form-input batch-nav-cum" data-fund-id="${r.f.id}"
           placeholder="累计净值（选填）" step="0.0001" style="width:130px;padding:3px 6px;font-size:12px;">
       </div>
     </div>`;
   }).join('');
+
+  // 全选框跟着实际勾选状态走，避免显示未勾但下面已勾了一片
+  const cbs = list.querySelectorAll('.batch-nav-cb');
+  const selectAll = document.getElementById('batch-nav-select-all');
+  if (selectAll && cbs.length) selectAll.checked = Array.from(cbs).every(c => c.checked);
 }
 
 function confirmBatchNav() {
   const date = document.getElementById('batch-nav-date').value;
-  if (!date) { alert('请选择日期'); return; }
+  if (!date) { uiAlert('请选择日期'); return; }
 
   let successCount = 0;
   let skipCount = 0;
@@ -1094,6 +1120,6 @@ function confirmBatchNav() {
   }
 
   closeModal('modal-batch-nav');
-  alert(`录入完成！成功 ${successCount} 条${skipCount > 0 ? `，跳过 ${skipCount} 条（无净值或日期重复）` : ''}`);
+  uiAlert(`录入完成！成功 ${successCount} 条${skipCount > 0 ? `，跳过 ${skipCount} 条（无净值或日期重复）` : ''}`);
 }
 

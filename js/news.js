@@ -372,9 +372,9 @@ function saveArticle() {
   const date = document.getElementById('article-date').value;
   const title = document.getElementById('article-title').value.trim();
 
-  if (!source) { alert('请填写来源名称'); return; }
-  if (!date) { alert('请选择发布日期'); return; }
-  if (!title) { alert('请填写文章标题'); return; }
+  if (!source) { uiAlert('请填写来源名称'); return; }
+  if (!date) { uiAlert('请选择发布日期'); return; }
+  if (!title) { uiAlert('请填写文章标题'); return; }
 
   const tagsRaw = document.getElementById('article-tags').value || '';
   const tags = tagsRaw.split(/[,，、]/).map(t => t.trim()).filter(Boolean);
@@ -538,7 +538,7 @@ function openVerificationModal(articleId) {
 // 保存验证
 function saveVerification() {
   const result = document.getElementById('verification-result').value;
-  if (!result) { alert('请选择验证结果'); return; }
+  if (!result) { uiAlert('请选择验证结果'); return; }
 
   const article = articles.find(a => a.id === currentArticleId);
   if (!article) return;

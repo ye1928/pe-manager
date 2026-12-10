@@ -347,6 +347,13 @@ body {
   color: var(--text2); transition: all 0.2s; font-weight: 500;
 }
 .tab.active { background: var(--bg2); color: var(--text); box-shadow: var(--shadow-1); }
+/* 弹窗内的小号 tab 条：此前 .tab-group 没有任何样式，4 个 tab 按块级元素竖排，
+   占掉右侧一整列、把「批量录入净值」的列表压窄。 */
+.tab-group { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+
+/* 净值日期后的陈旧标记：>30 天黄、>90 天红 */
+.nav-age-warn { color: var(--yellow); }
+.nav-age-old { color: var(--red); font-weight: 500; }
 /* ========== TABLE ========== */
 .table-wrap { overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }

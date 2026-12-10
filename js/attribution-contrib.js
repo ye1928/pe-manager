@@ -167,11 +167,11 @@ function renderContribution() {
   btn.onclick = () => {
     const heldIds = [...contribHeld];
     if (heldIds.length < 2) {
-      alert('请至少选择2只持仓基金作为组合基准');
+      uiAlert('请至少选择2只持仓基金作为组合基准');
       return;
     }
     if (!contribCandidate) {
-      alert('请选择1只候选基金');
+      uiAlert('请选择1只候选基金');
       return;
     }
 

@@ -231,7 +231,7 @@ function saveFutures() {
   const marginRate = parseFloat(document.getElementById('futures-margin-rate').value) || 10;
   const direction = document.getElementById('futures-direction').value;
   const note = document.getElementById('futures-note').value.trim();
-  if (!code || !name) { alert('请填写品种代码和名称'); return; }
+  if (!code || !name) { uiAlert('请填写品种代码和名称'); return; }
 
   if (currentFuturesId) {
     // 方向是客户属性：编辑时只改当前客户这一份，不影响别的客户
@@ -246,7 +246,7 @@ function saveFutures() {
   } else {
     const ownerSel = document.getElementById('futures-owner');
     const ownerCid = (ownerSel && ownerSel.value) || currentCustomerId;
-    if (!ownerCid) { alert('请选择归属客户（当前是「全部客户」视图）'); return; }
+    if (!ownerCid) { uiAlert('请选择归属客户（当前是「全部客户」视图）'); return; }
     futures.push({
       id: uuid(), code, name, multiplier, price, marginRate, note,
       direction, // 顶层留一份，兼容老代码/导出
@@ -271,7 +271,7 @@ function deleteFutures(futuresId) {
     // 同 deleteStock：客户视图下只能操作自己的账套，不属于当前客户就拒绝，
     // 不能落到整条删除把别人的成交记录一起清掉。
     if (!accounts[currentCustomerId]) {
-      alert(`当前客户没有"${f.name}"的账套，无法在此视图删除。\n请切到持有它的客户，或切到「全部客户」视图操作。`);
+      uiAlert(`当前客户没有"${f.name}"的账套，无法在此视图删除。\n请切到持有它的客户，或切到「全部客户」视图操作。`);
       return;
     }
     const others = owners.filter(cid => cid !== currentCustomerId);
@@ -328,7 +328,7 @@ function saveFuturesTrade() {
   const price = parseFloat(document.getElementById('futures-trade-price').value);
   const qty = parseInt(document.getElementById('futures-trade-qty').value);
   const note = document.getElementById('futures-trade-note').value.trim();
-  if (!date || isNaN(price) || price <= 0 || isNaN(qty) || qty <= 0) { alert('请填写完整的成交信息'); return; }
+  if (!date || isNaN(price) || price <= 0 || isNaN(qty) || qty <= 0) { uiAlert('请填写完整的成交信息'); return; }
 
   const cid = resolveTradeCustomer(f, f.name);
   if (!cid) return;

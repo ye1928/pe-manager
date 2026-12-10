@@ -193,7 +193,7 @@ function saveStock() {
   // 现在接上：新增时若填了这两项，直接生成一条买入流水，省掉「建完再录一笔交易」。
   const initCost = parseFloat(document.getElementById('stock-cost').value);
   const initQty = parseFloat(document.getElementById('stock-quantity').value);
-  if (!code || !name) { alert('请填写股票代码和名称'); return; }
+  if (!code || !name) { uiAlert('请填写股票代码和名称'); return; }
 
   if (currentStockId) {
     const idx = stocks.findIndex(x => x.id === currentStockId);
@@ -203,7 +203,7 @@ function saveStock() {
     // 原来不写 customers，新建的股票不属于任何人，在客户视图里保存后立刻消失。
     const ownerSel = document.getElementById('stock-owner');
     const ownerCid = (ownerSel && ownerSel.value) || currentCustomerId;
-    if (!ownerCid) { alert('请选择归属客户（当前是「全部客户」视图）'); return; }
+    if (!ownerCid) { uiAlert('请选择归属客户（当前是「全部客户」视图）'); return; }
     const hasInit = !isNaN(initCost) && initCost > 0 && !isNaN(initQty) && initQty > 0;
     const initTrades = hasInit
       ? [{ id: uuid(), type: 'buy', date: new Date().toISOString().slice(0, 10), price: initCost, qty: initQty, note: '初始建仓（新增时录入）' }]
@@ -233,7 +233,7 @@ function deleteStock(stockId) {
     // 客户视图下只能操作本客户的账套。若这只股票不属于当前客户（正常列表已过滤，
     // 但详情页/外部调用仍可能触达），绝不能落到下面的「整条删除」分支把别人的数据删掉。
     if (!accounts[currentCustomerId]) {
-      alert(`当前客户没有"${s.name}"的账套，无法在此视图删除。\n请切到持有它的客户，或切到「全部客户」视图操作。`);
+      uiAlert(`当前客户没有"${s.name}"的账套，无法在此视图删除。\n请切到持有它的客户，或切到「全部客户」视图操作。`);
       return;
     }
     // 只摘掉当前客户的账套，别人持有的部分必须保留。
@@ -269,7 +269,7 @@ function resolveTradeCustomer(record, label) {
   const owners = Object.keys(record.customers || {});
   if (owners.length === 1) return owners[0];
   if (owners.length === 0) return null;
-  alert(`「${label}」同时属于 ${owners.length} 个客户，\n请先在右上角切到具体客户账套再录入交易。`);
+  uiAlert(`「${label}」同时属于 ${owners.length} 个客户，\n请先在右上角切到具体客户账套再录入交易。`);
   return null;
 }
 
@@ -306,7 +306,7 @@ function saveStockTrade() {
   const price = parseFloat(document.getElementById('stock-trade-price').value);
   const qty = parseInt(document.getElementById('stock-trade-qty').value);
   const note = document.getElementById('stock-trade-note').value.trim();
-  if (!date || isNaN(price) || price <= 0 || isNaN(qty) || qty <= 0) { alert('请填写完整的交易信息'); return; }
+  if (!date || isNaN(price) || price <= 0 || isNaN(qty) || qty <= 0) { uiAlert('请填写完整的交易信息'); return; }
 
   const cid = resolveTradeCustomer(stock, stock.name);
   if (!cid) return;

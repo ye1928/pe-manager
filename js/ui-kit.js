@@ -254,3 +254,44 @@ function refreshForTheme() {
   }
 }
 window.refreshForTheme = refreshForTheme;
+
+/* ========== 统一提示 ==========
+   原生 alert 会阻塞整个页面（弹窗期间无法切页、无法读图表），样式也不跟主题走。
+   这里提供一个全局 toast：短消息用它，长说明（多行 / 超过 60 字）仍走原生 alert，
+   因为 toast 两秒就消失，多行文字来不及读。 */
+const __rawAlert = window.alert.bind(window);
+let __toastTimer = null;
+
+function showToast(msg, type) {
+  const old = document.getElementById('app-toast');
+  if (old) old.remove();
+  if (__toastTimer) { clearTimeout(__toastTimer); __toastTimer = null; }
+
+  const borderMap = { success: '#34D399', warn: '#E3B341', error: '#F26D6D' };
+  const t = document.createElement('div');
+  t.id = 'app-toast';
+  t.textContent = String(msg == null ? '' : msg);
+  t.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(6px);'
+    + 'background:#24292F;color:#fff;padding:9px 18px;border-radius:8px;font-size:13px;line-height:1.5;'
+    + 'z-index:10001;opacity:0;transition:opacity .18s,transform .18s;box-shadow:0 6px 20px rgba(0,0,0,.18);'
+    + 'max-width:70vw;white-space:pre-line;'
+    + (borderMap[type] ? 'border-left:3px solid ' + borderMap[type] + ';' : '');
+  document.body.appendChild(t);
+  requestAnimationFrame(function () {
+    t.style.opacity = '1';
+    t.style.transform = 'translateX(-50%) translateY(0)';
+  });
+  __toastTimer = setTimeout(function () {
+    t.style.opacity = '0';
+    t.style.transform = 'translateX(-50%) translateY(6px)';
+    setTimeout(function () { t.remove(); }, 250);
+  }, 2400);
+}
+
+// 替换 alert() 的统一入口：短消息 toast，长/多行说明保留原生弹窗
+function uiAlert(msg, type) {
+  const s = String(msg == null ? '' : msg);
+  if (s.length > 60 || s.indexOf('\n') >= 0) { __rawAlert(s); return; }
+  showToast(s, type);
+}
+

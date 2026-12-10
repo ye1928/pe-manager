@@ -67,6 +67,14 @@ function fundCardHtml(f, calc) {
 
   const strategyTags = (f.strategy || '其他').split('|').map(s => `<span style="font-size:12px;color:var(--text3);background:var(--bg3);padding:1px 6px;border-radius:4px;">${s.trim()}</span>`).join('');
 
+  // 净值新鲜度：实际数据里常有一批基金半年没更新，卡片只写日期得让用户自己算天数。
+  // 以 navDate 为准，缺失时取 navHistory 最后一条。
+  const navDateStr = f.navDate
+    || ((f.navHistory || []).slice().sort((a, b) => String(b.date).localeCompare(String(a.date)))[0] || {}).date
+    || null;
+  const navDays = navDateStr ? Math.max(0, Math.floor((Date.now() - new Date(navDateStr).getTime()) / 86400000)) : null;
+  const navAgeCls = navDays == null ? '' : navDays > 90 ? 'nav-age-old' : navDays > 30 ? 'nav-age-warn' : '';
+
   return `<div class="fund-card" data-fund-id="${f.id}">
     <div class="fund-card-header">
       <div>
@@ -100,7 +108,7 @@ function fundCardHtml(f, calc) {
       <span>${f.company || '未知机构'}</span>
       <span>·</span>
       <span>${lastBatchDate ? lastBatchDate + ' 申购' : '-- 申购'}</span>
-      ${f.latestNav ? `<span>·</span><span>净值 ${f.navDate || '--'}</span>` : ''}
+      ${f.latestNav ? `<span>·&nbsp;</span><span>净值 <span class="${navAgeCls}">${navDateStr || '--'}${navDays != null ? ' · ' + navDays + ' 天前' : ''}</span></span>` : ''}
       <span style="margin-left:auto;color:var(--accent);cursor:pointer;" data-action="open-detail" data-fund-id="${f.id}">详情 →</span>
     </div>
   </div>`;

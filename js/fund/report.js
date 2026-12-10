@@ -179,11 +179,11 @@ function exportFundReport(fundId) {
   // 报告按「当前客户视角」出：状态/业绩报酬/批次都是账套级字段，
   // 直接用顶层对象会把别的客户或旧结构的数据写进报告
   const fund = getFundView((typeof funds !== 'undefined' ? funds : []).find(f => f.id === fundId));
-  if (!fund) { alert('未找到该基金'); return; }
+  if (!fund) { uiAlert('未找到该基金'); return; }
   const html = buildFundReportHtml(fund);
   const w = window.open('', '_blank');
   if (!w) {
-    alert('浏览器拦截了新窗口。请允许本页弹出窗口后重试，或在基金详情页改用「下载报告」。');
+    uiAlert('浏览器拦截了新窗口。请允许本页弹出窗口后重试，或在基金详情页改用「下载报告」。');
     return;
   }
   w.document.open();
@@ -194,7 +194,7 @@ function exportFundReport(fundId) {
 function downloadFundReport(fundId) {
   const rawFund = (typeof funds !== 'undefined' ? funds : []).find(f => f.id === fundId);
   const fund = getFundView(rawFund);
-  if (!fund) { alert('未找到该基金'); return; }
+  if (!fund) { uiAlert('未找到该基金'); return; }
   const stamp = new Date().toISOString().slice(0, 10);
   const blob = new Blob([buildFundReportHtml(fund)], { type: 'text/html;charset=utf-8' });
   const a = document.createElement('a');
