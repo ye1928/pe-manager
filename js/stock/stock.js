@@ -1,6 +1,20 @@
 ﻿// ============================================================
 // STOCK — CALC
 // ============================================================
+
+// 列表搜索：按名称 / 代码 / 市场过滤当前阶段的股票
+let stockSearchKeyword = '';
+function setStockSearch(v) {
+  stockSearchKeyword = v || '';
+  renderStockList();
+}
+function clearStockSearch() {
+  stockSearchKeyword = '';
+  const el = document.getElementById('stock-search');
+  if (el) el.value = '';
+  renderStockList();
+}
+
 function calcStock(stock) {
   const trades = stock.trades || [];
   if (trades.length === 0) return { qty: 0, avgCost: 0, avgCostTotal: 0, realizedGain: 0, currentValue: 0, floatingGain: 0, netGain: 0, buyQty: 0, sellQty: 0 };
@@ -47,11 +61,20 @@ function renderStockStats() {
 function renderStockList() {
   renderStockStats();
   const views = getActiveStockViews();
-  const filtered = views.filter(s => s.status === currentStockTab);
+  const base = views.filter(s => s.status === currentStockTab);
+  const kw = stockSearchKeyword.trim().toLowerCase();
+  const filtered = kw
+    ? base.filter(s => [s.name, s.code, s.market].filter(Boolean).some(v => String(v).toLowerCase().includes(kw)))
+    : base;
   const area = document.getElementById('stock-list-area');
   if (filtered.length === 0) {
-    const emptyText = currentStockTab === 'holding' ? '暂无持仓股票' : currentStockTab === 'watchlist' ? '暂无自选股票' : '暂无已卖出记录';
-    area.innerHTML = `<div class="empty-state"><div class="icon">${currentStockTab === 'holding' ? '📈' : '⭐'}</div><div class="title">${emptyText}</div><div class="desc">点击右上角"新增"添加股票</div></div>`;
+    // 搜索没命中 ≠ 这个阶段没有股票，两种要说清，否则会被当成数据丢失
+    if (kw && base.length) {
+      area.innerHTML = `<div class="empty-state"><div class="icon">🔍</div><div class="title">没有匹配「${escapeHtml(kw)}」的股票</div><div class="desc">当前阶段共 ${base.length} 只，试试更短的关键词</div><div style="margin-top:14px;"><button class="btn btn-secondary btn-sm" onclick="clearStockSearch()">清空搜索</button></div></div>`;
+    } else {
+      const emptyText = currentStockTab === 'holding' ? '暂无持仓股票' : currentStockTab === 'watchlist' ? '暂无自选股票' : '暂无已卖出记录';
+      area.innerHTML = `<div class="empty-state"><div class="icon">${currentStockTab === 'holding' ? '📈' : '⭐'}</div><div class="title">${emptyText}</div><div class="desc">点击右上角"新增"添加股票</div></div>`;
+    }
     return;
   }
   /* 0 不挂涨跌色：白底上 0.00 飘红会像告警，也不该带 + 号 */

@@ -21,7 +21,7 @@
   } catch (e) { /* localStorage 不可用时保持静态默认浅色 */ }
 })();
 </script>
-<link rel="stylesheet" href="css/style.css?v=20261208d">
+<link rel="stylesheet" href="css/style.css?v=20261210b">
 </head>
 <body>
 
@@ -90,6 +90,7 @@
 
   <div class="sidebar-footer">
     数据存储于本地 · <span id="storage-size">0KB</span>
+    <div id="backup-hint" style="margin-top:3px;font-size:11px;cursor:pointer;" onclick="exportAllData()" title="点击打开导出"></div>
   </div>
 </div>
 
@@ -140,12 +141,18 @@
       </div>
     </div>
 
-    <!-- 阶段Tabs + 批量录入按钮 -->
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;">
+    <!-- 阶段Tabs + 搜索 + 视图切换 + 批量录入按钮 -->
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
       <div class="tabs" style="flex:1;margin-bottom:0;">
         <div class="tab active" data-tab="holding">持仓中</div>
         <div class="tab" data-tab="tracking">投前跟踪</div>
         <div class="tab" data-tab="exited">已退出</div>
+      </div>
+      <input type="text" class="news-filter-input" id="fund-search" placeholder="搜索基金 / 管理人 / 策略"
+             oninput="setFundSearch(this.value)" style="min-width:190px;">
+      <div class="view-switch">
+        <button class="active" data-fund-view="flat" onclick="setFundView('flat')">平铺</button>
+        <button data-fund-view="group" onclick="setFundView('group')">分组</button>
       </div>
       <button class="btn btn-primary btn-sm" id="btn-batch-nav" style="display:none;">批量录入净值</button>
     </div>
@@ -180,10 +187,14 @@
       </div>
     </div>
 
-    <div class="tabs" id="stock-tabs" style="margin-bottom:12px;">
-      <div class="tab active" data-stock-tab="holding">持仓中</div>
-      <div class="tab" data-stock-tab="watchlist">自选池</div>
-      <div class="tab" data-stock-tab="sold">已卖出</div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+      <div class="tabs" id="stock-tabs" style="margin-bottom:0;flex:1;">
+        <div class="tab active" data-stock-tab="holding">持仓中</div>
+        <div class="tab" data-stock-tab="watchlist">自选池</div>
+        <div class="tab" data-stock-tab="sold">已卖出</div>
+      </div>
+      <input type="text" class="news-filter-input" id="stock-search" placeholder="搜索股票 / 代码"
+             oninput="setStockSearch(this.value)" style="min-width:170px;">
     </div>
     <div id="stock-list-area"></div>
 
@@ -219,10 +230,14 @@
       </div>
     </div>
 
-    <div class="tabs" id="futures-tabs" style="margin-bottom:12px;">
-      <div class="tab active" data-futures-tab="holding">持仓中</div>
-      <div class="tab" data-futures-tab="watchlist">关注品种</div>
-      <div class="tab" data-futures-tab="closed">已平仓</div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px;flex-wrap:wrap;">
+      <div class="tabs" id="futures-tabs" style="margin-bottom:0;flex:1;">
+        <div class="tab active" data-futures-tab="holding">持仓中</div>
+        <div class="tab" data-futures-tab="watchlist">关注品种</div>
+        <div class="tab" data-futures-tab="closed">已平仓</div>
+      </div>
+      <input type="text" class="news-filter-input" id="futures-search" placeholder="搜索合约 / 品种 / 代码"
+             oninput="setFuturesSearch(this.value)" style="min-width:170px;">
     </div>
     <div id="futures-list-area"></div>
 
@@ -1571,8 +1586,8 @@
 
 
 <!-- JS Modules -->
-<script src="js/ui-kit.js?v=20261208d"></script>
-<script src="js/store.js?v=20261208d"></script>
+<script src="js/ui-kit.js?v=20261210b"></script>
+<script src="js/store.js?v=20261210b"></script>
 <!-- 导出选择模态框 -->
 <div class="modal-overlay" id="modal-export-select">
   <div class="modal" style="max-width:460px;">
@@ -1697,30 +1712,30 @@
   </div>
 </div>
 
-<script src="js/utils.js?v=20261208d"></script>
-<script src="js/utils-extra.js?v=20261208d"></script>
-<script src="js/fund/calc.js?v=20261208d"></script>
-<script src="js/perf-ext.js?v=20261208d"></script>
-<script src="js/fund/render.js?v=20261208d"></script>
-<script src="js/fund/report.js?v=20261208d"></script>
-<script src="js/fund/modal.js?v=20261208d"></script>
-<script src="js/fund/customers.js?v=20261208d"></script>
-<script src="js/stock/stock.js?v=20261208d"></script>
-<script src="js/stock/analyze.js?v=20261208d"></script>
-<script src="js/futures/futures.js?v=20261208d"></script>
-<script src="js/attribution.js?v=20261208d"></script>
-<script src="js/attribution-contrib.js?v=20261208d"></script>
-<script src="js/bench-index.js?v=20261208d"></script>
-<script src="js/attribution-compare.js?v=20261208d"></script>
-<script src="js/attribution-heatmap.js?v=20261208d"></script>
-<script src="js/alerts.js?v=20261208d"></script>
-<script src="js/dashboard.js?v=20261208d"></script>
-<script src="js/vote.js?v=20261208d"></script>
-<script src="js/news.js?v=20261208d"></script>
-<script src="js/knowledge.js?v=20261208d"></script>
-<script src="js/calendar.js?v=20261208d"></script>
-<script src="js/events.js?v=20261208d"></script>
-<script src="js/app.js?v=20261208d"></script>
-<script src="js/portfolio-ai.js?v=20261208d"></script>
+<script src="js/utils.js?v=20261210b"></script>
+<script src="js/utils-extra.js?v=20261210b"></script>
+<script src="js/fund/calc.js?v=20261210b"></script>
+<script src="js/perf-ext.js?v=20261210b"></script>
+<script src="js/fund/render.js?v=20261210b"></script>
+<script src="js/fund/report.js?v=20261210b"></script>
+<script src="js/fund/modal.js?v=20261210b"></script>
+<script src="js/fund/customers.js?v=20261210b"></script>
+<script src="js/stock/stock.js?v=20261210b"></script>
+<script src="js/stock/analyze.js?v=20261210b"></script>
+<script src="js/futures/futures.js?v=20261210b"></script>
+<script src="js/attribution.js?v=20261210b"></script>
+<script src="js/attribution-contrib.js?v=20261210b"></script>
+<script src="js/bench-index.js?v=20261210b"></script>
+<script src="js/attribution-compare.js?v=20261210b"></script>
+<script src="js/attribution-heatmap.js?v=20261210b"></script>
+<script src="js/alerts.js?v=20261210b"></script>
+<script src="js/dashboard.js?v=20261210b"></script>
+<script src="js/vote.js?v=20261210b"></script>
+<script src="js/news.js?v=20261210b"></script>
+<script src="js/knowledge.js?v=20261210b"></script>
+<script src="js/calendar.js?v=20261210b"></script>
+<script src="js/events.js?v=20261210b"></script>
+<script src="js/app.js?v=20261210b"></script>
+<script src="js/portfolio-ai.js?v=20261210b"></script>
 </body>
 </html>

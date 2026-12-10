@@ -11,6 +11,43 @@ function updateStorageSize() {
   const kb = (total / 1024).toFixed(1);
   const el = document.getElementById('storage-size');
   if (el) el.textContent = kb + 'KB';
+  if (typeof renderBackupHint === 'function') renderBackupHint();
+}
+
+/**
+ * 侧边栏备份提示。
+ * 全部数据只在 localStorage 里，清缓存/换设备就没了；
+ * 导出功能有，但没人会主动记得导。这里把「多久没备份」摆在眼前。
+ * 分档：≤7 天灰、8~30 天黄、>30 天红。
+ *
+ * 无记录时不写「从未导出过」——旧版导出不记时间，上线后老用户一律没记录，
+ * 那样写等于冤枉他「你从没备份过」。只说「建议导出一次」。
+ */
+function renderBackupHint() {
+  const el = document.getElementById('backup-hint');
+  if (!el) return;
+  let last = 0;
+  try { last = Number(localStorage.getItem('last_export_at')) || 0; } catch (e) { last = 0; }
+
+  if (!last) {
+    el.style.color = 'var(--yellow)';
+    el.textContent = '建议导出一次备份';
+    return;
+  }
+  const days = Math.floor((Date.now() - last) / 86400000);
+  if (days <= 0) {
+    el.style.color = 'var(--text3)';
+    el.textContent = '上次备份：今天';
+  } else if (days <= 7) {
+    el.style.color = 'var(--text3)';
+    el.textContent = `上次备份：${days} 天前`;
+  } else if (days <= 30) {
+    el.style.color = 'var(--yellow)';
+    el.textContent = `上次备份：${days} 天前，建议导出一次`;
+  } else {
+    el.style.color = 'var(--red)';
+    el.textContent = `上次备份：${days} 天前，数据有丢失风险`;
+  }
 }
 
 function updateDate() {

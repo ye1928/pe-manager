@@ -126,6 +126,9 @@ function renderAttribution() {
       plugins: {
         legend: { display: false },
         tooltip: {
+          // 走 chartBase 的浅底深字（与总览一致）。原先不设 backgroundColor 会落到
+          // Chart.js 默认的黑底白字，和总览页两套风格。
+          ...chartBase().tooltip,
           callbacks: { label: ctx => `${ctx.raw >= 0 ? '+' : ''}${fmtWan(ctx.raw)}` }
         }
       },
@@ -160,7 +163,7 @@ function renderAttribution() {
     options: {
       responsive: true, maintainAspectRatio: false,
       indexAxis: 'y',
-      plugins: { legend: { display: false }, tooltip: { callbacks: { label: ctx => `${ctx.raw >= 0 ? '+' : ''}${fmtWan(ctx.raw)}` } } },
+      plugins: { legend: { display: false }, tooltip: { ...chartBase().tooltip, callbacks: { label: ctx => `${ctx.raw >= 0 ? '+' : ''}${fmtWan(ctx.raw)}` } } },
       scales: {
         x: { ticks: { color: cv('--text3'), callback: v => fmtWan(v) }, grid: { color: cv('--border') } },
         y: { ticks: { color: cv('--text3'), font: { size: 11 } }, grid: { display: false } }
@@ -195,6 +198,7 @@ function renderAttribution() {
       plugins: {
         legend: { position: 'bottom', labels: { color: cv('--text3'), font: { size: 12 } } },
         tooltip: {
+          ...chartBase().tooltip,
           callbacks: {
             label: ctx => {
               const pct = totalCost > 0 ? (ctx.raw / totalCost * 100).toFixed(1) : 0;
@@ -225,7 +229,7 @@ function renderAttribution() {
       cutout: '65%',
       plugins: {
         legend: { position: 'bottom', labels: { color: cv('--text3'), font: { size: 12 } } },
-        tooltip: { callbacks: { label: ctx => ` ${ctx.label}: ${ctx.raw}个` } }
+        tooltip: { ...chartBase().tooltip, callbacks: { label: ctx => ` ${ctx.label}: ${ctx.raw}个` } }
       }
     }
   });
@@ -990,6 +994,7 @@ function renderPortfolioSim() {
       plugins: {
         legend: { position: 'bottom', labels: { color: cv('--text3'), font: { size: 11 }, boxWidth: 12 } },
         tooltip: {
+          ...chartBase().tooltip,
           callbacks: {
             label: ctx => ` ${ctx.dataset.label}: ${ctx.parsed.y.toFixed(4)}`,
           }
@@ -1424,6 +1429,7 @@ function renderNavFit() {
       plugins: {
         legend: { position: 'bottom', labels: { color: cv('--text3'), font: { size: 12 }, boxWidth: 16 } },
         tooltip: {
+          ...chartBase().tooltip,
           callbacks: {
             title: items => {
               if (!items.length) return '';
@@ -1824,6 +1830,7 @@ function renderPeriodAnalysis() {
       plugins: {
         legend: { position: 'bottom', labels: { color: cv('--text3'), font: { size: 11 }, boxWidth: 14 } },
         tooltip: {
+          ...chartBase().tooltip,
           callbacks: {
             label: ctx => {
               const v = ctx.parsed.y;

@@ -732,6 +732,19 @@ textarea.form-input { resize: vertical; min-height: 70px; }
   padding: 7px 12px; font-size: 13px; color: var(--text); min-width: 180px;
 }
 .news-filter-input:focus { outline: none; border-color: var(--accent); }
+/* 视图切换（平铺 / 分组）：小分段控件。
+   不用 .tab 类 —— 那套是下划线页签样式，放在状态页签旁边会被当成第 4 个阶段。 */
+.view-switch {
+  display: flex; gap: 2px; background: var(--bg3); padding: 3px; border-radius: 8px;
+  flex-shrink: 0;
+}
+.view-switch button {
+  border: none; background: transparent; cursor: pointer;
+  padding: 5px 12px; border-radius: 6px; font-size: 12px; font-weight: 500;
+  color: var(--text2); font-family: inherit; transition: all .15s;
+}
+.view-switch button:hover { color: var(--text); }
+.view-switch button.active { background: var(--bg2); color: var(--text); box-shadow: var(--shadow-1); }
 /* ========== ATTRIBUTION TABS ========== */
 .tag-sm {
   display: inline-block; padding: 2px 6px; border-radius: 4px;

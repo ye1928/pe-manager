@@ -1,6 +1,20 @@
 ﻿// ============================================================
 // FUTURES — CALC
 // ============================================================
+
+// 列表搜索：按合约名 / 品种代码 / 方向过滤当前阶段的合约
+let futuresSearchKeyword = '';
+function setFuturesSearch(v) {
+  futuresSearchKeyword = v || '';
+  renderFuturesList();
+}
+function clearFuturesSearch() {
+  futuresSearchKeyword = '';
+  const el = document.getElementById('futures-search');
+  if (el) el.value = '';
+  renderFuturesList();
+}
+
 function calcFutures(f) {
   const trades = f.trades || [];
   if (trades.length === 0) return { qty: 0, avgCost: 0, margin: 0, floatGain: 0, realizedGain: 0, netGain: 0, openQty: 0, closeQty: 0 };
@@ -61,11 +75,20 @@ function renderFuturesStats() {
 function renderFuturesList() {
   renderFuturesStats();
   const views = getActiveFuturesViews();
-  const filtered = views.filter(f => f.status === currentFuturesTab);
+  const base = views.filter(f => f.status === currentFuturesTab);
+  const kw = futuresSearchKeyword.trim().toLowerCase();
+  const filtered = kw
+    ? base.filter(f => [f.name, f.code, f.market, f.direction].filter(Boolean).some(v => String(v).toLowerCase().includes(kw)))
+    : base;
   const area = document.getElementById('futures-list-area');
   if (filtered.length === 0) {
-    const emptyText = currentFuturesTab === 'holding' ? '暂无持仓合约' : currentFuturesTab === 'watchlist' ? '暂无关注品种' : '暂无已平仓记录';
-    area.innerHTML = `<div class="empty-state"><div class="icon">📦</div><div class="title">${emptyText}</div><div class="desc">点击右上角"新增"添加合约</div></div>`;
+    // 搜索没命中 ≠ 这个阶段没有合约
+    if (kw && base.length) {
+      area.innerHTML = `<div class="empty-state"><div class="icon">🔍</div><div class="title">没有匹配「${escapeHtml(kw)}」的合约</div><div class="desc">当前阶段共 ${base.length} 个，试试更短的关键词</div><div style="margin-top:14px;"><button class="btn btn-secondary btn-sm" onclick="clearFuturesSearch()">清空搜索</button></div></div>`;
+    } else {
+      const emptyText = currentFuturesTab === 'holding' ? '暂无持仓合约' : currentFuturesTab === 'watchlist' ? '暂无关注品种' : '暂无已平仓记录';
+      area.innerHTML = `<div class="empty-state"><div class="icon">📦</div><div class="title">${emptyText}</div><div class="desc">点击右上角"新增"添加合约</div></div>`;
+    }
     return;
   }
   /* 0 不挂涨跌色：白底上 0.00 飘红会像告警，也不该带 + 号 */

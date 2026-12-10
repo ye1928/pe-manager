@@ -3,6 +3,38 @@
 // ============================================================
 let fundGroupCollapsed = {};
 
+// 基金页视图偏好：平铺（按业绩排序）/ 分组（按管理人）。
+// 默认平铺 —— 25 只基金按管理人分成 13 组时，绝大多数组只有 1~2 只，
+// 每组一个标题行反而把页面拉得很长，找一只基金要滚好几屏。
+let fundViewMode = 'flat';
+try {
+  const saved = localStorage.getItem('fund_view_mode');
+  if (saved === 'group' || saved === 'flat') fundViewMode = saved;
+} catch (e) { /* localStorage 不可用时用默认值 */ }
+
+let fundSearchKeyword = '';
+
+function setFundSearch(v) {
+  fundSearchKeyword = v || '';
+  renderPEFund();
+}
+
+function clearFundSearch() {
+  fundSearchKeyword = '';
+  const el = document.getElementById('fund-search');
+  if (el) el.value = '';
+  renderPEFund();
+}
+
+function setFundView(mode) {
+  fundViewMode = mode === 'group' ? 'group' : 'flat';
+  try { localStorage.setItem('fund_view_mode', fundViewMode); } catch (e) { /* 忽略 */ }
+  document.querySelectorAll('#page-pe-fund .view-switch button').forEach(b => {
+    b.classList.toggle('active', b.dataset.fundView === fundViewMode);
+  });
+  renderPEFund();
+}
+
 function toggleFundGroup(company) {
   fundGroupCollapsed[company] = !fundGroupCollapsed[company];
   // 直接操作 DOM，不整列表重绘
@@ -12,7 +44,74 @@ function toggleFundGroup(company) {
   if (arrow) arrow.classList.toggle('expanded');
 }
 
+/**
+ * 单只基金的卡片 HTML。
+ * 抽出来是因为「平铺」和「分组」两种视图要渲染同样的卡片，
+ * 原来的写法把卡片内联在分组 map 里，平铺就复制一份，改字段时必然漏掉一边。
+ * calc 可由调用方传入，避免调用方已算过又算一遍。
+ */
+function fundCardHtml(f, calc) {
+  calc = calc || calcFund(f, currentCustomerId);
+  // 申购日：直接读 f.batches 只在旧结构数据上成立。批次账套化之后顶层数组可能为空，
+  // 全部客户视图会显示成「-- 申购」，所以这里改成「所有客户账套 + 顶层」取最新的一笔。
+  const batchDates = Object.values(f.customers || {})
+    .flatMap(cd => (cd.batches || []).map(b => b.date))
+    .concat((f.batches || []).map(b => b.date))
+    .filter(Boolean);
+  const lastBatchDate = batchDates.sort().pop() || null;
+  const statusTag = (getCustomerStatus(f)) === 'holding'
+    ? '<span class="tag tag-blue">持仓中</span>'
+    : f.status === 'tracking'
+    ? '<span class="tag tag-yellow">跟踪中</span>'
+    : '<span class="tag tag-gray">已退出</span>';
+
+  const strategyTags = (f.strategy || '其他').split('|').map(s => `<span style="font-size:12px;color:var(--text3);background:var(--bg3);padding:1px 6px;border-radius:4px;">${s.trim()}</span>`).join('');
+
+  return `<div class="fund-card" data-fund-id="${f.id}">
+    <div class="fund-card-header">
+      <div>
+        <div class="fund-name">${f.name}</div>
+        <div style="display:flex;align-items:center;gap:6px;margin-top:2px;">${strategyTags}</div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;">${statusTag}</div>
+    </div>
+    <div class="fund-card-body">
+      <div class="fund-card-main">
+        <div class="fund-card-main-label">总净盈亏</div>
+        <div class="fund-card-main-value ${pnlClass(calc.netGain)}">
+          ${calc.netGain >= 0 ? '+' : ''}${fmtWan(calc.netGain)}
+        </div>
+        <div class="fund-card-main-pct ${pnlClass(calc.totalGainPct)}">${fmtPct(calc.totalGainPct)}</div>
+      </div>
+      <div class="fund-card-sub">
+        <div class="fund-card-sub-item">
+          <div class="fund-card-sub-label">最新净值</div>
+          <div class="fund-card-sub-value">${f.latestNav ? fmt(f.latestNav, 4) : '--'}</div>
+        </div>
+        ${calc.totalFloating !== 0 ? `<div class="fund-card-sub-item">
+          <div class="fund-card-sub-label">浮动盈亏</div>
+          <div class="fund-card-sub-value ${pnlClass(calc.totalFloating)}">
+            ${calc.totalFloating >= 0 ? '+' : ''}${fmtWan(calc.totalFloating)}
+          </div>
+        </div>` : ''}
+      </div>
+    </div>
+    <div class="fund-card-footer">
+      <span>${f.company || '未知机构'}</span>
+      <span>·</span>
+      <span>${lastBatchDate ? lastBatchDate + ' 申购' : '-- 申购'}</span>
+      ${f.latestNav ? `<span>·</span><span>净值 ${f.navDate || '--'}</span>` : ''}
+      <span style="margin-left:auto;color:var(--accent);cursor:pointer;" data-action="open-detail" data-fund-id="${f.id}">详情 →</span>
+    </div>
+  </div>`;
+}
+
 function renderPEFund() {
+  // 视图偏好存在 localStorage，HTML 里的 active 是写死的「平铺」，
+  // 每次渲染按实际偏好校正，避免刷新后按钮高亮与实际视图不一致。
+  document.querySelectorAll('#page-pe-fund .view-switch button').forEach(b => {
+    b.classList.toggle('active', b.dataset.fundView === fundViewMode);
+  });
   const stats = getPEStats();
   const alertBar = document.getElementById('fund-alert-bar');
   if (alertBar && typeof alertBarHtml === 'function') alertBar.innerHTML = alertBarHtml();
@@ -32,18 +131,45 @@ function renderPEFund() {
     .map(f => getFundView(f))
     .filter(f => getCustomerStatus(f) === currentPETab);
 
-  if (filtered.length === 0) {
-    list.innerHTML = `<div class="empty-state">
-      <div class="icon">${currentPETab === 'holding' ? '🏦' : currentPETab === 'tracking' ? '🔍' : '✅'}</div>
-      <div class="title">${currentPETab === 'holding' ? '暂无持仓基金' : currentPETab === 'tracking' ? '暂无跟踪基金' : '暂无退出记录'}</div>
-      <div class="desc">点击右上角"新增"添加基金</div>
-    </div>`;
+  const kw = fundSearchKeyword.trim().toLowerCase();
+  const searched = kw
+    ? filtered.filter(f => [f.name, f.company, f.strategy, f.id]
+        .filter(Boolean)
+        .some(v => String(v).toLowerCase().includes(kw)))
+    : filtered;
+
+  if (searched.length === 0) {
+    // 「搜索没命中」和「这个阶段本来就没有」要分开说，
+    // 否则输入关键词后看到「暂无持仓基金」，会以为数据丢了。
+    if (kw && filtered.length) {
+      list.innerHTML = `<div class="empty-state">
+        <div class="icon">🔍</div>
+        <div class="title">没有匹配「${escapeHtml(kw)}」的基金</div>
+        <div class="desc">当前阶段共 ${filtered.length} 只，试试更短的关键词</div>
+        <div style="margin-top:14px;"><button class="btn btn-secondary btn-sm" onclick="clearFundSearch()">清空搜索</button></div>
+      </div>`;
+    } else {
+      list.innerHTML = `<div class="empty-state">
+        <div class="icon">${currentPETab === 'holding' ? '🏦' : currentPETab === 'tracking' ? '🔍' : '✅'}</div>
+        <div class="title">${currentPETab === 'holding' ? '暂无持仓基金' : currentPETab === 'tracking' ? '暂无跟踪基金' : '暂无退出记录'}</div>
+        <div class="desc">点击右上角"新增"添加基金</div>
+      </div>`;
+    }
+    return;
+  }
+
+  // 平铺视图：不分组，按净盈亏从高到低。找一只基金时不用先想它属于哪个管理人。
+  if (fundViewMode === 'flat') {
+    const rows = searched
+      .map(f => ({ f, calc: calcFund(f, currentCustomerId) }))
+      .sort((a, b) => b.calc.netGain - a.calc.netGain);
+    list.innerHTML = `<div class="fund-group-body">${rows.map(r => fundCardHtml(r.f, r.calc)).join('')}</div>`;
     return;
   }
 
   // 按管理人（company）分组
   const groups = {};
-  filtered.forEach(f => {
+  searched.forEach(f => {
     const company = f.company || '未分类';
     if (!groups[company]) groups[company] = [];
     groups[company].push(f);
@@ -71,61 +197,7 @@ function renderPEFund() {
         </div>
       </div>
       <div class="fund-group-body ${isCollapsed ? 'collapsed' : ''}" data-company="${company}">
-        ${groupFunds.map(f => {
-          const calc = calcFund(f, currentCustomerId);
-          // 申购日：直接读 f.batches 只在旧结构数据上成立。批次账套化之后顶层数组可能为空，
-          // 全部客户视图会显示成「-- 申购」，所以这里改成「所有客户账套 + 顶层」取最新的一笔。
-          const batchDates = Object.values(f.customers || {})
-            .flatMap(cd => (cd.batches || []).map(b => b.date))
-            .concat((f.batches || []).map(b => b.date))
-            .filter(Boolean);
-          const lastBatchDate = batchDates.sort().pop() || null;
-          const statusTag = (getCustomerStatus(f)) === 'holding'
-            ? '<span class="tag tag-blue">持仓中</span>'
-            : f.status === 'tracking'
-            ? '<span class="tag tag-yellow">跟踪中</span>'
-            : '<span class="tag tag-gray">已退出</span>';
-
-          const strategyTags = (f.strategy || '其他').split('|').map(s => `<span style="font-size:12px;color:var(--text3);background:var(--bg3);padding:1px 6px;border-radius:4px;">${s.trim()}</span>`).join('');
-
-          return `<div class="fund-card" data-fund-id="${f.id}">
-            <div class="fund-card-header">
-              <div>
-                <div class="fund-name">${f.name}</div>
-                <div style="display:flex;align-items:center;gap:6px;margin-top:2px;">${strategyTags}</div>
-              </div>
-              <div style="display:flex;align-items:center;gap:8px;">${statusTag}</div>
-            </div>
-            <div class="fund-card-body">
-              <div class="fund-card-main">
-                <div class="fund-card-main-label">总净盈亏</div>
-                <div class="fund-card-main-value ${pnlClass(calc.netGain)}">
-                  ${calc.netGain >= 0 ? '+' : ''}${fmtWan(calc.netGain)}
-                </div>
-                <div class="fund-card-main-pct ${pnlClass(calc.totalGainPct)}">${fmtPct(calc.totalGainPct)}</div>
-              </div>
-              <div class="fund-card-sub">
-                <div class="fund-card-sub-item">
-                  <div class="fund-card-sub-label">最新净值</div>
-                  <div class="fund-card-sub-value">${f.latestNav ? fmt(f.latestNav, 4) : '--'}</div>
-                </div>
-                ${calc.totalFloating !== 0 ? `<div class="fund-card-sub-item">
-                  <div class="fund-card-sub-label">浮动盈亏</div>
-                  <div class="fund-card-sub-value ${pnlClass(calc.totalFloating)}">
-                    ${calc.totalFloating >= 0 ? '+' : ''}${fmtWan(calc.totalFloating)}
-                  </div>
-                </div>` : ''}
-              </div>
-            </div>
-            <div class="fund-card-footer">
-              <span>${f.company || '未知机构'}</span>
-              <span>·</span>
-              <span>${lastBatchDate ? lastBatchDate + ' 申购' : '-- 申购'}</span>
-              ${f.latestNav ? `<span>·</span><span>净值 ${f.navDate || '--'}</span>` : ''}
-              <span style="margin-left:auto;color:var(--accent);cursor:pointer;" data-action="open-detail" data-fund-id="${f.id}">详情 →</span>
-            </div>
-          </div>`;
-        }).join('')}
+        ${groupFunds.map(f => fundCardHtml(f)).join('')}
       </div>
     </div>`;
   }).join('');

@@ -380,6 +380,11 @@ function doSelectiveExport() {
   URL.revokeObjectURL(url);
   closeModal('modal-export-select');
 
+  // 记录上次导出时间，侧边栏据此提示「距上次备份 N 天」。
+  // 数据只存在 localStorage，浏览器清缓存/换设备就没了，但人不会主动记得导出。
+  try { localStorage.setItem('last_export_at', String(Date.now())); } catch (e) { /* 忽略 */ }
+  if (typeof renderBackupHint === 'function') renderBackupHint();
+
   alert(`✅ 已导出（约 ${Math.round(blob.size / 1024)} KB）\n${payloadSummary(payload.data)}`
     + (forced.length ? `\n\n已自动带上${forced.join('、')}：持仓账套依赖客户，不带会失去归属。` : '')
     + `\n📄 投资数据_选择性_${stamp}.json`);
