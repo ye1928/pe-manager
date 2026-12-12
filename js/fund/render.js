@@ -4,11 +4,13 @@
 let fundGroupCollapsed = {};
 
 // 基金页视图偏好：平铺（按业绩排序）/ 分组（按管理人）。
-// 默认平铺 —— 25 只基金按管理人分成 13 组时，绝大多数组只有 1~2 只，
-// 每组一个标题行反而把页面拉得很长，找一只基金要滚好几屏。
-let fundViewMode = 'flat';
+// 默认分组 —— 用户习惯按管理人看持仓，切到平铺只是临时找一只基金。
+// 键名带 v2：12-11 那版把默认改成平铺，老键里可能已躺着 'flat'，会盖掉新默认，
+// 换键让它一次性回到分组；之后用户自己点平铺/分组的显式选择照常记住。
+const FUND_VIEW_KEY = 'fund_view_mode_v2';
+let fundViewMode = 'group';
 try {
-  const saved = localStorage.getItem('fund_view_mode');
+  const saved = localStorage.getItem(FUND_VIEW_KEY);
   if (saved === 'group' || saved === 'flat') fundViewMode = saved;
 } catch (e) { /* localStorage 不可用时用默认值 */ }
 
@@ -28,7 +30,7 @@ function clearFundSearch() {
 
 function setFundView(mode) {
   fundViewMode = mode === 'group' ? 'group' : 'flat';
-  try { localStorage.setItem('fund_view_mode', fundViewMode); } catch (e) { /* 忽略 */ }
+  try { localStorage.setItem(FUND_VIEW_KEY, fundViewMode); } catch (e) { /* 忽略 */ }
   document.querySelectorAll('#page-pe-fund .view-switch button').forEach(b => {
     b.classList.toggle('active', b.dataset.fundView === fundViewMode);
   });
