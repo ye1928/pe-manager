@@ -34,7 +34,12 @@ const CMP_COLS = [
 ];
 
 function cmpFundPool() {
-  return (typeof funds !== 'undefined' ? funds : []).filter(f => (f.navHistory || []).length >= 2);
+  // 按当前客户账套过滤：与相关性/净值拟合/组合一致（那三处用的都是 getActiveFunds）。
+  // 原样读全局 funds 时，客户视图下对比表会列出别的客户的基金。
+  const src = (typeof getActiveFunds === 'function')
+    ? getActiveFunds()
+    : (typeof funds !== 'undefined' ? funds : []);
+  return src.filter(f => (f.navHistory || []).length >= 2);
 }
 
 function cmpBenchNavs() {
@@ -44,7 +49,8 @@ function cmpBenchNavs() {
     return b ? benchToNavArray(b) : null;
   }
   if (cmpBenchId.startsWith('fund:')) {
-    const f = (typeof funds !== 'undefined' ? funds : []).find(x => x.id === cmpBenchId.slice(5));
+    // 用同一份（已按客户过滤的）池子取基准净值，否则下拉里没有这只基金、信息比率却仍在按它算
+    const f = cmpFundPool().find(x => String(x.id) === cmpBenchId.slice(5));
     return f ? (f.navHistory || []) : null;
   }
   return null;
@@ -113,6 +119,9 @@ function renderFundCompare() {
     return;
   }
   if (cmpSelected === null) cmpSelected = new Set(pool.map(f => f.id));
+
+  // 切换客户账套后，原先选的基准基金可能已不在当前范围：清空，否则下拉里看不见它、信息比率却仍按它计算
+  if (cmpBenchId.startsWith('fund:') && !pool.some(f => String(f.id) === cmpBenchId.slice(5))) cmpBenchId = '';
 
   // 基准下拉：指数 + 其他基金
   const idxList = loadBenchIndexes();

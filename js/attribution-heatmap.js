@@ -10,7 +10,12 @@ let hmYear = 'all';
 
 // 返回 { months: ['2024-01', ...], rows: [{ fund, byMonth: {ym: ret}, yearRet: {2024: r} }] }
 function hmBuildData() {
-  const list = (typeof funds !== 'undefined' ? funds : []).filter(f => (f.navHistory || []).length >= 2);
+  // 必须按当前客户账套过滤：与「周期收益」列表（renderPeriodAnalysis 用 getActiveFunds）同源。
+  // 原样读全局 funds 时，客户视图下会把别的客户的基金也画进热力图，行数和胜率都被放大。
+  const src = (typeof getActiveFunds === 'function')
+    ? getActiveFunds()
+    : (typeof funds !== 'undefined' ? funds : []);
+  const list = src.filter(f => (f.navHistory || []).length >= 2);
   const monthSet = new Set();
   const rows = [];
 

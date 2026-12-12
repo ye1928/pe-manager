@@ -16,7 +16,16 @@ function renderContributionTab() {
     return;
   }
 
-  const allFunds = funds.filter(f => (f.navHistory || []).length >= 10);
+  // 按当前客户账套过滤：与「组合构建」同源（getPortfolioFunds 也走 getActiveFunds）。
+  // 原样读全局 funds 时，客户视图下候选池会混进别的客户的基金。
+  const src = (typeof getActiveFunds === 'function') ? getActiveFunds() : funds;
+  const allFunds = src.filter(f => (f.navHistory || []).length >= 10);
+
+  // 切客户后，之前勾选的基金可能已不在当前范围：剔除，避免「界面上看不见、计算时仍在用」
+  const inScope = new Set(allFunds.map(f => String(f.id)));
+  [...contribHeld].forEach(id => { if (!inScope.has(String(id))) contribHeld.delete(id); });
+  if (contribCandidate && !inScope.has(String(contribCandidate))) contribCandidate = null;
+
   if (allFunds.length === 0) {
     heldDiv.innerHTML = '<span style="color:var(--text3);font-size:12px;">暂无净值数据 ≥10 条的基金</span>';
     candDiv.innerHTML = '';

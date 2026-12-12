@@ -50,6 +50,12 @@ function renderAttribution() {
   const totalGain = totalFundGain + totalStockGain + totalFuturesGain;
   const totalCount = totalFundCount + totalStockCount + totalFuturesCount;
 
+  // 三类资产混算时分母口径不同：基金=申购本金、股票=持仓成本、期货=保证金绝对值（杠杆口径）。
+  // 合成出的百分比不对应任何单一资产的真实收益率，所以只在真有股票/期货时才标注，纯基金视图不加噪声。
+  const blendedCost = totalStockCost > 0 || totalFuturesCost > 0;
+  const blendedTip = '分母 = 基金申购本金 + 股票持仓成本 + 期货保证金绝对值。期货是杠杆口径，'
+    + '三类混合后的百分比不对应任何单一资产的真实收益率；单类收益请看「收益来源分布」。';
+
   // 概览卡片
   const overviewEl = document.getElementById('attribution-overview');
   overviewEl.innerHTML = `
@@ -62,8 +68,9 @@ function renderAttribution() {
       <div class="stat-value ${pnlClass(totalGain)}">${totalGain >= 0 ? '+' : ''}${fmtWan(totalGain)}</div>
     </div>
     <div class="stat-card">
-      <div class="stat-label">累计收益率</div>
+      <div class="stat-label"${blendedCost ? ` title="${blendedTip}"` : ''}>累计收益率</div>
       <div class="stat-value ${pnlClass(totalGain)}">${totalCost > 0 ? fmtPct(totalGain / totalCost) : '--'}</div>
+      ${blendedCost ? `<div class="stat-sub" title="${blendedTip}" style="cursor:help;">分母含股票成本 / 期货保证金，非纯基金口径</div>` : ''}
     </div>
     <div class="stat-card">
       <div class="stat-label">投资标的数</div>
