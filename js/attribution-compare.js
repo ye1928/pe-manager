@@ -182,7 +182,7 @@ function renderFundCompare() {
     }).join('');
     return `<tr>
       <td style="padding:8px;border-bottom:1px solid var(--border);font-size:12px;white-space:nowrap;max-width:180px;overflow:hidden;text-overflow:ellipsis;" title="${r.fund.name}">
-        <span style="cursor:pointer;color:var(--accent);" onclick="openDetail('${r.fund.id}')">${r.fund.name}</span>
+        <span style="cursor:pointer;color:var(--accent);" onclick="openDetail('${r.fund.id}')">${r.fund.name}</span>${r.perf.navBasis === 'mixed' ? `<span title="该基金部分净值点缺少累计净值，两种口径混在一条序列里，交界处可能出现假涨跌；补充分红或累计净值后指标才可信" style="color:var(--yellow);cursor:help;margin-left:3px;">⚠</span>` : ''}
       </td>${cells}</tr>`;
   }).join('');
 
@@ -236,7 +236,8 @@ function renderFundCompare() {
       <div style="padding:0 12px 12px;font-size:11px;color:var(--text3);line-height:1.7;">
         * 年化复利=按 365/持有天数 复利外推；年化单利=区间收益 ÷ 年数，不做复利放大。<br>
         * 最大回撤为负值，越接近 0 越好；回撤修复天数为空表示尚未修复到前高。<br>
-        * 信息比率依赖基准，且基准频率与基金不同时会按日期就近配对（非索引对齐）。
+        * 信息比率依赖基准，且基准频率与基金不同时会按日期就近配对（非索引对齐）。<br>
+        ${withPerf.some(r => r.perf.navBasis === 'mixed') ? '* 名称后的 ⚠ 表示该基金部分净值点缺少累计净值（两种口径混用），波动率与回撤可能偏高，补分红或累计净值后才可信。' : ''}
       </div>
     </div>`;
 }

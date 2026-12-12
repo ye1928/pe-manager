@@ -55,23 +55,41 @@ function calcPerformance(fund, startDate = null, endDate = null, benchmarkNavs =
     return { date: p.date, nav: p.nav, cumNav };
   });
 
+  // 口径一致性：一部分点带累计净值、一部分只有单位净值时，两种口径混在一条序列里，
+  // 交界处会凭空出现几十个点的假涨跌（实测润州正行7号在 2026-02-27 算出 +48.46%）。
+  // 这里只做标记、供界面提示，不改变任何计算口径。
+  const withCumCount = navs.filter(p => p.cumNav != null || p.type === 'cumulative').length;
+  const navBasis = withCumCount === 0 ? 'unit' : (withCumCount === n ? 'cum' : 'mixed');
+
   // 计算每段收益率和实际天数间隔（支持日频/周频/月频/断点数据）
   // 同时记录日期，用于回撤修复时间计算
   const segments = [];
   for (let i = 1; i < n; i++) {
     const prevDate = new Date(navs[i-1].date);
     const currDate = new Date(navs[i].date);
-    const days = Math.max(1, (currDate - prevDate) / 86400000); // 实际日历天数
+    // 日期可能是 "2024.7.26-31" 这类非标准写法，差值会变成 NaN。
+    // 这里先记 null，循环结束后用有效段的中位间隔补上，收益率照常保留。
+    // 否则一个脏日期就会让 avgDays 变成 NaN，下面年化因子的三个判断全部落空、
+    // 落到兜底分支，年化波动被开方放大 1.4 倍以上。
+    const rawDays = (currDate - prevDate) / 86400000;
     const prevCum = cumulativeNavs[i-1].cumNav;
     const currCum = cumulativeNavs[i].cumNav;
     // 跳过无效数据点（cumNav 为 0、null、undefined 或非数值）
     if (!prevCum || !currCum || !isFinite(prevCum) || !isFinite(currCum)) continue;
     const r = (currCum - prevCum) / prevCum;
     if (!isFinite(r)) continue; // 跳过异常收益率（如 Infinity）
-    segments.push({ days, r, date: navs[i].date, prevDate: navs[i-1].date });
+    segments.push({ days: (isFinite(rawDays) && rawDays > 0) ? rawDays : null, r, date: navs[i].date, prevDate: navs[i-1].date });
   }
 
   if (segments.length < 2) return null;
+
+  // 补上因脏日期缺失的段间隔：用有效段的中位数（同一基金频率通常一致），
+  // 保证收益序列完整、年化因子不被 NaN 带偏。
+  const validSegDays = segments.map(s => s.days).filter(d => d != null).sort((a, b) => a - b);
+  if (validSegDays.length) {
+    const medianSegDays = validSegDays[Math.floor(validSegDays.length / 2)];
+    segments.forEach(s => { if (s.days == null) s.days = medianSegDays; });
+  }
 
   // 1. 总收益率（使用累计净值）
   const totalReturn = (cumulativeNavs[n-1].cumNav - cumulativeNavs[0].cumNav) / cumulativeNavs[0].cumNav;
@@ -96,6 +114,8 @@ function calcPerformance(fund, startDate = null, endDate = null, benchmarkNavs =
   else if (avgDays < 10) annFactor = 52;
   else if (avgDays < 45) annFactor = 12;
   else annFactor = Math.max(1, Math.floor(segments.length / years));
+  // 再来一道兜底：任何原因导致的 NaN/0 都按月频处理，绝不让开方把波动率炸大
+  if (!isFinite(annFactor) || annFactor <= 0) annFactor = 12;
   const logReturns = segments.map(s => {
     const r = s.r;
     if (r <= -1 || !isFinite(r)) return 0;
@@ -421,6 +441,7 @@ function calcPerformance(fund, startDate = null, endDate = null, benchmarkNavs =
     totalReturn,
     annualizedReturn,
     annualizedReturnSimple,
+    navBasis,
     omegaRatio,
     annualizedVol: safeVol,
     sharpe,
