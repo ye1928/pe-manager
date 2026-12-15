@@ -80,6 +80,13 @@ const DASH_NAV_RANGES = [
   { key: 'all', label: '全部' },
 ];
 let dashNavRange = 'ytd';
+// 区间收益率的算法：dietz = Modified Dietz 资金加权（默认）｜simple = 不加权（收益 ÷ 期初资产）
+const DASH_NAV_WEIGHT_KEY = 'dash_nav_weight';
+let dashNavWeight = 'dietz';
+try {
+  const savedW = localStorage.getItem(DASH_NAV_WEIGHT_KEY);
+  if (savedW === 'dietz' || savedW === 'simple') dashNavWeight = savedW;
+} catch (e) { /* localStorage 不可用时用默认值 */ }
 
 function localDateStr(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -112,6 +119,12 @@ function dashRangeBounds(key) {
 function setDashNavRange(key) {
   if (!DASH_NAV_RANGES.some(r => r.key === key)) return;
   dashNavRange = key;
+  renderDashboard();
+}
+
+function setDashNavWeight(w) {
+  dashNavWeight = w === 'simple' ? 'simple' : 'dietz';
+  try { localStorage.setItem(DASH_NAV_WEIGHT_KEY, dashNavWeight); } catch (e) { /* 忽略 */ }
   renderDashboard();
 }
 
@@ -224,9 +237,15 @@ function dashNavSummaryHtml(r, label) {
   }
   const color = r.gain >= 0 ? 'var(--red)' : 'var(--green)';
   const amt = (r.gain >= 0 ? '+' : '') + fmtWan(r.gain);
-  const pct = r.rate == null ? '--' : (r.rate >= 0 ? '+' : '') + (r.rate * 100).toFixed(2) + '%';
+  const weighted = dashNavWeight !== 'simple';
+  // 金额口径不变，只有收益率分母随开关切换
+  const denom = weighted ? r.denom : r.beginAssets;
+  const rate = denom > 0 ? r.gain / denom : null;
+  const pct = rate == null ? '--' : (rate >= 0 ? '+' : '') + (rate * 100).toFixed(2) + '%';
   const tip = '收益 = 期末市值 − 期初市值 + 期间出金 − 期间入金 + 期间分红（市值按单位净值×份额）\n'
-    + '收益率 = 收益 ÷ [期初资产 + Σ(现金流 × 剩余天数 / 总天数)]，资金加权（Modified Dietz）\n'
+    + '当前：' + (weighted
+      ? '资金加权（Modified Dietz）= 收益 ÷ [期初资产 + Σ(现金流 × 剩余天数 / 总天数)]'
+      : '不加权 = 收益 ÷ 期初资产（期间现金流不调整分母，见右上角可切换）') + '\n'
     + '仅统计基金；未计业绩报酬；期初无净值点（净值序列晚于区间起点）时按首个可得净值估值\n'
     + '期末按各基金最近净值估值，停更基金取更早的净值日';
   const navSpan = r.asOf ? (r.asOf === r.asOfMax ? `截至 ${r.asOf}` : `净值 ${r.asOf} ~ ${r.asOfMax}`) : '';
@@ -234,7 +253,11 @@ function dashNavSummaryHtml(r, label) {
     <span class="dash-nav-sum-label">${label}收益</span>
     <span class="dash-nav-sum-amt" style="color:${color};">${amt}</span>
     <span class="dash-nav-sum-pct" style="color:${color};">${pct}</span>
-    <span class="dash-nav-sum-meta">资金加权${navSpan ? ` · ${navSpan}` : ''} · 仅基金</span>
+    <span class="dash-nav-sum-meta">${navSpan ? `${navSpan} · ` : ''}仅基金</span>
+    <span class="view-switch dash-nav-weight" id="dash-nav-weight">
+      <button class="${weighted ? 'active' : ''}" data-nav-weight="dietz" onclick="setDashNavWeight('dietz')">资金加权</button>
+      <button class="${!weighted ? 'active' : ''}" data-nav-weight="simple" onclick="setDashNavWeight('simple')">不加权</button>
+    </span>
   </div>`;
 }
 

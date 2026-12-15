@@ -1164,8 +1164,11 @@ textarea.form-input { resize: vertical; min-height: 70px; }
 .dash-nav-sum-pct { font-size: 13px; font-weight: 600; }
 .dash-nav-sum-meta { font-size: 11px; color: var(--text3); }
 #dash-nav-range { flex-wrap: wrap; }
+.dash-nav-weight { margin-left: auto; padding: 2px; }
+.dash-nav-weight button { padding: 2px 8px; font-size: 11px; }
 @media (max-width: 520px) {
   #dash-nav-range button { padding: 5px 8px; font-size: 11px; }
+  .dash-nav-weight button { padding: 2px 6px; font-size: 10.5px; }
 }
 
 /* 资产配置 */
