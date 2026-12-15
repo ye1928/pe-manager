@@ -69,6 +69,175 @@ function switchPage(pageId) {
 // ============================================================
 // OVERVIEW DASHBOARD
 // ============================================================
+
+// ===== 净值走势区间切换 + 区间收益（金额 + Modified Dietz 资金加权收益率）=====
+const DASH_NAV_RANGES = [
+  { key: 'ytd', label: '今年以来' },
+  { key: '1m',  label: '近1月' },
+  { key: '3m',  label: '近3月' },
+  { key: '6m',  label: '近6月' },
+  { key: '1y',  label: '近1年' },
+  { key: 'all', label: '全部' },
+];
+let dashNavRange = 'ytd';
+
+function localDateStr(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+// 区间起止都用本地日期（toISOString 取的是 UTC，北京时间 0~8 点会掉一天）
+function dashRangeBounds(key) {
+  const now = new Date();
+  const end = localDateStr(now);
+  let start;
+  if (key === 'ytd') {
+    start = `${now.getFullYear()}-01-01`;
+  } else if (key === 'all') {
+    let min = null;
+    getActiveFunds().forEach(f => (f.navHistory || []).forEach(p => {
+      if (p.date && (!min || p.date < min)) min = p.date;
+    }));
+    start = min || end;
+  } else {
+    const months = { '1m': 1, '3m': 3, '6m': 6, '1y': 12 }[key] || 12;
+    // 先落到目标月 1 号再取当月最后一天，避免 3-31 减 1 个月溢出成 3-03
+    const d = new Date(now.getFullYear(), now.getMonth() - months, 1);
+    const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    d.setDate(Math.min(now.getDate(), lastDay));
+    start = localDateStr(d);
+  }
+  return { start, end };
+}
+
+function setDashNavRange(key) {
+  if (!DASH_NAV_RANGES.some(r => r.key === key)) return;
+  dashNavRange = key;
+  renderDashboard();
+}
+
+/**
+ * 区间收益（仅基金）：金额口径 + Modified Dietz 资金加权收益率
+ *   收益   = 期末市值 − 期初市值 + 期间出金 − 期间入金 + 期间分红
+ *   收益率 = 收益 ÷ [期初资产 + Σ(每笔现金流 × 剩余天数 / 总天数)]
+ * - 市值按「份额 × 单位净值」；分红是现金落袋、净值已除权，所以要单独加回。
+ * - 股票/期货没有历史价格序列，算不出期初市值，不参与。
+ * - 未计业绩报酬（与 calcFund 的「净收益」差这一项）。
+ */
+function calcFundPeriodReturn(start, end) {
+  const endD = new Date(end);
+  const totalDays = Math.max(1, Math.round((endD - new Date(start)) / 86400000));
+  // Modified Dietz 权重：现金流发生日距期末的剩余天数占比（越早流入/越晚流出，权重越大）
+  const weight = (date) => {
+    const daysLeft = (endD - new Date(date)) / 86400000;
+    if (!isFinite(daysLeft)) return 0;
+    return Math.min(1, Math.max(0, daysLeft / totalDays));
+  };
+
+  let eq0 = 0, eq1 = 0, inflow = 0, outflow = 0, div = 0, wflow = 0;
+  let asOfMin = null, asOfMax = null;
+
+  getActiveFunds().forEach(fund => {
+    const navs = (fund.navHistory || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+    if (!navs.length) return;
+    const navAt = (date) => { let hit = null; for (const p of navs) { if (p.date <= date) hit = p; else break; } return hit; };
+    const n1 = navAt(end);
+    if (!n1) return; // 净值序列还没覆盖到区间末，无法估值
+    const n0 = navAt(start);
+
+    // 与 calcFund 同口径：按账套逐个展开（全部客户视图下合并各客户账套；新结构基金顶层 batches 为空）
+    const hasAccounts = !!(fund.customers && Object.keys(fund.customers).length > 0);
+    let ledgers;
+    if (currentCustomerId) {
+      ledgers = [fund.customers?.[currentCustomerId] || (hasAccounts ? { batches: [] } : fund)];
+    } else {
+      ledgers = hasAccounts ? Object.values(fund.customers) : [fund];
+    }
+    const dividends = fund.dividends || [];
+    let fundEq0 = 0, fundEq1 = 0, sharesAtEnd = 0;
+
+    ledgers.forEach(cd => {
+      const batches = cd.batches || [];
+      const origQty = b => (Number(b.amount) || 0) / (Number(b.costNav) || 1);
+      const isExitedBatch = b => b.exitNav != null && b.exitNav !== '';
+      // 已退出份额：部分退出写 exitShares；整笔退出（有 exitNav 但没写 exitShares）就是全部原始份额
+      const exitQty = b => (Number(b.exitShares) || 0) || (isExitedBatch(b) ? origQty(b) : 0);
+
+      let s0 = 0, s1 = 0;
+      batches.forEach(b => {
+        const orig = origQty(b);
+        const exitDate = b.exitDate || '';
+        const exited = isExitedBatch(b);
+        // 期初/期末份额：只算在对应时点前已申购、且尚未退出的份额
+        if (b.date <= start) s0 += Math.max(0, orig - (exited && exitDate && exitDate <= start ? exitQty(b) : 0));
+        if (b.date <= end)   s1 += Math.max(0, orig - (exited && exitDate && exitDate <= end ? exitQty(b) : 0));
+
+        // 入金：区间内的新申购（申购日恰为期初日算「期初已持有」，不算流入）
+        if (b.date > start && b.date <= end) {
+          const amt = Number(b.amount) || 0;
+          inflow += amt;
+          wflow += amt * weight(b.date);
+        }
+        // 出金：区间内的退出 = 退出份额 × 退出净值
+        if (exited && exitDate > start && exitDate <= end) {
+          const out = exitQty(b) * Number(b.exitNav);
+          outflow += out;
+          wflow -= out * weight(exitDate);
+        }
+      });
+      fundEq0 += s0 * Number((n0 || navs[0]).nav);
+      fundEq1 += s1 * Number(n1.nav);
+      sharesAtEnd += s1;
+
+      // 分红：区间内发生，按分红日仍持有的份额计（归属区间与 calcBatch 一致）
+      dividends.forEach(dv => {
+        if (!(dv.date > start && dv.date <= end)) return;
+        let shares = 0;
+        batches.forEach(b => {
+          if (!(dv.date >= b.date)) return;
+          if (b.exitDate && dv.date > b.exitDate) return;
+          const exited = isExitedBatch(b);
+          shares += Math.max(0, origQty(b) - (exited ? (Number(b.exitShares) || 0) : 0));
+        });
+        div += (Number(dv.perShare) || 0) * shares;
+      });
+    });
+
+    eq0 += fundEq0;
+    eq1 += fundEq1;
+    // 期末估值用的是各基金「≤ 期末日的最近一个净值日」；持仓里有停更的，就注明净值日区间
+    if (sharesAtEnd > 0) {
+      if (!asOfMin || n1.date < asOfMin) asOfMin = n1.date;
+      if (!asOfMax || n1.date > asOfMax) asOfMax = n1.date;
+    }
+  });
+
+  const denom = eq0 + wflow;
+  const gain = eq1 - eq0 + outflow - inflow + div;
+  const rate = denom > 0 ? gain / denom : null;
+  return { gain, rate, beginAssets: eq0, endAssets: eq1, inflow, outflow, dividend: div, denom, asOf: asOfMin, asOfMax, start, end };
+}
+
+function dashNavSummaryHtml(r, label) {
+  const hasData = r.beginAssets > 0 || r.endAssets > 0 || r.inflow > 0 || r.outflow > 0;
+  if (!hasData) {
+    return `<div class="dash-nav-sum"><span class="dash-nav-sum-label">${label}收益</span><span class="dash-nav-sum-meta">暂无基金持仓数据</span></div>`;
+  }
+  const color = r.gain >= 0 ? 'var(--red)' : 'var(--green)';
+  const amt = (r.gain >= 0 ? '+' : '') + fmtWan(r.gain);
+  const pct = r.rate == null ? '--' : (r.rate >= 0 ? '+' : '') + (r.rate * 100).toFixed(2) + '%';
+  const tip = '收益 = 期末市值 − 期初市值 + 期间出金 − 期间入金 + 期间分红（市值按单位净值×份额）\n'
+    + '收益率 = 收益 ÷ [期初资产 + Σ(现金流 × 剩余天数 / 总天数)]，资金加权（Modified Dietz）\n'
+    + '仅统计基金；未计业绩报酬；期初无净值点（净值序列晚于区间起点）时按首个可得净值估值\n'
+    + '期末按各基金最近净值估值，停更基金取更早的净值日';
+  const navSpan = r.asOf ? (r.asOf === r.asOfMax ? `截至 ${r.asOf}` : `净值 ${r.asOf} ~ ${r.asOfMax}`) : '';
+  return `<div class="dash-nav-sum" title="${tip}">
+    <span class="dash-nav-sum-label">${label}收益</span>
+    <span class="dash-nav-sum-amt" style="color:${color};">${amt}</span>
+    <span class="dash-nav-sum-pct" style="color:${color};">${pct}</span>
+    <span class="dash-nav-sum-meta">资金加权${navSpan ? ` · ${navSpan}` : ''} · 仅基金</span>
+  </div>`;
+}
+
 function renderDashboard() {
   const el = document.getElementById('dashboard-content');
   if (!el) return;
@@ -146,6 +315,11 @@ function renderDashboard() {
     return `<span style="display:inline-block;padding:1px 6px;border-radius:3px;font-size:9px;font-weight:600;${getTagStyle(tag)}">${tag}</span>`;
   }
 
+  // 区间收益：与下方净值走势同一区间（金额 + 资金加权收益率）
+  const navRangeLabel = (DASH_NAV_RANGES.find(r => r.key === dashNavRange) || DASH_NAV_RANGES[0]).label;
+  const navBounds = dashRangeBounds(dashNavRange);
+  const periodReturn = calcFundPeriodReturn(navBounds.start, navBounds.end);
+
   el.innerHTML = `
     ${typeof alertBarHtml === 'function' ? alertBarHtml() : ''}
     <!-- ===== 顶部 6 卡片 (第一行: 核心指标) ===== -->
@@ -222,10 +396,13 @@ function renderDashboard() {
     <div class="dash-mid-row">
       <!-- 净值走势 -->
       <div class="dash-card">
-        <div class="dash-card-header">
+        <div class="dash-card-header" style="flex-wrap:wrap;gap:8px;">
           <span class="dash-card-title">净值走势</span>
-          <span class="dash-card-hint">归一化起点 1.0</span>
+          <div class="view-switch" id="dash-nav-range">
+            ${DASH_NAV_RANGES.map(r => `<button class="${r.key === dashNavRange ? 'active' : ''}" data-nav-range="${r.key}" onclick="setDashNavRange('${r.key}')">${r.label}</button>`).join('')}
+          </div>
         </div>
+        ${dashNavSummaryHtml(periodReturn, navRangeLabel)}
         <div class="dash-chart-area">
           <canvas id="dash-nav-chart"></canvas>
         </div>
@@ -280,13 +457,13 @@ function renderDashboard() {
     </div>
   `;
 
-  // 渲染净值走势图
-  setTimeout(() => renderDashNavChart(fundStats, holdingFunds), 50);
+  // 渲染净值走势图（区间起点与上方区间收益一致）
+  setTimeout(() => renderDashNavChart(fundStats, holdingFunds, navBounds.start), 50);
   // 渲染资产配置饼图
   setTimeout(() => renderDashPieChart(fundAssets, stockAssets, futuresAssets), 50);
 }
 
-function renderDashNavChart(stats, holdingFunds) {
+function renderDashNavChart(stats, holdingFunds, rangeStart) {
   const canvas = document.getElementById('dash-nav-chart');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
@@ -302,31 +479,45 @@ function renderDashNavChart(stats, holdingFunds) {
   const _p = chartPalette();
   const colors = [_p.accent, _p.accent2, _p.purple, _p.cyan, _p.yellow, _p.green, _p.text2, _p.red];
 
+  // 只取区间内的净值点（rangeStart 为空 = 全区间）
+  const inRange = p => !rangeStart || p.date >= rangeStart;
+
   // 获取所有日期（去重排序）
   const allDatesSet = new Set();
   validFunds.forEach(f => {
-    f.navHistory.forEach(p => allDatesSet.add(p.date));
+    f.navHistory.forEach(p => { if (inRange(p)) allDatesSet.add(p.date); });
   });
   const allDates = Array.from(allDatesSet).sort();
 
-  // 为每个基金构建与 allDates 对齐的数据
-  const datasets = validFunds.map((f, i) => {
-    const navMap = new Map(f.navHistory.map(p => [p.date, Number(p.nav)]));
+  // 为每个基金构建与 allDates 对齐的数据；区间内首点归一化为 1.0，多只基金才可比
+  const datasets = [];
+  validFunds.forEach(f => {
+    const navMap = new Map();
+    let base = null;
+    f.navHistory.slice().sort((a, b) => String(a.date).localeCompare(String(b.date))).forEach(p => {
+      if (!inRange(p)) return;
+      const v = Number(p.nav);
+      if (!isFinite(v) || v <= 0) return;
+      if (base == null) base = v;
+      navMap.set(p.date, v / base);
+    });
+    if (!navMap.size) return;
     const data = allDates.map(date => navMap.get(date) ?? null);
-    return {
+    datasets.push({
       label: f.name || '基金',
       data: data,
-      borderColor: colors[i % colors.length],
+      borderColor: colors[datasets.length % colors.length],
       backgroundColor: 'transparent',
       borderWidth: 2,
       tension: 0.3,
-      pointRadius: 0,
+      pointRadius: allDates.length <= 2 ? 3 : 0,
       pointHoverRadius: 4,
       spanGaps: true,
-    };
+    });
   });
 
   if (window._dashNavChart) window._dashNavChart.destroy();
+  if (!datasets.length || !allDates.length) { window._dashNavChart = null; return; }
   window._dashNavChart = new Chart(ctx, {
     type: 'line',
     data: { labels: allDates, datasets },
@@ -336,7 +527,7 @@ function renderDashNavChart(stats, holdingFunds) {
       interaction: { mode: 'index', intersect: false },
       plugins: {
         legend: {
-          display: validFunds.length > 1,
+          display: datasets.length > 1,
           position: 'top',
           labels: {
             font: { size: 11, family: '-apple-system, PingFang SC, Microsoft YaHei' },
