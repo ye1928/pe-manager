@@ -678,6 +678,10 @@ function setNavChartFocus(chart, idx) {
 }
 // 图例点隐藏的基金（按基金名记，切区间/切权重重绘后仍保持隐藏）
 const _dashNavHiddenLabels = new Set();
+// 持仓基金多的时候线多就糊成一团：默认只画持仓市值前 N 只，其余折叠在「显示其余」按钮后面
+const DASH_NAV_TOP_N = 6;
+let _dashNavShowAll = false;
+let _dashNavLastArgs = null;
 
 function renderDashNavChart(stats, holdingFunds, rangeStart) {
   const canvas = document.getElementById('dash-nav-chart');
@@ -691,18 +695,32 @@ function renderDashNavChart(stats, holdingFunds, rangeStart) {
     if (legendEl) legendEl.innerHTML = '';
   };
 
-  // 收集所有有净值历史的基金
-  const validFunds = holdingFunds.filter(f => f.navHistory && f.navHistory.length > 1);
-  if (validFunds.length === 0) { destroyChart(); return; }
-
-  const colors = navSeriesColors();
-
   // 只取区间内的净值点（rangeStart 为空 = 全区间）
   const inRange = p => !rangeStart || p.date >= rangeStart;
 
-  // 获取所有日期（去重排序）
+  // 收集有净值历史的基金；区间内一个点都没有的不算（否则会占掉「前 6」的名额却画不出线）
+  const validFunds = holdingFunds.filter(f => f.navHistory && f.navHistory.length > 1 && f.navHistory.some(inRange));
+  if (validFunds.length === 0) { destroyChart(); return; }
+  _dashNavLastArgs = { stats, holdingFunds, rangeStart };
+
+  const colors = navSeriesColors();
+
+  // 持仓多的日子线多就糊成一团：按持仓市值从大到小排，默认只画前 DASH_NAV_TOP_N 只，
+  // 其余的折叠在「显示其余 N 只」按钮后面（展开后仍可在图例里单独隐藏）
+  const mvOf = f => {
+    try {
+      const r = calcFund(f, currentCustomerId);
+      return (Number(r.totalCost) || 0) + (Number(r.totalFloating) || 0);
+    } catch (e) { return 0; }
+  };
+  const all = validFunds.map(f => ({ f, mv: Math.max(0, mvOf(f)) }))
+    .sort((a, b) => (b.mv - a.mv) || String(a.f.name || '').localeCompare(String(b.f.name || ''), 'zh-CN', { numeric: true }));
+  const totalMv = all.reduce((s, x) => s + x.mv, 0);
+  const shown = _dashNavShowAll ? all : all.slice(0, DASH_NAV_TOP_N);
+
+  // 获取所有日期（去重排序）；轴范围只按实际画出来的基金算，别被折叠掉的基金把横轴拉长
   const allDatesSet = new Set();
-  validFunds.forEach(f => {
+  shown.forEach(({ f }) => {
     f.navHistory.forEach(p => { if (inRange(p)) allDatesSet.add(p.date); });
   });
   const allDates = Array.from(allDatesSet).sort();
@@ -713,7 +731,7 @@ function renderDashNavChart(stats, holdingFunds, rangeStart) {
 
   // 为每个基金构建与 allDates 对齐的数据；区间内首点归一化为 1.0，多只基金才可比
   const datasets = [];
-  validFunds.forEach(f => {
+  shown.forEach(({ f, mv }, idx) => {
     const navMap = new Map();
     let base = null;
     f.navHistory.slice().sort((a, b) => String(a.date).localeCompare(String(b.date))).forEach(p => {
@@ -726,7 +744,8 @@ function renderDashNavChart(stats, holdingFunds, rangeStart) {
     if (!navMap.size) return;
     const label = f.name || '基金';
     const data = allDates.map(date => ({ x: toMs(date), y: navMap.has(date) ? navMap.get(date) : null }));
-    const color = colors[datasets.length % colors.length];
+    // 颜色按「市值排序后的固定位次」给，折叠/展开时同一只基金的线不会换色
+    const color = colors[idx % colors.length];
     datasets.push({
       label,
       data,
@@ -741,6 +760,7 @@ function renderDashNavChart(stats, holdingFunds, rangeStart) {
       spanGaps: true,
       hidden: _dashNavHiddenLabels.has(label),
       __baseColor: color,
+      __weight: totalMv > 0 && mv > 0 ? Math.round(mv / totalMv * 100) : null,
     });
   });
 
@@ -871,7 +891,8 @@ function renderDashNavChart(stats, holdingFunds, rangeStart) {
     const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
     legendEl.innerHTML = datasets.map((d, i) => {
       const on = !d.hidden;
-      return `<button type="button" class="nav-lg-item${on ? '' : ' off'}" data-nav-idx="${i}" aria-pressed="${on ? 'true' : 'false'}" title="${esc(d.label)} · 点击隐藏/显示，悬停高亮">`
+      const w = d.__weight != null ? ` · 占基金资产 ${d.__weight}%` : '';
+      return `<button type="button" class="nav-lg-item${on ? '' : ' off'}" data-nav-idx="${i}" aria-pressed="${on ? 'true' : 'false'}" title="${esc(d.label)}${w} · 点击隐藏/显示，悬停高亮">`
         + `<span class="nav-lg-dot" style="background:${d.borderColor};"></span><span class="nav-lg-name">${esc(d.label)}</span></button>`;
     }).join('');
 
@@ -890,6 +911,25 @@ function renderDashNavChart(stats, holdingFunds, rangeStart) {
         chart.update('none');
       });
     });
+
+    // 折叠入口：持仓超过 N 只时展示「显示其余 N 只」/「收起」，避免一屏 10 多条线
+    if (all.length > DASH_NAV_TOP_N) {
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'nav-lg-more';
+      more.id = 'dash-nav-more';
+      more.textContent = _dashNavShowAll
+        ? `收起，只看前 ${DASH_NAV_TOP_N} 只`
+        : `显示其余 ${all.length - DASH_NAV_TOP_N} 只（共 ${all.length} 只）`;
+      more.title = _dashNavShowAll
+        ? `按持仓市值从大到小，只看前 ${DASH_NAV_TOP_N} 只`
+        : '按持仓市值从大到小展开全部，展开后仍可点图例单独隐藏';
+      more.addEventListener('click', () => {
+        _dashNavShowAll = !_dashNavShowAll;
+        if (_dashNavLastArgs) renderDashNavChart(_dashNavLastArgs.stats, _dashNavLastArgs.holdingFunds, _dashNavLastArgs.rangeStart);
+      });
+      legendEl.appendChild(more);
+    }
   }
 }
 

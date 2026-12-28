@@ -1172,6 +1172,16 @@ textarea.form-input { resize: vertical; min-height: 70px; }
 .nav-lg-item.off { color: var(--text3); }
 .nav-lg-item.off .nav-lg-dot { background: var(--border-strong) !important; }
 .nav-lg-item.off .nav-lg-name { text-decoration: line-through; }
+/* 「显示其余 N 只」折叠按钮：和曲线区分开，用虚线边框 + 强调色文字 */
+.nav-lg-more {
+  display: inline-flex; align-items: center;
+  margin-left: 2px; padding: 1px 7px; border: 1px dashed var(--border-strong); border-radius: 999px;
+  background: transparent; font: inherit; font-size: 11px; line-height: 1.45;
+  color: var(--accent); cursor: pointer; white-space: nowrap;
+  transition: background .12s, border-color .12s;
+}
+.nav-lg-more:hover { background: var(--accent-soft); border-color: var(--accent); }
+.nav-lg-more:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 /* 净值走势：区间收益（金额 + Modified Dietz 资金加权收益率） */
 .dash-nav-sum { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; margin: -2px 0 10px; font-size: 12px; color: var(--text3); }
