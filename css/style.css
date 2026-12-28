@@ -1157,6 +1157,22 @@ textarea.form-input { resize: vertical; min-height: 70px; }
 /* 净值走势图 */
 .dash-chart-area { height: 240px; position: relative; }
 
+/* 净值走势图例（DOM 渲染，替代 Chart.js 内置 legend）：可换行、可点击隐藏、悬停高亮 */
+.dash-nav-legend { display: flex; flex-wrap: wrap; gap: 1px 4px; margin: 0 0 6px; }
+.nav-lg-item {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 2px 5px; border: 0; border-radius: 5px;
+  background: transparent; font: inherit; font-size: 11px; line-height: 1.45;
+  color: var(--text2); cursor: pointer; white-space: nowrap;
+  transition: background .12s, color .12s;
+}
+.nav-lg-item:hover { background: var(--accent-soft); }
+.nav-lg-item:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.nav-lg-dot { width: 10px; height: 10px; border-radius: 50%; flex: 0 0 auto; }
+.nav-lg-item.off { color: var(--text3); }
+.nav-lg-item.off .nav-lg-dot { background: var(--border-strong) !important; }
+.nav-lg-item.off .nav-lg-name { text-decoration: line-through; }
+
 /* 净值走势：区间收益（金额 + Modified Dietz 资金加权收益率） */
 .dash-nav-sum { display: flex; align-items: baseline; flex-wrap: wrap; gap: 8px; margin: -2px 0 10px; font-size: 12px; color: var(--text3); }
 .dash-nav-sum-label { color: var(--text2); }

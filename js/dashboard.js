@@ -586,6 +586,7 @@ function renderDashboard() {
         </div>
         ${dashNavSummaryHtml(periodReturn, navRangeLabel)}
         ${dashNavBenchHtml(periodReturn)}
+        <div class="dash-nav-legend" id="dash-nav-legend" role="group" aria-label="净值走势图例"></div>
         <div class="dash-chart-area">
           <canvas id="dash-nav-chart"></canvas>
         </div>
@@ -646,21 +647,55 @@ function renderDashboard() {
   setTimeout(() => renderDashPieChart(fundAssets, stockAssets, futuresAssets), 50);
 }
 
+// ---- 净值走势图：多序列色板 / 悬停高亮 ----
+// 主题色板 8 色里 4 个都是深蓝/紫，11 只基金轮完一片蓝；另配 12 色、冷暖交替，亮/暗各一套
+function navSeriesColors() {
+  const dark = (typeof getTheme === 'function' ? getTheme() : 'light') === 'dark';
+  return dark
+    ? ['#60A5FA', '#FBBF24', '#34D399', '#F87171', '#A78BFA', '#22D3EE', '#F472B6', '#EAB308', '#94A3B8', '#A3E635', '#2DD4BF', '#FB923C']
+    : ['#2563EB', '#D97706', '#059669', '#DC2626', '#7C3AED', '#0891B2', '#DB2777', '#A16207', '#475569', '#65A30D', '#0F766E', '#EA580C'];
+}
+function hexToRgba(hex, alpha) {
+  const h = String(hex || '').replace('#', '');
+  if (!/^[0-9a-fA-F]{6}$/.test(h)) return hex;
+  const n = parseInt(h, 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alpha})`;
+}
+// 悬停某条线（或图例项）时突出它、其余淡出；只换颜色和线宽，不改 hidden
+function setNavChartFocus(chart, idx) {
+  if (!chart || chart.__navFocus === idx) return;
+  chart.__navFocus = idx;
+  chart.data.datasets.forEach((ds, i) => {
+    const base = ds.__baseColor || ds.borderColor;
+    const dim = idx != null && i !== idx;
+    ds.borderColor = dim ? hexToRgba(base, 0.16) : base;
+    ds.borderWidth = idx === i ? 2.8 : 1.7;
+  });
+  // chart.update() 会把最后一次 mousemove 重放给 onHover（Chart.js 内部 _lastEvent 机制），
+  // 鼠标移出时刚清掉的高亮会被重放又打回来；用标记让 onHover 忽略这次重放
+  chart.__syncingFocus = true;
+  try { chart.update('none'); } finally { chart.__syncingFocus = false; }
+}
+// 图例点隐藏的基金（按基金名记，切区间/切权重重绘后仍保持隐藏）
+const _dashNavHiddenLabels = new Set();
+
 function renderDashNavChart(stats, holdingFunds, rangeStart) {
   const canvas = document.getElementById('dash-nav-chart');
+  const legendEl = document.getElementById('dash-nav-legend');
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
 
+  const destroyChart = () => {
+    if (window._dashNavChart) window._dashNavChart.destroy();
+    window._dashNavChart = null;
+    if (legendEl) legendEl.innerHTML = '';
+  };
+
   // 收集所有有净值历史的基金
   const validFunds = holdingFunds.filter(f => f.navHistory && f.navHistory.length > 1);
+  if (validFunds.length === 0) { destroyChart(); return; }
 
-  if (validFunds.length === 0) {
-    if (window._dashNavChart) { window._dashNavChart.destroy(); window._dashNavChart = null; }
-    return;
-  }
-
-  const _p = chartPalette();
-  const colors = [_p.accent, _p.accent2, _p.purple, _p.cyan, _p.yellow, _p.green, _p.text2, _p.red];
+  const colors = navSeriesColors();
 
   // 只取区间内的净值点（rangeStart 为空 = 全区间）
   const inRange = p => !rangeStart || p.date >= rangeStart;
@@ -671,6 +706,10 @@ function renderDashNavChart(stats, holdingFunds, rangeStart) {
     f.navHistory.forEach(p => { if (inRange(p)) allDatesSet.add(p.date); });
   });
   const allDates = Array.from(allDatesSet).sort();
+  // 横轴按真实日期定距（线性轴，值为 UTC 毫秒）：各基金净值日不同、日期并集疏密不均，
+  // 用分类轴（等宽索引）会把「13 天」和「3 个月」画成一样宽，时间比例失真。
+  const toMs = d => { const p = String(d).split('-').map(Number); return Date.UTC(p[0], p[1] - 1, p[2]); };
+  const msToDate = ms => new Date(ms).toISOString().slice(0, 10);
 
   // 为每个基金构建与 allDates 对齐的数据；区间内首点归一化为 1.0，多只基金才可比
   const datasets = [];
@@ -685,42 +724,70 @@ function renderDashNavChart(stats, holdingFunds, rangeStart) {
       navMap.set(p.date, v / base);
     });
     if (!navMap.size) return;
-    const data = allDates.map(date => navMap.get(date) ?? null);
+    const label = f.name || '基金';
+    const data = allDates.map(date => ({ x: toMs(date), y: navMap.has(date) ? navMap.get(date) : null }));
+    const color = colors[datasets.length % colors.length];
     datasets.push({
-      label: f.name || '基金',
-      data: data,
-      borderColor: colors[datasets.length % colors.length],
+      label,
+      data,
+      borderColor: color,
       backgroundColor: 'transparent',
-      borderWidth: 2,
-      tension: 0.3,
+      borderWidth: 1.7,
+      tension: 0.25,
       pointRadius: allDates.length <= 2 ? 3 : 0,
       pointHoverRadius: 4,
+      pointHoverBorderWidth: 0,
+      pointHoverBackgroundColor: color,
       spanGaps: true,
+      hidden: _dashNavHiddenLabels.has(label),
+      __baseColor: color,
     });
   });
 
-  if (window._dashNavChart) window._dashNavChart.destroy();
-  if (!datasets.length || !allDates.length) { window._dashNavChart = null; return; }
-  window._dashNavChart = new Chart(ctx, {
+  destroyChart();
+  if (!datasets.length || !allDates.length) return;
+
+  const spanDays = (new Date(allDates[allDates.length - 1]) - new Date(allDates[0])) / 86400000;
+  const fmtTick = spanDays > 400 ? d => d.slice(0, 7) : d => d.slice(5);
+
+  // y = 1.00（区间起点）参考线：归一化后的共同起点，方便读涨跌
+  const startLinePlugin = {
+    id: 'dashNavStartLine',
+    beforeDatasetsDraw(chart) {
+      const y = chart.scales.y;
+      if (!y || y.min > 1 || y.max < 1) return;
+      const py = y.getPixelForValue(1);
+      const g = chart.ctx;
+      g.save();
+      g.setLineDash([4, 4]);
+      g.lineWidth = 1;
+      g.globalAlpha = 0.6;
+      g.strokeStyle = cv('--text3') || '#98A2B3';
+      g.beginPath();
+      g.moveTo(chart.chartArea.left, py);
+      g.lineTo(chart.chartArea.right, py);
+      g.stroke();
+      g.restore();
+    },
+  };
+
+  const chart = new Chart(ctx, {
     type: 'line',
-    data: { labels: allDates, datasets },
+    data: { datasets },
+    plugins: [startLinePlugin],
     options: {
       responsive: true,
       maintainAspectRatio: false,
       interaction: { mode: 'index', intersect: false },
+      onHover(e, active, ch) {
+        if (ch.__syncingFocus) return; // 自己 update 触发的重放，忽略
+        // 鼠标移出画布时 Chart.js 也可能以 mouseout 回调 onHover（事件坐标仍落在图内），必须显式清掉
+        if (e && e.type === 'mouseout') { setNavChartFocus(ch, null); return; }
+        const hit = ch.getElementsAtEventForMode(e, 'nearest', { intersect: false }, true);
+        setNavChartFocus(ch, hit.length ? hit[0].datasetIndex : null);
+      },
       plugins: {
-        legend: {
-          display: datasets.length > 1,
-          position: 'top',
-          labels: {
-            font: { size: 11, family: '-apple-system, PingFang SC, Microsoft YaHei' },
-            color: cv('--text3'),
-            boxWidth: 10,
-            padding: 10,
-            usePointStyle: true,
-            pointStyle: 'circle',
-          }
-        },
+        legend: { display: false },
         tooltip: {
           // 必须走 chartBase().tooltip：原先只设了 backgroundColor=bg3，没设 titleColor/bodyColor，
           // 于是继承 Chart.js 默认的 #fff。亮色主题 --bg3 是 #F6F7F9（近白），等于白底白字，
@@ -728,27 +795,57 @@ function renderDashNavChart(stats, holdingFunds, rangeStart) {
           ...chartBase().tooltip,
           titleFont: { size: 11 },
           bodyFont: { size: 11 },
+          // 同一天 11 条线，按归一化值从高到低排，读起来有顺序
+          itemSort: (a, b) => (b.parsed?.y ?? 0) - (a.parsed?.y ?? 0),
           callbacks: {
-            label: ctx => {
-              const val = ctx.raw;
-              return val !== null ? `${ctx.dataset.label}: ${val.toFixed(4)}` : null;
+            title: items => (items && items.length ? msToDate(items[0].parsed.x) : ''),
+            // 色块用曲线本色填实（默认取 borderColor + 透明背景，会画成空心框）
+            labelColor: c => {
+              const col = c.dataset.__baseColor || c.dataset.borderColor;
+              return { borderColor: col, backgroundColor: col };
+            },
+            label: c => {
+              const v = c.parsed.y;
+              if (v == null) return null;
+              const pct = (v - 1) * 100;
+              return `${c.dataset.label}: ${v.toFixed(4)}（${pct >= 0 ? '+' : ''}${pct.toFixed(2)}%）`;
             }
           }
         }
       },
       scales: {
         x: {
-          display: true,
+          type: 'linear',
+          min: toMs(allDates[0]),
+          max: toMs(allDates[allDates.length - 1]),
           grid: { color: cv('--border'), drawBorder: false },
           ticks: {
             font: { size: 10 },
             color: cv('--text3'),
-            maxTicksLimit: 6,
-            maxRotation: 0,
+            autoSkip: false,
+            padding: 4,
+            callback: v => fmtTick(msToDate(v)),
+          },
+          afterBuildTicks(axis) {
+            // 按时间等距取 7 个刻度（含首尾），跨年显示 YYYY-MM、短区间显示 MM-DD
+            const min = axis.min, max = axis.max;
+            if (!isFinite(min) || !isFinite(max) || max <= min) { axis.ticks = []; return; }
+            const want = 7;
+            const seen = new Set();
+            const ticks = [];
+            for (let k = 0; k < want; k++) {
+              const ms = min + (max - min) * k / (want - 1);
+              const day = msToDate(ms);
+              if (seen.has(day)) continue;
+              seen.add(day);
+              ticks.push({ value: ms });
+            }
+            axis.ticks = ticks;
           }
         },
         y: {
           display: true,
+          grace: '6%',
           grid: { color: cv('--border'), drawBorder: false },
           ticks: {
             font: { size: 10 },
@@ -761,6 +858,39 @@ function renderDashNavChart(stats, holdingFunds, rangeStart) {
       }
     }
   });
+  window._dashNavChart = chart;
+  chart.__navFocus = null;
+  // Chart.js 4 没有图表级 onLeave 回调（mouseout 不走 onHover），鼠标离开画布时自己清掉高亮
+  canvas.addEventListener('mouseleave', () => {
+    if (window._dashNavChart === chart) setNavChartFocus(chart, null);
+  });
+
+  // HTML 图例：可换行、可点隐藏该基金、悬停高亮对应曲线
+  // （内置 legend 画在 canvas 顶部，11 只基金要占 50 多像素还会折行；挪到 DOM 里更好控）
+  if (legendEl) {
+    const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+    legendEl.innerHTML = datasets.map((d, i) => {
+      const on = !d.hidden;
+      return `<button type="button" class="nav-lg-item${on ? '' : ' off'}" data-nav-idx="${i}" aria-pressed="${on ? 'true' : 'false'}" title="${esc(d.label)} · 点击隐藏/显示，悬停高亮">`
+        + `<span class="nav-lg-dot" style="background:${d.borderColor};"></span><span class="nav-lg-name">${esc(d.label)}</span></button>`;
+    }).join('');
+
+    legendEl.querySelectorAll('.nav-lg-item').forEach(btn => {
+      const idx = Number(btn.dataset.navIdx);
+      const label = datasets[idx].label;
+      btn.addEventListener('mouseenter', () => setNavChartFocus(chart, idx));
+      btn.addEventListener('mouseleave', () => setNavChartFocus(chart, null));
+      btn.addEventListener('click', () => {
+        const vis = chart.isDatasetVisible(idx);
+        chart.setDatasetVisibility(idx, !vis);
+        btn.classList.toggle('off', vis);
+        btn.setAttribute('aria-pressed', vis ? 'false' : 'true');
+        if (vis) _dashNavHiddenLabels.add(label); else _dashNavHiddenLabels.delete(label);
+        if (vis && chart.__navFocus === idx) setNavChartFocus(chart, null);
+        chart.update('none');
+      });
+    });
+  }
 }
 
 function renderDashPieChart(fundAssets, stockAssets, futuresAssets) {
