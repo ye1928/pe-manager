@@ -22,7 +22,7 @@ index = f'''<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>投研助手 · 全生命周期投资管理系统</title>
+<title>智投 · 全生命周期投资管理系统</title>
 {cdn_block}
 <link rel="stylesheet" href="css/style.css">
 </head>
