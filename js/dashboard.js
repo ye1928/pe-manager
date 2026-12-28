@@ -129,23 +129,30 @@ function setDashNavWeight(w) {
 }
 
 // ===== 首页「市场快照」条 + 组合 vs 沪深300 =====
-// 数据来自随应用打包的宽基日线快照（window.BENCH_PRESET_DATA，bench-index.js 空闲时预取），
-// 是「截至某日的日线收盘」，不是实时行情；界面必须写明截止日，别让读者当成实时。
+// 数据来自随应用打包的快照（window.BENCH_PRESET_DATA，bench-index.js 空闲时预取）：
+// items = A 股宽基（也是基准库的数据源）、market = 黄金/原油/纳指；strip 决定首页展示哪 5 个、什么顺序。
+// 是「截至某日的日线收盘」，不是实时行情；各品种最新收盘日本来就不同（A 股 vs 美股/期货），
+// 所以每格自己标注日期，界面也必须写明「非实时」。
 let _mktSnapCache = null;
 function mktSnapshot() {
   const data = window.BENCH_PRESET_DATA;
-  if (!data || !Array.isArray(data.items)) return null;
+  if (!data) return null;
   if (_mktSnapCache && _mktSnapCache.data === data) return _mktSnapCache.snap;
-  const items = data.items.map(it => {
+  const all = [].concat(Array.isArray(data.items) ? data.items : [], Array.isArray(data.market) ? data.market : []);
+  const byId = new Map();
+  all.forEach(it => {
     const points = String(it.points || '').split('|').map(seg => {
       const i = seg.indexOf(',');
       if (i < 0) return null;
       const nav = Number(seg.slice(i + 1));
       return isFinite(nav) && nav > 0 ? { date: seg.slice(0, i), nav } : null;
     }).filter(Boolean).sort((a, b) => a.date.localeCompare(b.date));
-    return { id: it.id, name: it.name, code: it.code || '', points };
-  }).filter(x => x.points.length >= 2);
-  const snap = { asOf: data.updated || '', items };
+    if (points.length >= 2) byId.set(it.id, { id: it.id, name: it.name, code: it.code || '', unit: it.unit || '', note: it.note || '', points });
+  });
+  // 没写 strip 的老快照：退回展示全部 items（即原来 4 个宽基）
+  const order = Array.isArray(data.strip) && data.strip.length ? data.strip : all.map(x => x.id);
+  const items = order.map(id => byId.get(id)).filter(Boolean);
+  const snap = { asOf: data.updated || '', items, byId };
   _mktSnapCache = { data, snap };
   return snap;
 }
@@ -181,30 +188,41 @@ function pctColor(rate) {
   return rate > 0 ? 'var(--red)' : 'var(--green)';
 }
 
+// 日期字符串往前/后推 N 个月；目标月没有该日（如 3-31 减 1 月）就落到当月最后一天
+function shiftMonths(dateStr, months) {
+  const parts = String(dateStr).split('-').map(Number);
+  const d = new Date(parts[0], parts[1] - 1 + months, 1);
+  const lastDay = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  d.setDate(Math.min(parts[2], lastDay));
+  return localDateStr(d);
+}
+
 function mktStripHtml() {
   const snap = mktSnapshot();
   if (!snap) {
     ensureMktSnapshot();
     return `<div class="mkt-strip mkt-strip-empty" id="mkt-strip"><span class="mkt-strip-meta">市场快照加载中…（日线收盘，非实时）</span></div>`;
   }
-  const now = new Date();
-  const m1From = dashRangeBounds('1m').start;
-  const ytdFrom = `${now.getFullYear() - 1}-12-31`;
   const cells = snap.items.map(it => {
     const pts = it.points;
     const last = pts[pts.length - 1];
     const prev = pts[pts.length - 2];
     const day = prev.nav > 0 ? last.nav / prev.nav - 1 : null;
+    // 区间锚在「该品种自己的最新收盘日」而不是今天：美股/期货最新收盘日比 A 股早，
+    // 用今天当锚会把窗口整体后移、算出和快照日不匹配的区间
+    const m1From = shiftMonths(last.date, -1);
+    const ytdFrom = `${Number(last.date.slice(0, 4)) - 1}-12-31`;
     const m1 = benchRangeChange(pts, m1From, last.date);
     const ytd = benchRangeChange(pts, ytdFrom, last.date);
     const px = last.nav.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-    const tip = `${it.name}${it.code ? ' ' + it.code : ''}\n最新 ${last.date} 收盘 ${px}（前一交易日 ${prev.date}）\n`
+    const tip = `${it.name}${it.code ? ' ' + it.code : ''}\n最新 ${last.date} 收盘 ${px}${it.unit ? ' ' + it.unit : ''}（前一交易日 ${prev.date}）\n`
+      + (it.note ? `${it.note}\n` : '')
       + `近1月：自 ${m1 ? m1.from : m1From} 收盘起算\n今年以来：自 ${ytd ? ytd.from : ytdFrom} 收盘起算\n`
       + `日线收盘快照，非实时行情`;
     return `<div class="mkt-item" title="${tip}">
-      <div class="mkt-item-top"><span class="mkt-item-name">${it.name}</span><span class="mkt-item-code">${it.code}</span></div>
+      <div class="mkt-item-top"><span class="mkt-item-name">${it.name}</span><span class="mkt-item-code">${it.code ? it.code + ' · ' : ''}${last.date.slice(5)}</span></div>
       <div class="mkt-item-main">
-        <span class="mkt-item-px">${px}</span>
+        <span class="mkt-item-px">${px}</span>${it.unit ? `<span class="mkt-item-unit">${it.unit}</span>` : ''}
         <span class="mkt-item-chg" style="color:${pctColor(day)};">${fmtSignedPct(day)}</span>
       </div>
       <div class="mkt-item-sub">
@@ -216,7 +234,7 @@ function mktStripHtml() {
   return `<div class="mkt-strip" id="mkt-strip">
     <div class="mkt-strip-head">
       <span class="mkt-strip-title">市场快照</span>
-      <span class="mkt-strip-meta">截至 ${snap.asOf} · 日线收盘 · 非实时</span>
+      <span class="mkt-strip-meta">快照日 ${snap.asOf} · 格内为各品种最新收盘日 · 非实时</span>
     </div>
     <div class="mkt-strip-items">${cells}</div>
   </div>`;
@@ -227,7 +245,7 @@ function dashBench300() {
   let local = null;
   try { if (typeof getBenchIndex === 'function') local = getBenchIndex('idx_1_000300'); } catch (e) { local = null; }
   const snap = mktSnapshot();
-  const preset = snap ? snap.items.find(x => x.id === 'idx_1_000300' || x.code === '000300') : null;
+  const preset = snap ? (snap.byId.get('idx_1_000300') || [...snap.byId.values()].find(x => x.code === '000300')) : null;
   const lPts = local && Array.isArray(local.points) ? local.points : null;
   if (lPts && lPts.length >= 2) {
     const lLast = String(lPts[lPts.length - 1].date || '');
