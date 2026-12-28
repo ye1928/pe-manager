@@ -579,7 +579,7 @@ function renderDashboard() {
       <!-- 净值走势 -->
       <div class="dash-card">
         <div class="dash-card-header" style="flex-wrap:wrap;gap:8px;">
-          <span class="dash-card-title">净值走势</span>
+          <span class="dash-card-title">净值走势 <span class="dash-card-hint" style="font-weight:400;margin-left:4px;">累计净值（含分红）· 区间首点=1</span></span>
           <div class="view-switch" id="dash-nav-range">
             ${DASH_NAV_RANGES.map(r => `<button class="${r.key === dashNavRange ? 'active' : ''}" data-nav-range="${r.key}" onclick="setDashNavRange('${r.key}')">${r.label}</button>`).join('')}
           </div>
@@ -683,6 +683,46 @@ const DASH_NAV_TOP_N = 6;
 let _dashNavShowAll = false;
 let _dashNavLastArgs = null;
 
+// 走势图取「累计净值」口径（含分红），不是单位净值——否则分红日单位净值会假跌一截。
+//   ① 点上有 cumNav → 用它（与全站 cumNavValue 一致）
+//   ② type=cumulative 的点，nav 本身就是累计值
+//   ③ 点上没有 cumNav：优先 nav + 最近一个已知 cumNav 点的 (cumNav − nav) 偏移，
+//      这样「润州正行7号」这类早期批量导入缺 cumNav、但累计值另有 0.52 历史差的基金
+//      不会在口径交界那天凭空跳 30%+；整条序列都没有 cumNav 时才退回 cumNavValue（nav + 已派股息）
+function dashNavSeries(fund, rows, inRange) {
+  const sorted = (rows || []).slice().sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const known = [];
+  sorted.forEach(p => {
+    if (p.cumNav != null && p.type !== 'cumulative') {
+      const off = Number(p.cumNav) - Number(p.nav);
+      if (isFinite(off)) known.push({ t: Date.parse(p.date), off });
+    }
+  });
+  const offAt = date => {
+    if (!known.length) return null;
+    const t = Date.parse(date);
+    let best = known[0], bestD = Math.abs(best.t - t);
+    for (const k of known) {
+      const d = Math.abs(k.t - t);
+      if (d < bestD) { bestD = d; best = k; }
+    }
+    return best.off;
+  };
+  const out = [];
+  sorted.forEach(p => {
+    if (!inRange(p)) return;
+    let v;
+    if (p.cumNav != null) v = Number(p.cumNav);
+    else if (p.type === 'cumulative') v = Number(p.nav);
+    else {
+      const off = offAt(p.date);
+      v = off != null ? Number(p.nav) + off : Number(cumNavValue(fund, p));
+    }
+    if (isFinite(v) && v > 0) out.push({ date: p.date, value: v });
+  });
+  return out;
+}
+
 function renderDashNavChart(stats, holdingFunds, rangeStart) {
   const canvas = document.getElementById('dash-nav-chart');
   const legendEl = document.getElementById('dash-nav-legend');
@@ -730,16 +770,14 @@ function renderDashNavChart(stats, holdingFunds, rangeStart) {
   const msToDate = ms => new Date(ms).toISOString().slice(0, 10);
 
   // 为每个基金构建与 allDates 对齐的数据；区间内首点归一化为 1.0，多只基金才可比
+  // （累计净值口径，见 dashNavSeries —— 原先取 p.nav 是单位净值，分红日会假跌）
   const datasets = [];
   shown.forEach(({ f, mv }, idx) => {
     const navMap = new Map();
     let base = null;
-    f.navHistory.slice().sort((a, b) => String(a.date).localeCompare(String(b.date))).forEach(p => {
-      if (!inRange(p)) return;
-      const v = Number(p.nav);
-      if (!isFinite(v) || v <= 0) return;
-      if (base == null) base = v;
-      navMap.set(p.date, v / base);
+    dashNavSeries(f, f.navHistory, inRange).forEach(p => {
+      if (base == null) base = p.value;
+      navMap.set(p.date, p.value / base);
     });
     if (!navMap.size) return;
     const label = f.name || '基金';
@@ -892,7 +930,7 @@ function renderDashNavChart(stats, holdingFunds, rangeStart) {
     legendEl.innerHTML = datasets.map((d, i) => {
       const on = !d.hidden;
       const w = d.__weight != null ? ` · 占基金资产 ${d.__weight}%` : '';
-      return `<button type="button" class="nav-lg-item${on ? '' : ' off'}" data-nav-idx="${i}" aria-pressed="${on ? 'true' : 'false'}" title="${esc(d.label)}${w} · 点击隐藏/显示，悬停高亮">`
+      return `<button type="button" class="nav-lg-item${on ? '' : ' off'}" data-nav-idx="${i}" aria-pressed="${on ? 'true' : 'false'}" title="${esc(d.label)}${w} · 累计净值（含分红），区间首点=1 · 点击隐藏/显示，悬停高亮">`
         + `<span class="nav-lg-dot" style="background:${d.borderColor};"></span><span class="nav-lg-name">${esc(d.label)}</span></button>`;
     }).join('');
 
