@@ -128,6 +128,146 @@ function setDashNavWeight(w) {
   renderDashboard();
 }
 
+// ===== 首页「市场快照」条 + 组合 vs 沪深300 =====
+// 数据来自随应用打包的宽基日线快照（window.BENCH_PRESET_DATA，bench-index.js 空闲时预取），
+// 是「截至某日的日线收盘」，不是实时行情；界面必须写明截止日，别让读者当成实时。
+let _mktSnapCache = null;
+function mktSnapshot() {
+  const data = window.BENCH_PRESET_DATA;
+  if (!data || !Array.isArray(data.items)) return null;
+  if (_mktSnapCache && _mktSnapCache.data === data) return _mktSnapCache.snap;
+  const items = data.items.map(it => {
+    const points = String(it.points || '').split('|').map(seg => {
+      const i = seg.indexOf(',');
+      if (i < 0) return null;
+      const nav = Number(seg.slice(i + 1));
+      return isFinite(nav) && nav > 0 ? { date: seg.slice(0, i), nav } : null;
+    }).filter(Boolean).sort((a, b) => a.date.localeCompare(b.date));
+    return { id: it.id, name: it.name, code: it.code || '', points };
+  }).filter(x => x.points.length >= 2);
+  const snap = { asOf: data.updated || '', items };
+  _mktSnapCache = { data, snap };
+  return snap;
+}
+
+// 快照没就绪时拉一次，就绪后重渲染首页（只在概览页重渲染；失败不重试、不循环）
+let _mktLoading = false;
+function ensureMktSnapshot() {
+  if (window.BENCH_PRESET_DATA || _mktLoading || typeof loadPresetBenchScript !== 'function') return;
+  _mktLoading = true;
+  loadPresetBenchScript()
+    .then(() => { _mktLoading = false; if (window.BENCH_PRESET_DATA && currentPage === 'overview') renderDashboard(); })
+    .catch(() => { _mktLoading = false; });
+}
+
+// 区间涨跌（两端都取 ≤ 指定日的最近收盘；起止同一天说明没有可用数据，返回 null）
+function benchRangeChange(points, from, to) {
+  let a = null, b = null;
+  for (const p of points) {
+    if (p.date <= from) a = p;
+    if (p.date <= to) b = p;
+  }
+  if (!a || !b || a.date === b.date) return null;
+  return { rate: b.nav / a.nav - 1, from: a.date, to: b.date };
+}
+
+function fmtSignedPct(rate) {
+  if (rate == null || !isFinite(rate)) return '--';
+  return (rate >= 0 ? '+' : '') + (rate * 100).toFixed(2) + '%';
+}
+// 涨红跌绿（A 股惯例），平盘/缺值走中性色
+function pctColor(rate) {
+  if (rate == null || !isFinite(rate) || rate === 0) return 'var(--text3)';
+  return rate > 0 ? 'var(--red)' : 'var(--green)';
+}
+
+function mktStripHtml() {
+  const snap = mktSnapshot();
+  if (!snap) {
+    ensureMktSnapshot();
+    return `<div class="mkt-strip mkt-strip-empty" id="mkt-strip"><span class="mkt-strip-meta">市场快照加载中…（日线收盘，非实时）</span></div>`;
+  }
+  const now = new Date();
+  const m1From = dashRangeBounds('1m').start;
+  const ytdFrom = `${now.getFullYear() - 1}-12-31`;
+  const cells = snap.items.map(it => {
+    const pts = it.points;
+    const last = pts[pts.length - 1];
+    const prev = pts[pts.length - 2];
+    const day = prev.nav > 0 ? last.nav / prev.nav - 1 : null;
+    const m1 = benchRangeChange(pts, m1From, last.date);
+    const ytd = benchRangeChange(pts, ytdFrom, last.date);
+    const px = last.nav.toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const tip = `${it.name}${it.code ? ' ' + it.code : ''}\n最新 ${last.date} 收盘 ${px}（前一交易日 ${prev.date}）\n`
+      + `近1月：自 ${m1 ? m1.from : m1From} 收盘起算\n今年以来：自 ${ytd ? ytd.from : ytdFrom} 收盘起算\n`
+      + `日线收盘快照，非实时行情`;
+    return `<div class="mkt-item" title="${tip}">
+      <div class="mkt-item-top"><span class="mkt-item-name">${it.name}</span><span class="mkt-item-code">${it.code}</span></div>
+      <div class="mkt-item-main">
+        <span class="mkt-item-px">${px}</span>
+        <span class="mkt-item-chg" style="color:${pctColor(day)};">${fmtSignedPct(day)}</span>
+      </div>
+      <div class="mkt-item-sub">
+        <span>近1月 <b style="color:${pctColor(m1 && m1.rate)};">${m1 ? fmtSignedPct(m1.rate) : '--'}</b></span>
+        <span>今年以来 <b style="color:${pctColor(ytd && ytd.rate)};">${ytd ? fmtSignedPct(ytd.rate) : '--'}</b></span>
+      </div>
+    </div>`;
+  }).join('');
+  return `<div class="mkt-strip" id="mkt-strip">
+    <div class="mkt-strip-head">
+      <span class="mkt-strip-title">市场快照</span>
+      <span class="mkt-strip-meta">截至 ${snap.asOf} · 日线收盘 · 非实时</span>
+    </div>
+    <div class="mkt-strip-items">${cells}</div>
+  </div>`;
+}
+
+// 对比用的沪深300：本地基准库里若有（用户可能自己更新过），和内置快照比，取末端日期更新的那个
+function dashBench300() {
+  let local = null;
+  try { if (typeof getBenchIndex === 'function') local = getBenchIndex('idx_1_000300'); } catch (e) { local = null; }
+  const snap = mktSnapshot();
+  const preset = snap ? snap.items.find(x => x.id === 'idx_1_000300' || x.code === '000300') : null;
+  const lPts = local && Array.isArray(local.points) ? local.points : null;
+  if (lPts && lPts.length >= 2) {
+    const lLast = String(lPts[lPts.length - 1].date || '');
+    const pLast = preset ? preset.points[preset.points.length - 1].date : '';
+    if (!preset || lLast >= pLast) return { name: local.name || '沪深300', points: lPts };
+  }
+  return preset ? { name: preset.name, points: preset.points } : null;
+}
+
+function dashNavBenchHtml(r) {
+  const live = r.beginAssets > 0 || r.endAssets > 0 || r.inflow > 0 || r.outflow > 0;
+  if (!live) return '';
+  const bench = dashBench300();
+  if (!bench) {
+    ensureMktSnapshot();
+    return `<div class="dash-nav-bench" id="dash-nav-bench"><span class="dash-nav-bench-meta">同期基准加载中…</span></div>`;
+  }
+  // 基准末日对齐组合「净值末日」（各基金停更日不同，取最晚的那天），
+  // 否则市场多走的几周会把同期涨跌算进来、把超额抬高
+  const to = r.asOfMax || r.end;
+  const chg = benchRangeChange(bench.points, r.start, to);
+  if (!chg) {
+    return `<div class="dash-nav-bench" id="dash-nav-bench"><span class="dash-nav-bench-meta">${bench.name} 快照在该区间内无可用收盘（数据自 ${bench.points[0].date} 起）</span></div>`;
+  }
+  const weighted = dashNavWeight !== 'simple';
+  const denom = weighted ? r.denom : r.beginAssets;
+  const portRate = denom > 0 ? r.gain / denom : null;
+  const excess = portRate == null ? null : portRate - chg.rate;
+  const tip = `组合收益率按上方当前口径（${weighted ? '资金加权 Modified Dietz' : '不加权'}），仅基金\n`
+    + `${bench.name}：价格指数，取 ≤ 区间起点（${r.start}）与 ≤ ${chg.to} 的最近收盘，即 ${chg.from} → ${chg.to}\n`
+    + `基准末日对齐组合净值末日 ${to}（有基金停更时，最近净值只到更早的日期）\n`
+    + `超额 = 组合收益率 − ${bench.name} 同期涨幅（百分点）`;
+  return `<div class="dash-nav-bench" id="dash-nav-bench" title="${tip}">
+    <span class="dash-nav-bench-label">同期${bench.name}</span>
+    <span class="dash-nav-bench-val" style="color:${pctColor(chg.rate)};">${fmtSignedPct(chg.rate)}</span>
+    <span class="dash-nav-bench-ex">超额 <b style="color:${pctColor(excess)};">${excess == null ? '--' : fmtSignedPct(excess)}</b></span>
+    <span class="dash-nav-bench-meta">${chg.from} → ${chg.to} · 价格指数</span>
+  </div>`;
+}
+
 /**
  * 区间收益（仅基金）：金额口径 + Modified Dietz 资金加权收益率
  *   收益   = 期末市值 − 期初市值 + 期间出金 − 期间入金 + 期间分红
@@ -345,6 +485,7 @@ function renderDashboard() {
 
   el.innerHTML = `
     ${typeof alertBarHtml === 'function' ? alertBarHtml() : ''}
+    ${mktStripHtml()}
     <!-- ===== 顶部 6 卡片 (第一行: 核心指标) ===== -->
     <div class="dash-stat-row">
       <!-- ① 持仓市值 -->
@@ -426,6 +567,7 @@ function renderDashboard() {
           </div>
         </div>
         ${dashNavSummaryHtml(periodReturn, navRangeLabel)}
+        ${dashNavBenchHtml(periodReturn)}
         <div class="dash-chart-area">
           <canvas id="dash-nav-chart"></canvas>
         </div>
