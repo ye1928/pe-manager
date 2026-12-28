@@ -169,6 +169,7 @@ function renderPEFund() {
   }
 
   // 平铺视图：不分组，按净盈亏从高到低。找一只基金时不用先想它属于哪个管理人。
+  list.classList.remove('grid-groups');
   if (fundViewMode === 'flat') {
     const rows = searched
       .map(f => ({ f, calc: calcFund(f, currentCustomerId) }))
@@ -195,7 +196,7 @@ function renderPEFund() {
     const groupNetGain = groupFunds.reduce((s, f) => s + calcFund(f, currentCustomerId).netGain, 0);
     const groupCount = groupFunds.length;
 
-    return `<div class="fund-group" data-company="${company}">
+    return `<div class="fund-group" data-company="${company}" data-fund-count="${groupCount}">
       <div class="fund-group-header" onclick="toggleFundGroup('${company.replace(/'/g, "\\'")}')">
         <div class="fund-group-left">
           <span class="fund-group-arrow ${isCollapsed ? '' : 'expanded'}"></span>
@@ -211,9 +212,32 @@ function renderPEFund() {
       </div>
     </div>`;
   }).join('');
+  list.classList.add('grid-groups');
+  layoutFundGroups();
 
   updateStorageSize();
 }
+
+// 分组视图：每组按「基金数」跨列，让管理人们的卡片横向拼满整行，右侧不再留一大块空白。
+// 列数由 CSS 自适应（minmax(330px,1fr)），组内网格用同样的步长，跨 N 列刚好放 N 张卡。
+function layoutFundGroups() {
+  const list = document.getElementById('pe-fund-list');
+  if (!list || !list.classList.contains('grid-groups') || !list.offsetWidth) return;
+  const gs = [...list.querySelectorAll(':scope > .fund-group')];
+  // 先清掉旧 span 再量列数：窗口变窄时旧的 span 会撑出隐式列，
+  // 直接读 gridTemplateColumns 会把隐式列也算进去，列数永远降不回来。
+  gs.forEach(g => { g.style.gridColumn = ''; });
+  const cols = Math.max(1, (getComputedStyle(list).gridTemplateColumns || '').split(' ').filter(Boolean).length);
+  gs.forEach(g => {
+    const n = Number(g.dataset.fundCount) || 1;
+    g.style.gridColumn = 'span ' + Math.min(n, cols);
+  });
+}
+let _fundGroupResizeRaf = 0;
+window.addEventListener('resize', () => {
+  if (_fundGroupResizeRaf) return;
+  _fundGroupResizeRaf = requestAnimationFrame(() => { _fundGroupResizeRaf = 0; layoutFundGroups(); });
+});
 
 function getPEStats() {
   // 汇总包含当前客户名下的所有基金（持仓中 + 已退出），全面反映投资总览

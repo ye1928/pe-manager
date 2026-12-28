@@ -514,6 +514,16 @@ textarea.form-input { resize: vertical; min-height: 70px; }
 #pe-fund-list {
   display: flex; flex-direction: column; gap: 12px;
 }
+/* 分组视图：每组一张「管理人面板」，按组内基金数跨列拼满整行。
+   原来每组单独占一整行、只有 1~2 张卡，宽屏右侧会空掉一大块。 */
+#pe-fund-list.grid-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  grid-auto-flow: dense; /* 单只的管理人面板回填空位，别在行尾留 1 列空档 */
+  gap: 12px;
+  align-items: start;
+}
+#pe-fund-list.grid-groups > .fund-group { min-width: 0; }
 /* ========== BATCH TABLE ========== */
 .batch-table-wrap { background: var(--bg3); border-radius: 10px; overflow-x: auto; }
 .batch-table { width: auto; min-width: 100%; border-collapse: collapse; font-size: 13px; }
