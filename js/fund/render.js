@@ -196,8 +196,11 @@ function renderPEFund() {
     const groupNetGain = groupFunds.reduce((s, f) => s + calcFund(f, currentCustomerId).netGain, 0);
     const groupCount = groupFunds.length;
 
-    return `<div class="fund-group" data-company="${company}" data-fund-count="${groupCount}">
-      <div class="fund-group-header" onclick="toggleFundGroup('${company.replace(/'/g, "\\'")}')">
+    // 单只管理人（1 只基金）不画组头：管理人页脚里已有，组盈亏 = 该卡浮盈，纯属重复。
+    // 只有 ≥2 只的管理人才出轻组头（名称 / 只数 / 组盈亏 / 可折叠）。
+    const isSingle = groupCount === 1;
+    return `<div class="fund-group${isSingle ? ' fund-group-single' : ''}" data-company="${company}" data-fund-count="${groupCount}">
+      ${isSingle ? '' : `<div class="fund-group-header" onclick="toggleFundGroup('${company.replace(/'/g, "\\'")}')">
         <div class="fund-group-left">
           <span class="fund-group-arrow ${isCollapsed ? '' : 'expanded'}"></span>
           <span class="fund-group-name">${company}</span>
@@ -206,8 +209,8 @@ function renderPEFund() {
         <div class="fund-group-pnl ${groupNetGain >= 0 ? 'pnl-positive' : 'pnl-negative'}" style="color:${groupNetGain >= 0 ? 'var(--red)' : 'var(--green)'};">
           ${groupNetGain >= 0 ? '+' : ''}${fmtWan(groupNetGain)}
         </div>
-      </div>
-      <div class="fund-group-body ${isCollapsed ? 'collapsed' : ''}" data-company="${company}">
+      </div>`}
+      <div class="fund-group-body ${(!isSingle && isCollapsed) ? 'collapsed' : ''}" data-company="${company}">
         ${groupFunds.map(f => fundCardHtml(f)).join('')}
       </div>
     </div>`;
@@ -226,13 +229,38 @@ function layoutFundGroups() {
   const gs = [...list.querySelectorAll(':scope > .fund-group')];
   // 先清掉旧 span 再量列数：窗口变窄时旧的 span 会撑出隐式列，
   // 直接读 gridTemplateColumns 会把隐式列也算进去，列数永远降不回来。
-  gs.forEach(g => { g.style.gridColumn = ''; });
+  gs.forEach(g => { g.style.gridColumn = ''; g.classList.remove('single-pad'); });
   const cols = Math.max(1, (getComputedStyle(list).gridTemplateColumns || '').split(' ').filter(Boolean).length);
   // 看板实验（.kanban）：每组固定占 1 列，列内竖排卡片，不跨列
   const isKanban = list.classList.contains('kanban');
   gs.forEach(g => {
     const n = Number(g.dataset.fundCount) || 1;
     g.style.gridColumn = 'span ' + (isKanban ? 1 : Math.min(n, cols));
+  });
+  // 单只组没有组头，卡片会顶到行首。若它与「有组头的组」同行，用 padding-top 把卡片压到同一水平线；
+  // 整行都是单只组时不加（否则每行平白多一截空白）。
+  // 占位高度直接量「有组头的组里首张卡顶到组顶的距离」（组头高 + 组头下间距 + 组内上内边距），
+  // 不用 offsetHeight 取整，否则 1600 宽度下会和组内卡片差 1px。
+  const hdr = list.querySelector(':scope > .fund-group:not(.fund-group-single) > .fund-group-header');
+  if (!hdr) return;
+  const hg = hdr.parentElement;
+  const hCard = hg.querySelector('.fund-card');
+  if (hCard) {
+    // 单只组的卡顶 = 组顶 + padding-top + 组内 .fund-group-body 的上内边距（2px），所以占位要扣掉后者
+    const bodyPad = parseFloat(getComputedStyle(hg.querySelector('.fund-group-body')).paddingTop) || 0;
+    const d = hCard.getBoundingClientRect().top - hg.getBoundingClientRect().top;
+    list.style.setProperty('--fg-hdr-h', Math.max(0, d - bodyPad).toFixed(2) + 'px');
+  }
+  const rows = new Map();
+  gs.forEach(g => {
+    const y = Math.round(g.getBoundingClientRect().top);
+    if (!rows.has(y)) rows.set(y, []);
+    rows.get(y).push(g);
+  });
+  rows.forEach(row => {
+    if (row.some(g => !g.classList.contains('fund-group-single'))) {
+      row.forEach(g => { if (g.classList.contains('fund-group-single')) g.classList.add('single-pad'); });
+    }
   });
 }
 let _fundGroupResizeRaf = 0;

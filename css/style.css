@@ -525,6 +525,8 @@ textarea.form-input { resize: vertical; min-height: 70px; }
   align-items: start;
 }
 #pe-fund-list.grid-groups > .fund-group { min-width: 0; }
+/* 混合行（有组头的组与单只组同行）：单只组补上组头高度的上内边距，卡片与同行卡片顶对齐 */
+#pe-fund-list.grid-groups > .fund-group-single.single-pad { padding-top: var(--fg-hdr-h, 36px); }
 
 /* 对比实验：Trello 式等宽列看板 —— 每组固定占 1 列，列内卡片竖排。
    暂未接入视图切换，只在 #pe-fund-list 加 .kanban 类时生效。 */
