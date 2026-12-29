@@ -84,7 +84,9 @@ function fundCardHtml(f, calc, opts) {
   const navDays = navDateStr ? Math.max(0, Math.floor((Date.now() - new Date(navDateStr).getTime()) / 86400000)) : null;
   const navAgeCls = navDays == null ? '' : navDays > 90 ? 'nav-age-old' : navDays > 30 ? 'nav-age-warn' : '';
 
-  return `<div class="fund-card${opts.cls ? ' ' + opts.cls : ''}" data-fund-id="${f.id}"${opts.attrs || ''}>
+  // cardClass 让管理人卡片里展开的「其余基金」复用同一套卡片结构，但不带 .fund-card 外框
+  const cardCls = opts.cardClass || ('fund-card' + (opts.cls ? ' ' + opts.cls : ''));
+  return `<div class="${cardCls}" data-fund-id="${f.id}"${opts.attrs || ''}>
     ${opts.before || ''}
     <div class="fund-card-header">
       <div>
@@ -129,7 +131,7 @@ function fundCardHtml(f, calc, opts) {
  * 管理人卡片（分组视图）：
  * 一个管理人只占一张卡。1 只基金时就是普通基金卡片；≥2 只时卡片顶部多一条
  * 管理人条（名称 / 合计净盈亏 / 只数 / 展开另 N 只），折叠只显示持仓市值最大的一只，
- * 展开后在卡片底部列出其余基金（点行进入各自详情）。
+ * 展开后在卡片底部列出其余基金（与代表基金同样的完整卡片，点击进入各自详情）。
  */
 function mgrCardHtml(company, groupFunds, expanded) {
   if (groupFunds.length === 1) return fundCardHtml(groupFunds[0]);
@@ -149,13 +151,11 @@ function mgrCardHtml(company, groupFunds, expanded) {
     <span class="mgr-strip-count">${n} 只</span>
     <span class="mgr-strip-more"><span class="mgr-strip-label">${expanded ? '收起' : `展开另 ${n - 1} 只`}</span><i class="mgr-caret"></i></span>
   </button>`;
-  const listHtml = `<div class="mgr-list">${others.map(({ f, calc }) => `
-    <div class="mgr-row" data-action="open-detail" data-fund-id="${f.id}">
-      <span class="mgr-row-name">${escapeHtml(f.name)}</span>
-      <span class="mgr-row-nav">净值 ${f.latestNav ? fmt(f.latestNav, 4) : '--'}</span>
-      <span class="mgr-row-pnl ${pnlClass(calc.netGain)}">${calc.netGain >= 0 ? '+' : ''}${fmtWan(calc.netGain)}</span>
-      <span class="mgr-row-go">详情 →</span>
-    </div>`).join('')}</div>`;
+  // 展开的是完整卡片（名称/标签/总净盈亏/收益率/净值/浮动盈亏/申购与净值日期），
+  // 不再压成一行摘要——单行只给净值和净盈亏，另一只基金的信息是残缺的。
+  const listHtml = `<div class="mgr-list">${others
+    .map(({ f, calc }) => fundCardHtml(f, calc, { cardClass: 'mgr-subcard', hideCompany: true }))
+    .join('')}</div>`;
   return fundCardHtml(rep.f, rep.calc, {
     cls: 'mgr-card' + (expanded ? ' expanded' : ''),
     attrs: ` data-company="${compAttr}" data-fund-count="${n}"`,

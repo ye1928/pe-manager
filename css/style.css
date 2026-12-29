@@ -527,23 +527,22 @@ textarea.form-input { resize: vertical; min-height: 70px; }
 .mgr-card.expanded .mgr-caret { margin-top: 3px; transform: rotate(-135deg); }
 .mgr-list { display: none; }
 .mgr-card.expanded .mgr-list {
-  display: block; margin: 10px 0 0; padding-top: 2px;
+  display: block; margin: 12px 0 0;
   border-top: 1px solid var(--border);
 }
-.mgr-row {
-  display: flex; align-items: center; gap: 8px;
-  padding: 8px 0; cursor: pointer; font-size: 13px;
-}
-.mgr-row + .mgr-row { border-top: 1px solid var(--border); }
-.mgr-row:hover .mgr-row-name,
-.mgr-row:hover .mgr-row-go { color: var(--accent); }
-.mgr-row-name {
-  flex: 1; min-width: 0; font-weight: 500; color: var(--text);
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.mgr-row-nav { font-size: 12px; color: var(--text3); font-family: var(--font-num); white-space: nowrap; }
-.mgr-row-pnl { font-size: 12px; font-weight: 600; font-family: var(--font-num); white-space: nowrap; text-align: right; }
-.mgr-row-go { font-size: 12px; color: var(--accent); white-space: nowrap; }
+/* 展开的其余基金：复用基金卡内部结构（.fund-card-header/body/footer），
+   但不再套一层 .fund-card 外框，只靠分隔线与代表基金区分。 */
+.mgr-subcard { padding: 12px 0 0; cursor: pointer; }
+.mgr-subcard + .mgr-subcard { margin-top: 12px; border-top: 1px solid var(--border); }
+.mgr-subcard:hover .fund-name { color: var(--accent); }
+
+/* 展开管理人卡片会改变页面高度：让基金页固定预留滚动条槽位，
+   避免滚动条在展开/收起时出现或消失导致整页卡片宽度跳动几像素。 */
+#page-pe-fund { scrollbar-gutter: stable; }
+
+/* 展开管理人卡片会改变页面高度：让基金页固定预留滚动条槽位，
+   避免滚动条在展开/收起时出现或消失导致整页卡片宽度跳动几像素。 */
+#page-pe-fund { scrollbar-gutter: stable; }
 /* ========== BATCH TABLE ========== */
 .batch-table-wrap { background: var(--bg3); border-radius: 10px; overflow-x: auto; }
 .batch-table { width: auto; min-width: 100%; border-collapse: collapse; font-size: 13px; }

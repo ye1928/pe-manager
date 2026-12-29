@@ -268,7 +268,8 @@ document.addEventListener('click', function(e) {
   }
 
   // 基金卡片点击（点击卡片主体打开详情）
-  const fundCard = target.closest('.fund-card[data-fund-id]');
+  // .mgr-subcard 是管理人卡片展开后内嵌的其余基金卡（不带 .fund-card 外框），点它进对应基金详情
+  const fundCard = target.closest('.fund-card[data-fund-id], .mgr-subcard[data-fund-id]');
   if (fundCard && !target.closest('.btn') && !target.closest('[data-action]')) {
     // 管理人卡片（≥2 只）：点卡片主体展开/收起，不直接进详情；代表基金的「详情 →」仍走 open-detail
     if (fundCard.classList.contains('mgr-card') && Number(fundCard.dataset.fundCount) > 1) {
