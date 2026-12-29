@@ -540,6 +540,55 @@ textarea.form-input { resize: vertical; min-height: 70px; }
 #pe-fund-list.grid-groups.kanban > .fund-group > .fund-group-body {
   grid-template-columns: 1fr; padding: 0; gap: 10px;
 }
+
+/* ========== 管理人卡片（实验 · #pe-fund-list.mgr-cards） ==========
+   每个管理人只占一张卡：1 只时就是普通基金卡；≥2 只时卡片顶部多一条管理人条
+   （名称 / 只数 / 展开另 N 只），折叠只显示持仓最大的一只，点开在卡片底部列出其余基金。 */
+#pe-fund-list.grid-groups.mgr-cards { gap: 12px; }
+#pe-fund-list.grid-groups.mgr-cards > .fund-card { min-width: 0; }
+.mgr-strip {
+  display: flex; align-items: center; gap: 6px; width: 100%;
+  margin: 0 0 10px; padding: 0 0 8px;
+  background: none; border: 0; border-bottom: 1px solid var(--border); border-radius: 0;
+  font-family: inherit; color: var(--text2); text-align: left;
+  cursor: pointer; user-select: none;
+}
+.mgr-strip:hover { border-bottom-color: var(--accent-line); }
+.mgr-strip-name { font-size: 12px; font-weight: 500; color: var(--text2); }
+.mgr-strip-count {
+  font-size: 11px; line-height: 1.6; padding: 0 6px; border-radius: 999px;
+  background: var(--bg3); color: var(--text2); white-space: nowrap;
+}
+.mgr-strip-more {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 4px;
+  font-size: 11px; color: var(--text3); white-space: nowrap; transition: color var(--t-fast);
+}
+.mgr-strip:hover .mgr-strip-more { color: var(--accent); }
+.mgr-caret {
+  display: inline-block; width: 5px; height: 5px; margin-top: -3px;
+  border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor;
+  transform: rotate(45deg); transition: transform var(--t-fast);
+}
+.mgr-card.expanded .mgr-caret { margin-top: 3px; transform: rotate(-135deg); }
+.mgr-list { display: none; }
+.mgr-card.expanded .mgr-list {
+  display: block; margin: 10px 0 0; padding-top: 2px;
+  border-top: 1px solid var(--border);
+}
+.mgr-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 0; cursor: pointer; font-size: 13px;
+}
+.mgr-row + .mgr-row { border-top: 1px solid var(--border); }
+.mgr-row:hover .mgr-row-name,
+.mgr-row:hover .mgr-row-go { color: var(--accent); }
+.mgr-row-name {
+  flex: 1; min-width: 0; font-weight: 500; color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.mgr-row-nav { font-size: 12px; color: var(--text3); font-family: var(--font-num); white-space: nowrap; }
+.mgr-row-pnl { font-size: 12px; font-weight: 600; font-family: var(--font-num); white-space: nowrap; text-align: right; }
+.mgr-row-go { font-size: 12px; color: var(--accent); white-space: nowrap; }
 /* ========== BATCH TABLE ========== */
 .batch-table-wrap { background: var(--bg3); border-radius: 10px; overflow-x: auto; }
 .batch-table { width: auto; min-width: 100%; border-collapse: collapse; font-size: 13px; }

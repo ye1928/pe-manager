@@ -2,6 +2,9 @@
 // PE FUND - RENDER
 // ============================================================
 let fundGroupCollapsed = {};
+// 管理人卡片（实验）：一个管理人只占一张卡，折叠时只显示持仓最大的一只，展开列出其余。
+// 只在 #pe-fund-list 带 mgr-cards 类时生效，不影响现有分组/平铺视图。
+let mgrCardExpanded = {};
 
 // 基金页视图偏好：平铺（按业绩排序）/ 分组（按管理人）。
 // 默认分组 —— 用户习惯按管理人看持仓，切到平铺只是临时找一只基金。
@@ -46,14 +49,29 @@ function toggleFundGroup(company) {
   if (arrow) arrow.classList.toggle('expanded');
 }
 
+// 管理人卡片展开/收起：只改当前卡片的 class 与按钮文字，不重绘整张列表（保留滚动位置）。
+function toggleMgrCard(company) {
+  mgrCardExpanded[company] = !mgrCardExpanded[company];
+  const open = !!mgrCardExpanded[company];
+  const card = [...document.querySelectorAll('#pe-fund-list .mgr-card')]
+    .find(c => c.dataset.company === company);
+  if (!card) return;
+  card.classList.toggle('expanded', open);
+  const toggle = card.querySelector('.mgr-toggle');
+  if (toggle) toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+  const lbl = card.querySelector('.mgr-strip-label');
+  if (lbl) lbl.textContent = open ? '收起' : `展开另 ${Number(card.dataset.fundCount) - 1} 只`;
+}
+
 /**
  * 单只基金的卡片 HTML。
  * 抽出来是因为「平铺」和「分组」两种视图要渲染同样的卡片，
  * 原来的写法把卡片内联在分组 map 里，平铺就复制一份，改字段时必然漏掉一边。
  * calc 可由调用方传入，避免调用方已算过又算一遍。
  */
-function fundCardHtml(f, calc) {
+function fundCardHtml(f, calc, opts) {
   calc = calc || calcFund(f, currentCustomerId);
+  opts = opts || {};
   // 申购日：直接读 f.batches 只在旧结构数据上成立。批次账套化之后顶层数组可能为空，
   // 全部客户视图会显示成「-- 申购」，所以这里改成「所有客户账套 + 顶层」取最新的一笔。
   const batchDates = Object.values(f.customers || {})
@@ -77,7 +95,8 @@ function fundCardHtml(f, calc) {
   const navDays = navDateStr ? Math.max(0, Math.floor((Date.now() - new Date(navDateStr).getTime()) / 86400000)) : null;
   const navAgeCls = navDays == null ? '' : navDays > 90 ? 'nav-age-old' : navDays > 30 ? 'nav-age-warn' : '';
 
-  return `<div class="fund-card" data-fund-id="${f.id}">
+  return `<div class="fund-card${opts.cls ? ' ' + opts.cls : ''}" data-fund-id="${f.id}"${opts.attrs || ''}>
+    ${opts.before || ''}
     <div class="fund-card-header">
       <div>
         <div class="fund-name">${f.name}</div>
@@ -107,13 +126,52 @@ function fundCardHtml(f, calc) {
       </div>
     </div>
     <div class="fund-card-footer">
-      <span>${f.company || '未知机构'}</span>
-      <span>·</span>
+      ${opts.hideCompany ? '' : `<span>${f.company || '未知机构'}</span>
+      <span>·</span>`}
       <span>${lastBatchDate ? lastBatchDate + ' 申购' : '-- 申购'}</span>
       ${f.latestNav ? `<span>·&nbsp;</span><span>净值 <span class="${navAgeCls}">${navDateStr || '--'}${navDays != null ? ' · ' + navDays + ' 天前' : ''}</span></span>` : ''}
       <span style="margin-left:auto;color:var(--accent);cursor:pointer;" data-action="open-detail" data-fund-id="${f.id}">详情 →</span>
     </div>
+    ${opts.after || ''}
   </div>`;
+}
+
+/**
+ * 管理人卡片（实验 · mgr-cards 模式）：
+ * 一个管理人只占一张卡。1 只基金时就是普通基金卡片；≥2 只时卡片顶部多一条
+ * 管理人条（名称 / 只数 / 展开另 N 只），折叠只显示持仓市值最大的一只，
+ * 展开后在卡片底部列出其余基金（点行进入各自详情）。
+ */
+function mgrCardHtml(company, groupFunds, expanded) {
+  if (groupFunds.length === 1) return fundCardHtml(groupFunds[0]);
+  // 代表基金 = 持仓市值最大的一只（总投入成本 + 浮动盈亏）；其余按市值降序
+  const rows = groupFunds
+    .map(f => ({ f, calc: calcFund(f, currentCustomerId) }))
+    .sort((a, b) => (b.calc.totalCost + b.calc.totalFloating) - (a.calc.totalCost + a.calc.totalFloating));
+  const rep = rows[0];
+  const others = rows.slice(1);
+  const n = rows.length;
+  const comp = escapeHtml(company);
+  const compAttr = comp.replace(/"/g, '&quot;');
+  const strip = `<button type="button" class="mgr-strip mgr-toggle" data-action="mgr-toggle" data-company="${compAttr}" aria-expanded="${expanded ? 'true' : 'false'}">
+    <span class="mgr-strip-name">${comp}</span>
+    <span class="mgr-strip-count">${n} 只</span>
+    <span class="mgr-strip-more"><span class="mgr-strip-label">${expanded ? '收起' : `展开另 ${n - 1} 只`}</span><i class="mgr-caret"></i></span>
+  </button>`;
+  const listHtml = `<div class="mgr-list">${others.map(({ f, calc }) => `
+    <div class="mgr-row" data-action="open-detail" data-fund-id="${f.id}">
+      <span class="mgr-row-name">${escapeHtml(f.name)}</span>
+      <span class="mgr-row-nav">净值 ${f.latestNav ? fmt(f.latestNav, 4) : '--'}</span>
+      <span class="mgr-row-pnl ${pnlClass(calc.netGain)}">${calc.netGain >= 0 ? '+' : ''}${fmtWan(calc.netGain)}</span>
+      <span class="mgr-row-go">详情 →</span>
+    </div>`).join('')}</div>`;
+  return fundCardHtml(rep.f, rep.calc, {
+    cls: 'mgr-card' + (expanded ? ' expanded' : ''),
+    attrs: ` data-company="${compAttr}" data-fund-count="${n}"`,
+    before: strip,
+    after: listHtml,
+    hideCompany: true
+  });
 }
 
 function renderPEFund() {
@@ -189,6 +247,15 @@ function renderPEFund() {
     // 持仓数量多的组排前面
     return groups[b].length - groups[a].length;
   });
+
+  // 实验：管理人卡片模式（列表容器带 mgr-cards 类）——每个管理人只占一张卡
+  if (list.classList.contains('mgr-cards')) {
+    list.innerHTML = groupNames
+      .map(company => mgrCardHtml(company, groups[company], !!mgrCardExpanded[company]))
+      .join('');
+    list.classList.add('grid-groups');
+    return;
+  }
 
   list.innerHTML = groupNames.map(company => {
     const groupFunds = groups[company];
