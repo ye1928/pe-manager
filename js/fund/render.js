@@ -1,12 +1,10 @@
 ﻿// ============================================================
 // PE FUND - RENDER
 // ============================================================
-let fundGroupCollapsed = {};
-// 管理人卡片（实验）：一个管理人只占一张卡，折叠时只显示持仓最大的一只，展开列出其余。
-// 只在 #pe-fund-list 带 mgr-cards 类时生效，不影响现有分组/平铺视图。
+// 管理人卡片展开态：一个管理人只占一张卡，折叠时只显示持仓最大的一只，展开列出其余。
 let mgrCardExpanded = {};
 
-// 基金页视图偏好：平铺（按业绩排序）/ 分组（按管理人）。
+// 基金页视图偏好：平铺（按业绩排序）/ 分组（按管理人，每个管理人一张卡）。
 // 默认分组 —— 用户习惯按管理人看持仓，切到平铺只是临时找一只基金。
 // 键名带 v2：12-11 那版把默认改成平铺，老键里可能已躺着 'flat'，会盖掉新默认，
 // 换键让它一次性回到分组；之后用户自己点平铺/分组的显式选择照常记住。
@@ -38,15 +36,6 @@ function setFundView(mode) {
     b.classList.toggle('active', b.dataset.fundView === fundViewMode);
   });
   renderPEFund();
-}
-
-function toggleFundGroup(company) {
-  fundGroupCollapsed[company] = !fundGroupCollapsed[company];
-  // 直接操作 DOM，不整列表重绘
-  const body = document.querySelector(`.fund-group-body[data-company="${company}"]`);
-  const arrow = document.querySelector(`.fund-group[data-company="${company}"] .fund-group-arrow`);
-  if (body) body.classList.toggle('collapsed');
-  if (arrow) arrow.classList.toggle('expanded');
 }
 
 // 管理人卡片展开/收起：只改当前卡片的 class 与按钮文字，不重绘整张列表（保留滚动位置）。
@@ -137,7 +126,7 @@ function fundCardHtml(f, calc, opts) {
 }
 
 /**
- * 管理人卡片（实验 · mgr-cards 模式）：
+ * 管理人卡片（分组视图）：
  * 一个管理人只占一张卡。1 只基金时就是普通基金卡片；≥2 只时卡片顶部多一条
  * 管理人条（名称 / 合计净盈亏 / 只数 / 展开另 N 只），折叠只显示持仓市值最大的一只，
  * 展开后在卡片底部列出其余基金（点行进入各自详情）。
@@ -250,93 +239,14 @@ function renderPEFund() {
     return groups[b].length - groups[a].length;
   });
 
-  // 实验：管理人卡片模式（列表容器带 mgr-cards 类）——每个管理人只占一张卡
-  if (list.classList.contains('mgr-cards')) {
-    list.innerHTML = groupNames
-      .map(company => mgrCardHtml(company, groups[company], !!mgrCardExpanded[company]))
-      .join('');
-    list.classList.add('grid-groups');
-    return;
-  }
-
-  list.innerHTML = groupNames.map(company => {
-    const groupFunds = groups[company];
-    const isCollapsed = !!fundGroupCollapsed[company];
-    const groupNetGain = groupFunds.reduce((s, f) => s + calcFund(f, currentCustomerId).netGain, 0);
-    const groupCount = groupFunds.length;
-
-    // 单只管理人（1 只基金）不画组头：管理人页脚里已有，组盈亏 = 该卡浮盈，纯属重复。
-    // 只有 ≥2 只的管理人才出轻组头（名称 / 只数 / 组盈亏 / 可折叠）。
-    const isSingle = groupCount === 1;
-    return `<div class="fund-group${isSingle ? ' fund-group-single' : ''}" data-company="${company}" data-fund-count="${groupCount}">
-      ${isSingle ? '' : `<div class="fund-group-header" onclick="toggleFundGroup('${company.replace(/'/g, "\\'")}')">
-        <div class="fund-group-left">
-          <span class="fund-group-arrow ${isCollapsed ? '' : 'expanded'}"></span>
-          <span class="fund-group-name">${company}</span>
-          <span class="fund-group-count">${groupCount}只</span>
-        </div>
-        <div class="fund-group-pnl ${groupNetGain >= 0 ? 'pnl-positive' : 'pnl-negative'}" style="color:${groupNetGain >= 0 ? 'var(--red)' : 'var(--green)'};">
-          ${groupNetGain >= 0 ? '+' : ''}${fmtWan(groupNetGain)}
-        </div>
-      </div>`}
-      <div class="fund-group-body ${(!isSingle && isCollapsed) ? 'collapsed' : ''}" data-company="${company}">
-        ${groupFunds.map(f => fundCardHtml(f)).join('')}
-      </div>
-    </div>`;
-  }).join('');
+  // 每个管理人只占一张卡（1 只时就是普通基金卡；≥2 只时可展开其余基金）
+  list.innerHTML = groupNames
+    .map(company => mgrCardHtml(company, groups[company], !!mgrCardExpanded[company]))
+    .join('');
   list.classList.add('grid-groups');
-  layoutFundGroups();
 
   updateStorageSize();
 }
-
-// 分组视图：每组按「基金数」跨列，让管理人们的卡片横向拼满整行，右侧不再留一大块空白。
-// 列数由 CSS 自适应（minmax(330px,1fr)），组内网格用同样的步长，跨 N 列刚好放 N 张卡。
-function layoutFundGroups() {
-  const list = document.getElementById('pe-fund-list');
-  if (!list || !list.classList.contains('grid-groups') || !list.offsetWidth) return;
-  const gs = [...list.querySelectorAll(':scope > .fund-group')];
-  // 先清掉旧 span 再量列数：窗口变窄时旧的 span 会撑出隐式列，
-  // 直接读 gridTemplateColumns 会把隐式列也算进去，列数永远降不回来。
-  gs.forEach(g => { g.style.gridColumn = ''; g.classList.remove('single-pad'); });
-  const cols = Math.max(1, (getComputedStyle(list).gridTemplateColumns || '').split(' ').filter(Boolean).length);
-  // 看板实验（.kanban）：每组固定占 1 列，列内竖排卡片，不跨列
-  const isKanban = list.classList.contains('kanban');
-  gs.forEach(g => {
-    const n = Number(g.dataset.fundCount) || 1;
-    g.style.gridColumn = 'span ' + (isKanban ? 1 : Math.min(n, cols));
-  });
-  // 单只组没有组头，卡片会顶到行首。若它与「有组头的组」同行，用 padding-top 把卡片压到同一水平线；
-  // 整行都是单只组时不加（否则每行平白多一截空白）。
-  // 占位高度直接量「有组头的组里首张卡顶到组顶的距离」（组头高 + 组头下间距 + 组内上内边距），
-  // 不用 offsetHeight 取整，否则 1600 宽度下会和组内卡片差 1px。
-  const hdr = list.querySelector(':scope > .fund-group:not(.fund-group-single) > .fund-group-header');
-  if (!hdr) return;
-  const hg = hdr.parentElement;
-  const hCard = hg.querySelector('.fund-card');
-  if (hCard) {
-    // 单只组的卡顶 = 组顶 + padding-top + 组内 .fund-group-body 的上内边距（2px），所以占位要扣掉后者
-    const bodyPad = parseFloat(getComputedStyle(hg.querySelector('.fund-group-body')).paddingTop) || 0;
-    const d = hCard.getBoundingClientRect().top - hg.getBoundingClientRect().top;
-    list.style.setProperty('--fg-hdr-h', Math.max(0, d - bodyPad).toFixed(2) + 'px');
-  }
-  const rows = new Map();
-  gs.forEach(g => {
-    const y = Math.round(g.getBoundingClientRect().top);
-    if (!rows.has(y)) rows.set(y, []);
-    rows.get(y).push(g);
-  });
-  rows.forEach(row => {
-    if (row.some(g => !g.classList.contains('fund-group-single'))) {
-      row.forEach(g => { if (g.classList.contains('fund-group-single')) g.classList.add('single-pad'); });
-    }
-  });
-}
-let _fundGroupResizeRaf = 0;
-window.addEventListener('resize', () => {
-  if (_fundGroupResizeRaf) return;
-  _fundGroupResizeRaf = requestAnimationFrame(() => { _fundGroupResizeRaf = 0; layoutFundGroups(); });
-});
 
 function getPEStats() {
   // 汇总包含当前客户名下的所有基金（持仓中 + 已退出），全面反映投资总览
