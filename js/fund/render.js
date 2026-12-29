@@ -228,9 +228,11 @@ function layoutFundGroups() {
   // 直接读 gridTemplateColumns 会把隐式列也算进去，列数永远降不回来。
   gs.forEach(g => { g.style.gridColumn = ''; });
   const cols = Math.max(1, (getComputedStyle(list).gridTemplateColumns || '').split(' ').filter(Boolean).length);
+  // 看板实验（.kanban）：每组固定占 1 列，列内竖排卡片，不跨列
+  const isKanban = list.classList.contains('kanban');
   gs.forEach(g => {
     const n = Number(g.dataset.fundCount) || 1;
-    g.style.gridColumn = 'span ' + Math.min(n, cols);
+    g.style.gridColumn = 'span ' + (isKanban ? 1 : Math.min(n, cols));
   });
 }
 let _fundGroupResizeRaf = 0;

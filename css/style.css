@@ -476,30 +476,31 @@ textarea.form-input { resize: vertical; min-height: 70px; }
   font-size: 12px; color: var(--text3);
 }
 /* ========== FUND GROUP ========== */
+/* 组头 = 轻标签：无底色无边框，一行「名称 + 只数 …… 组盈亏」+ 底部细线。
+   原先是一块带边框的盒子，和卡片盒子叠成双层，一屏二十多个框显挤。 */
 .fund-group-header {
   display: flex; align-items: center; justify-content: space-between;
-  padding: 10px 14px; background: var(--bg2);
-  border: 1px solid var(--border); border-radius: 10px;
-  margin-bottom: 8px; cursor: pointer; transition: all 0.2s;
+  padding: 2px 2px 6px; background: none;
+  border: 0; border-bottom: 1px solid var(--border); border-radius: 0;
+  margin-bottom: 6px; cursor: pointer; transition: border-color 0.2s;
   user-select: none;
 }
-.fund-group-header:hover { border-color: var(--accent); }
-.fund-group-left { display: flex; align-items: center; gap: 8px; }
+.fund-group-header:hover { border-bottom-color: var(--accent); }
+.fund-group-left { display: flex; align-items: center; gap: 6px; }
 .fund-group-arrow {
   display: inline-block; transition: transform 0.2s;
-  width: 0; height: 0; border-left: 5px solid var(--text3);
-  border-top: 4px solid transparent; border-bottom: 4px solid transparent;
+  width: 0; height: 0; border-left: 4px solid var(--text3);
+  border-top: 3px solid transparent; border-bottom: 3px solid transparent;
 }
 .fund-group-arrow.expanded {
   transform: rotate(90deg);
 }
-.fund-group-name { font-size: 14px; font-weight: 500; color: var(--text); }
+.fund-group-name { font-size: 13px; font-weight: 500; color: var(--text); }
 .fund-group-count {
-  font-size: 12px; color: var(--text3);
-  background: var(--bg3); padding: 1px 6px; border-radius: 4px;
+  font-size: 11px; color: var(--text3);
 }
 .fund-group-pnl {
-  font-size: 14px; font-weight: 500;
+  font-size: 12px; font-weight: 500;
 }
 .fund-group-body {
   display: grid;
@@ -508,7 +509,7 @@ textarea.form-input { resize: vertical; min-height: 70px; }
      窄屏（含 375px 移动端）自动退成单列，无需额外断点。 */
   grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
   gap: 12px;
-  padding: 10px 0 4px 0;
+  padding: 2px 0 0 0;
 }
 .fund-group-body.collapsed { display: none; }
 #pe-fund-list {
@@ -520,10 +521,23 @@ textarea.form-input { resize: vertical; min-height: 70px; }
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
   grid-auto-flow: dense; /* 单只的管理人面板回填空位，别在行尾留 1 列空档 */
-  gap: 12px;
+  gap: 22px 12px; /* 行距 > 列距：组与组用留白分开，不再靠外框 */
   align-items: start;
 }
 #pe-fund-list.grid-groups > .fund-group { min-width: 0; }
+
+/* 对比实验：Trello 式等宽列看板 —— 每组固定占 1 列，列内卡片竖排。
+   暂未接入视图切换，只在 #pe-fund-list 加 .kanban 类时生效。 */
+#pe-fund-list.grid-groups.kanban { gap: 12px; }
+#pe-fund-list.grid-groups.kanban > .fund-group {
+  background: var(--bg3); border-radius: var(--r-lg); padding: 10px 10px 12px;
+}
+#pe-fund-list.grid-groups.kanban > .fund-group > .fund-group-header {
+  border-bottom: 0; padding: 2px 4px 0; margin-bottom: 6px;
+}
+#pe-fund-list.grid-groups.kanban > .fund-group > .fund-group-body {
+  grid-template-columns: 1fr; padding: 0; gap: 10px;
+}
 /* ========== BATCH TABLE ========== */
 .batch-table-wrap { background: var(--bg3); border-radius: 10px; overflow-x: auto; }
 .batch-table { width: auto; min-width: 100%; border-collapse: collapse; font-size: 13px; }
