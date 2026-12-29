@@ -554,7 +554,12 @@ textarea.form-input { resize: vertical; min-height: 70px; }
   cursor: pointer; user-select: none;
 }
 .mgr-strip:hover { border-bottom-color: var(--accent-line); }
-.mgr-strip-name { font-size: 12px; font-weight: 500; color: var(--text2); }
+.mgr-strip-name { font-size: 12px; font-weight: 500; color: var(--text2); white-space: nowrap; }
+.mgr-strip-total {
+  display: inline-flex; align-items: baseline; gap: 3px;
+  font-size: 11px; color: var(--text3); white-space: nowrap;
+}
+.mgr-strip-total-val { font-size: 12px; font-weight: 600; font-family: var(--font-num); }
 .mgr-strip-count {
   font-size: 11px; line-height: 1.6; padding: 0 6px; border-radius: 999px;
   background: var(--bg3); color: var(--text2); white-space: nowrap;

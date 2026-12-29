@@ -139,7 +139,7 @@ function fundCardHtml(f, calc, opts) {
 /**
  * 管理人卡片（实验 · mgr-cards 模式）：
  * 一个管理人只占一张卡。1 只基金时就是普通基金卡片；≥2 只时卡片顶部多一条
- * 管理人条（名称 / 只数 / 展开另 N 只），折叠只显示持仓市值最大的一只，
+ * 管理人条（名称 / 合计净盈亏 / 只数 / 展开另 N 只），折叠只显示持仓市值最大的一只，
  * 展开后在卡片底部列出其余基金（点行进入各自详情）。
  */
 function mgrCardHtml(company, groupFunds, expanded) {
@@ -151,10 +151,12 @@ function mgrCardHtml(company, groupFunds, expanded) {
   const rep = rows[0];
   const others = rows.slice(1);
   const n = rows.length;
+  const groupNetGain = rows.reduce((s, r) => s + r.calc.netGain, 0);
   const comp = escapeHtml(company);
   const compAttr = comp.replace(/"/g, '&quot;');
   const strip = `<button type="button" class="mgr-strip mgr-toggle" data-action="mgr-toggle" data-company="${compAttr}" aria-expanded="${expanded ? 'true' : 'false'}">
     <span class="mgr-strip-name">${comp}</span>
+    <span class="mgr-strip-total">合计 <span class="mgr-strip-total-val ${pnlClass(groupNetGain)}">${groupNetGain >= 0 ? '+' : ''}${fmtWan(groupNetGain)}</span></span>
     <span class="mgr-strip-count">${n} 只</span>
     <span class="mgr-strip-more"><span class="mgr-strip-label">${expanded ? '收起' : `展开另 ${n - 1} 只`}</span><i class="mgr-caret"></i></span>
   </button>`;
