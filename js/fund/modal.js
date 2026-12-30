@@ -63,16 +63,27 @@ function saveFund() {
         note: document.getElementById('fund-note').value.trim(),
       };
       // 业绩报酬和状态是账套级字段：
-      // 有客户账套时只写当前客户账套，顶层保持原样 —— 顶层在「全部客户视图」里是聚合位，
-      // 把某一个客户的值写上去会让其他客户的读取跟着变（实测：c1 改成 25% 后
-      // 全部客户视图的业绩报酬也变成 25%）。
-      // 只有完全没有账套的旧数据才写顶层，因为那时没有账套层可写。
+      //  - 选了具体客户：只写该客户账套；顶层 status 是「全部客户视图」的聚合位，
+      //    按各账套状态重算（任一持有 → holding，否则任一跟踪 → tracking，否则 exited）。
+      //  - 「全部客户」视图：写顶层，同时写进全部客户账套 —— 原来这里既不写账套也不写顶层，
+      //    保存后状态/业绩报酬被静默丢弃（改「投前跟踪」没反应）。
+      //  - 完全没有账套的旧数据：写顶层。
       // 名称/公司/策略是基金级共用字段，写顶层即可。
+      const hasLedgers = !!(old.customers && Object.keys(old.customers).length > 0);
       const ledger = currentFundLedger(old);
       if (ledger) {
         ledger.perfFee = nextPerfFee;
         ledger.status = nextStatus;
-      } else if (!old.customers || Object.keys(old.customers).length === 0) {
+        const sts = Object.values(old.customers).map(cd => cd.status || 'holding');
+        nextFund.status = sts.includes('holding') ? 'holding' : (sts.includes('tracking') ? 'tracking' : 'exited');
+      } else if (!hasLedgers) {
+        nextFund.perfFee = nextPerfFee;
+        nextFund.status = nextStatus;
+      } else {
+        Object.values(old.customers).forEach(cd => {
+          cd.perfFee = nextPerfFee;
+          cd.status = nextStatus;
+        });
         nextFund.perfFee = nextPerfFee;
         nextFund.status = nextStatus;
       }
