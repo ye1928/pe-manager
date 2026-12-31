@@ -7,28 +7,262 @@ let attrAllocationChart = null;
 let attrPnlChart = null;
 let currentPortfolioSubTab = 'build';
 
+let attrRankDim = 'fund';
+let attrWaterfallChart = null;
+
+// 收益归因辅助：横向条形图（红涨绿跌）
+function attrHBarChart(canvasId, items) {
+  const canvas = document.getElementById(canvasId);
+  if (!canvas) return null;
+  const labels = items.map(d => (d.label.length > 14 ? d.label.slice(0, 14) + '…' : d.label));
+  return new Chart(canvas, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        data: items.map(d => d.value),
+        backgroundColor: items.map(d => (d.value >= 0 ? cv('--red') : cv('--green'))),
+        borderRadius: 4,
+        barThickness: items.length > 8 ? 16 : 22,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      indexAxis: 'y',
+      layout: { padding: { right: 12 } },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          ...chartBase().tooltip,
+          callbacks: { label: ctx => `${ctx.raw >= 0 ? '+' : ''}${fmtWan(ctx.raw)}` }
+        }
+      },
+      scales: {
+        x: { ticks: { color: cv('--text3'), callback: v => fmtWan(v), maxTicksLimit: 5 }, grid: { color: cv('--border') } },
+        y: { ticks: { color: cv('--text3'), font: { size: 12 } }, grid: { display: false } }
+      }
+    }
+  });
+}
+
+function attrAggBy(fundRows, key) {
+  const map = new Map();
+  fundRows.forEach(r => {
+    const k = r[key] || '未分类';
+    const cur = map.get(k) || { label: k, value: 0, count: 0 };
+    cur.value += r.netGain;
+    cur.count++;
+    map.set(k, cur);
+  });
+  return [...map.values()].sort((a, b) => b.value - a.value);
+}
+
+// 超过 n 项时把尾部合并成「其他 N 项」
+function attrCollapseTop(list, n = 10) {
+  if (list.length <= n) return list;
+  const top = list.slice(0, n);
+  const rest = list.slice(n);
+  top.push({
+    label: `其他 ${rest.length} 项`,
+    value: rest.reduce((s, x) => s + x.value, 0),
+    count: rest.reduce((s, x) => s + x.count, 0),
+  });
+  return top;
+}
+
+function attrRankEntities(dim) {
+  const fundEntities = getActiveFunds().map(f => ({
+    name: f.name,
+    company: f.company || '未分类',
+    strategy: f.strategy || '未分类',
+    gain: calcFund(f, currentCustomerId).netGain,
+    type: '基金',
+  }));
+  const others = [
+    ...getActiveStockViews().map(s => ({ name: s.name, gain: (calcStockView(s).netGain || 0) / 10000, type: '股票' })),
+    ...getActiveFuturesViews().map(f => ({ name: f.name, gain: (calcFuturesView(f).netGain || 0) / 10000, type: '期货' })),
+  ];
+  if (dim === 'fund') {
+    return [...fundEntities, ...others].sort((a, b) => b.gain - a.gain).slice(0, 10);
+  }
+  const key = dim === 'company' ? 'company' : 'strategy';
+  const map = new Map();
+  fundEntities.forEach(e => {
+    const k = e[key];
+    map.set(k, (map.get(k) || 0) + e.gain);
+  });
+  // 股票 / 期货各自成组，不并入策略
+  others.forEach(e => { map.set(e.type, (map.get(e.type) || 0) + e.gain); });
+  return [...map.entries()].map(([name, gain]) => ({ name, gain })).sort((a, b) => b.gain - a.gain).slice(0, 10);
+}
+
+function renderAttrRankChart() {
+  if (attrRankChart) { attrRankChart.destroy(); attrRankChart = null; }
+  const ents = attrRankEntities(attrRankDim);
+  const titleEl = document.getElementById('attribution-rank-title');
+  if (titleEl) {
+    titleEl.textContent = attrRankDim === 'company' ? '按管理人净盈亏排名'
+      : attrRankDim === 'strategy' ? '按策略净盈亏排名' : '按标的净盈亏排名（Top 10）';
+  }
+  const canvas = document.getElementById('attribution-rank-chart');
+  if (!canvas) return;
+  attrRankChart = new Chart(canvas, {
+    type: 'bar',
+    data: {
+      labels: ents.map(d => (d.name.length > 10 ? d.name.slice(0, 10) + '…' : d.name)),
+      datasets: [{
+        label: '净盈亏',
+        data: ents.map(d => d.gain),
+        backgroundColor: ents.map(d => (d.gain >= 0 ? cv('--red') : cv('--green'))),
+        borderRadius: 4,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      indexAxis: 'y',
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          ...chartBase().tooltip,
+          callbacks: { label: ctx => `${ctx.raw >= 0 ? '+' : ''}${fmtWan(ctx.raw)}` }
+        }
+      },
+      scales: {
+        x: { ticks: { color: cv('--text3'), callback: v => fmtWan(v), maxTicksLimit: 5 }, grid: { color: cv('--border') } },
+        y: { ticks: { color: cv('--text3'), font: { size: 11 } }, grid: { display: false } }
+      }
+    }
+  });
+}
+
+// 资金加权收益率（Modified Dietz，复用总览页的 calcFundPeriodReturn）：取成立以来全区间
+function attrPeriodDietz() {
+  const funds = getActiveFunds();
+  let minD = null, maxD = null;
+  // 区间起点取「最早一笔申购日」，不用 navHistory 最早日：
+  // 净值序列的起点可能远早于首次建仓，把区间拉长会把每笔现金流的权重（剩余天数/总天数）整体压小，
+  // 分母被摊薄、Dietz 收益率虚高。期初无持仓时区间内全部资金本来都是流入。
+  funds.forEach(f => {
+    const v = getFundView(f);
+    (v.batches || []).forEach(b => {
+      if (b.date && (!minD || b.date < minD)) minD = b.date;
+      if (b.exitDate && (!maxD || b.exitDate > maxD)) maxD = b.exitDate;
+    });
+    (v.navHistory || []).forEach(n => {
+      if (!n.date) return;
+      if (!maxD || n.date > maxD) maxD = n.date;
+    });
+  });
+  if (!minD || !maxD || minD >= maxD) return null;
+  if (typeof calcFundPeriodReturn !== 'function') return null;
+  const r = calcFundPeriodReturn(minD, maxD);
+  if (!r || (r.beginAssets <= 0 && r.endAssets <= 0)) return null;
+  return { ...r, days: Math.max(1, (new Date(maxD) - new Date(minD)) / 86400000), start: minD, end: maxD };
+}
+
+// 持仓加权最大回撤（按当前持仓市值加权各基金 maxDrawdown 绝对值）
+function attrWeightedMaxDD(fundRows) {
+  let wsum = 0, acc = 0;
+  fundRows.forEach(r => {
+    if (r.status !== 'holding' || r.maxDD == null || r.marketValue <= 0) return;
+    acc += Math.abs(r.maxDD) * r.marketValue;
+    wsum += r.marketValue;
+  });
+  return wsum > 0 ? acc / wsum : null;
+}
+
+// 盈亏构成瀑布：浮动盈亏 + 已实现利得 + 分红收益 − 业绩报酬 = 净到手
+function renderAttrWaterfall(fundRows) {
+  if (attrWaterfallChart) { attrWaterfallChart.destroy(); attrWaterfallChart = null; }
+  const canvas = document.getElementById('attribution-waterfall-chart');
+  if (!canvas) return;
+  const steps = [
+    { label: '浮动盈亏', value: fundRows.reduce((s, r) => s + r.floating, 0) },
+    { label: '已实现利得', value: fundRows.reduce((s, r) => s + (r.realized - r.div), 0) },
+    { label: '分红收益', value: fundRows.reduce((s, r) => s + r.div, 0) },
+    { label: '业绩报酬', value: -fundRows.reduce((s, r) => s + r.perfFee, 0) },
+  ];
+  const total = steps.reduce((s, x) => s + x.value, 0);
+  const labels = [...steps.map(s => s.label), '净到手'];
+  const ranges = [];
+  const colors = [];
+  const raws = [];
+  let cur = 0;
+  steps.forEach(s => {
+    if (s.value >= 0) { ranges.push([cur, cur + s.value]); colors.push(cv('--red')); }
+    else { ranges.push([cur + s.value, cur]); colors.push(cv('--text3')); }
+    cur += s.value;
+    raws.push(s.value);
+  });
+  ranges.push([Math.min(0, total), Math.max(0, total)]);
+  colors.push(cv('--accent'));
+  raws.push(total);
+
+  attrWaterfallChart = new Chart(canvas, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{
+        data: ranges,
+        backgroundColor: colors,
+        borderRadius: 4,
+        barThickness: 46,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          ...chartBase().tooltip,
+          callbacks: {
+            label: ctx => {
+              const v = raws[ctx.dataIndex];
+              return `${ctx.label}: ${v >= 0 ? '+' : ''}${fmtWan(v)}`;
+            }
+          }
+        }
+      },
+      scales: {
+        x: { ticks: { color: cv('--text3'), font: { size: 12 } }, grid: { display: false } },
+        y: { ticks: { color: cv('--text3'), callback: v => fmtWan(v), maxTicksLimit: 6 }, grid: { color: cv('--border') } }
+      }
+    }
+  });
+}
+
 function renderAttribution() {
   // 销毁旧图表（避免重复渲染）
-  [attrSourceChart, attrRankChart, attrAllocationChart, attrPnlChart].forEach(c => { if (c) c.destroy(); });
+  [attrSourceChart, attrRankChart, attrAllocationChart, attrPnlChart, attrWaterfallChart].forEach(c => { if (c) c.destroy(); });
+  attrSourceChart = attrRankChart = attrAllocationChart = attrPnlChart = attrWaterfallChart = null;
 
-  // === 汇总统计 ===
-  let totalFundCost = 0, totalFundGain = 0, totalFundCount = 0;
-  let totalStockCost = 0, totalStockGain = 0, totalStockCount = 0;
-  let totalFuturesCost = 0, totalFuturesGain = 0, totalFuturesCount = 0;
-  let profitableCount = 0, losingCount = 0;
-
-  // 基金（只算当前客户名下的）
-  getActiveFunds().forEach(f => {
+  // —— 基金明细（当前客户口径）——
+  const fundRows = getActiveFunds().map(f => {
     const c = calcFund(f, currentCustomerId);
-    totalFundCost += c.totalCost;
-    totalFundGain += c.netGain;
-    totalFundCount++;
-    if (c.netGain > 0) profitableCount++; else if (c.netGain < 0) losingCount++;
+    const perf = calcPerformance(f);
+    return {
+      name: f.name,
+      company: f.company || '未分类',
+      strategy: f.strategy || '未分类',
+      status: getCustomerStatus(f),
+      cost: c.totalCost,
+      floating: c.totalFloating,
+      realized: c.totalRealized,
+      div: c.totalDivGain,
+      perfFee: c.totalPerfFee,
+      netGain: c.netGain,
+      marketValue: c.totalCost + c.totalFloating,
+      maxDD: perf ? perf.maxDrawdown : null,
+    };
   });
+  const totalFundCost = fundRows.reduce((s, r) => s + r.cost, 0);
+  const totalFundGain = fundRows.reduce((s, r) => s + r.netGain, 0);
+  const totalFundCount = fundRows.length;
+  let profitableCount = fundRows.filter(r => r.netGain > 0).length;
+  let losingCount = fundRows.filter(r => r.netGain < 0).length;
 
-  // 股票（只算当前客户名下的）
-  // 口径：基金账本按「万元」，股票/期货内部按「元」，这里统一折成万元再相加，
-  // 否则会出现「276 万 + 10500 元 + 71200 元」直接相加被当万元的量纲错误。
+  // —— 股票 / 期货（折万元）——
+  let totalStockCost = 0, totalStockGain = 0, totalStockCount = 0;
   getActiveStockViews().forEach(s => {
     const c = calcStockView(s);
     totalStockCost += (c.avgCostTotal || 0) / 10000;
@@ -36,8 +270,7 @@ function renderAttribution() {
     totalStockCount++;
     if (c.netGain > 0) profitableCount++; else if (c.netGain < 0) losingCount++;
   });
-
-  // 期货（只算当前客户名下的；全部客户视图下按客户分别算再相加）
+  let totalFuturesCost = 0, totalFuturesGain = 0, totalFuturesCount = 0;
   getActiveFuturesViews().forEach(f => {
     const c = calcFuturesView(f);
     totalFuturesCost += Math.abs(c.margin || 0) / 10000;
@@ -50,15 +283,24 @@ function renderAttribution() {
   const totalGain = totalFundGain + totalStockGain + totalFuturesGain;
   const totalCount = totalFundCount + totalStockCount + totalFuturesCount;
 
-  // 三类资产混算时分母口径不同：基金=申购本金、股票=持仓成本、期货=保证金绝对值（杠杆口径）。
-  // 合成出的百分比不对应任何单一资产的真实收益率，所以只在真有股票/期货时才标注，纯基金视图不加噪声。
+  // 三类资产混算时分母口径不同（基金=申购本金、股票=持仓成本、期货=保证金绝对值）
   const blendedCost = totalStockCost > 0 || totalFuturesCost > 0;
   const blendedTip = '分母 = 基金申购本金 + 股票持仓成本 + 期货保证金绝对值。期货是杠杆口径，'
     + '三类混合后的百分比不对应任何单一资产的真实收益率；单类收益请看「收益来源分布」。';
 
+  // 资金加权（Modified Dietz）与年化、加权回撤
+  const dietz = attrPeriodDietz();
+  const dietzRate = dietz && dietz.rate != null ? dietz.rate : null;
+  const dietzYears = dietz ? dietz.days / 365 : 0;
+  const dietzAnn = (dietzRate != null && dietzYears > 0 && dietzRate > -1)
+    ? Math.pow(1 + dietzRate, 1 / dietzYears) - 1 : null;
+  const wdd = attrWeightedMaxDD(fundRows);
+  const pctSpan = v => v == null ? '--' : `${v >= 0 ? '+' : ''}${(v * 100).toFixed(2)}%`;
+  const dietzTip = '资金加权收益率（Modified Dietz）= 区间收益 ÷ [期初资产 + Σ(现金流 × 剩余天数 / 总天数)]，'
+    + '已含区间内分红与出入金；仅基金，不含股票/期货，未扣业绩报酬。';
+
   // 概览卡片
-  const overviewEl = document.getElementById('attribution-overview');
-  overviewEl.innerHTML = `
+  document.getElementById('attribution-overview').innerHTML = `
     <div class="stat-card">
       <div class="stat-label">累计投入本金</div>
       <div class="stat-value">${fmtWan(totalCost)}</div>
@@ -70,7 +312,24 @@ function renderAttribution() {
     <div class="stat-card">
       <div class="stat-label"${blendedCost ? ` title="${blendedTip}"` : ''}>累计收益率</div>
       <div class="stat-value ${pnlClass(totalGain)}">${totalCost > 0 ? fmtPct(totalGain / totalCost) : '--'}</div>
-      ${blendedCost ? `<div class="stat-sub" title="${blendedTip}" style="cursor:help;">分母含股票成本 / 期货保证金，非纯基金口径</div>` : ''}
+      ${blendedCost
+        ? `<div class="stat-sub" title="${blendedTip}" style="cursor:help;">分母含股票成本 / 期货保证金，非纯基金口径</div>`
+        : '<div class="stat-sub">净盈亏 ÷ 累计投入本金</div>'}
+    </div>
+    <div class="stat-card">
+      <div class="stat-label" title="${dietzTip}" style="cursor:help;">资金加权收益率</div>
+      <div class="stat-value ${pnlClass(dietzRate || 0)}">${pctSpan(dietzRate)}</div>
+      <div class="stat-sub">${dietz ? `${dietz.start} ~ ${dietz.end}` : '暂无足够数据'}</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label" title="${dietzTip}" style="cursor:help;">资金加权年化</div>
+      <div class="stat-value ${pnlClass(dietzAnn || 0)}">${pctSpan(dietzAnn)}</div>
+      <div class="stat-sub">复利折算 · 仅基金</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label" title="各基金自身最大回撤按当前持仓市值加权平均，并非组合整体的历史最大回撤">持仓加权最大回撤</div>
+      <div class="stat-value">${wdd == null ? '--' : '-' + (wdd * 100).toFixed(1) + '%'}</div>
+      <div class="stat-sub">各基金最大回撤按持仓市值加权</div>
     </div>
     <div class="stat-card">
       <div class="stat-label">投资标的数</div>
@@ -79,146 +338,138 @@ function renderAttribution() {
     </div>
   `;
 
-  // === 图1：收益来源分布（水平条形图）===
-  // 原为环形图，两个问题：
-  // ① 量级差。基金/股票/期货常差 70~100 倍（如基金 +101.94 万 vs 股票 +1.35 万），
-  //    环形图按面积分扇区，小额类别角度不到 1°，肉眼等于不存在。
-  // ② 环形几何画不了负值，只能拿 |value| 当扇区大小、把符号挪到图例里，
-  //    读者看扇形无法判断这类资产到底是赚还是亏。
-  // 改为水平条形图：线性轴 + 条形末端直接标金额，条形再短也能读到数值。
-  // 类别色沿用原配色（这张图回答「钱从哪来」），涨跌方向由数值文本的红/绿承担。
-  const sourceData = [
-    { label: '基金', value: totalFundGain, color: cv('--accent') },
-    { label: '股票', value: totalStockGain, color: cv('--yellow') },
-    { label: '期货', value: totalFuturesGain, color: cv('--purple') },
-  ].filter(d => Math.abs(d.value) >= 0.005);
+  const fundOnly = !(totalStockCost > 0 || totalFuturesCost > 0);
 
-  // 条形末端数值：正数贴右侧、负数贴左侧，颜色按 A 股口径红涨绿跌
-  const barValueLabels = {
-    id: 'barValueLabels',
-    afterDatasetsDraw(chart) {
-      const ctx = chart.ctx;
-      const meta = chart.getDatasetMeta(0);
-      ctx.save();
-      ctx.font = '600 12px ui-sans-serif, system-ui, sans-serif';
-      ctx.textBaseline = 'middle';
-      meta.data.forEach((bar, i) => {
-        const d = sourceData[i];
-        if (!d) return;
-        const txt = `${d.value >= 0 ? '+' : ''}${fmtWan(d.value)}`;
-        ctx.fillStyle = d.value >= 0 ? cv('--red') : cv('--green');
-        ctx.textAlign = d.value >= 0 ? 'left' : 'right';
-        ctx.fillText(txt, bar.x + (d.value >= 0 ? 7 : -7), bar.y);
-      });
-      ctx.restore();
-    }
-  };
+  // === 图1：收益来源分布（只有基金时改为「按管理人盈亏贡献」）===
+  const sourceTitleEl = document.getElementById('attribution-source-title');
+  if (fundOnly) {
+    if (sourceTitleEl) sourceTitleEl.textContent = '按管理人盈亏贡献';
+    const items = attrCollapseTop(attrAggBy(fundRows, 'company'), 10);
+    if (items.length) attrSourceChart = attrHBarChart('attribution-source-chart', items);
+  } else {
+    if (sourceTitleEl) sourceTitleEl.textContent = '收益来源分布';
+    const sourceData = [
+      { label: '基金', value: totalFundGain, color: cv('--accent') },
+      { label: '股票', value: totalStockGain, color: cv('--yellow') },
+      { label: '期货', value: totalFuturesGain, color: cv('--purple') },
+    ].filter(d => Math.abs(d.value) >= 0.005);
 
-  attrSourceChart = new Chart(document.getElementById('attribution-source-chart'), {
-    type: 'bar',
-    data: {
-      labels: sourceData.map(d => d.label),
-      datasets: [{
-        data: sourceData.map(d => d.value),
-        backgroundColor: sourceData.map(d => d.color),
-        borderRadius: 4,
-        barThickness: 26,
-      }]
-    },
-    options: {
-      responsive: true, maintainAspectRatio: false,
-      indexAxis: 'y',
-      // 左右留白给条形末端的数值文本，否则数值会画到画布外
-      layout: { padding: { left: 82, right: 82 } },
-      plugins: {
-        legend: { display: false },
-        tooltip: {
-          // 走 chartBase 的浅底深字（与总览一致）。原先不设 backgroundColor 会落到
-          // Chart.js 默认的黑底白字，和总览页两套风格。
-          ...chartBase().tooltip,
-          callbacks: { label: ctx => `${ctx.raw >= 0 ? '+' : ''}${fmtWan(ctx.raw)}` }
+    // 条形末端数值：正数贴右侧、负数贴左侧，颜色按 A 股口径红涨绿跌
+    const barValueLabels = {
+      id: 'barValueLabels',
+      afterDatasetsDraw(chart) {
+        const ctx = chart.ctx;
+        const meta = chart.getDatasetMeta(0);
+        ctx.save();
+        ctx.font = '600 12px ui-sans-serif, system-ui, sans-serif';
+        ctx.textBaseline = 'middle';
+        meta.data.forEach((bar, i) => {
+          const d = sourceData[i];
+          if (!d) return;
+          const txt = `${d.value >= 0 ? '+' : ''}${fmtWan(d.value)}`;
+          ctx.fillStyle = d.value >= 0 ? cv('--red') : cv('--green');
+          ctx.textAlign = d.value >= 0 ? 'left' : 'right';
+          ctx.fillText(txt, bar.x + (d.value >= 0 ? 7 : -7), bar.y);
+        });
+        ctx.restore();
+      }
+    };
+
+    attrSourceChart = new Chart(document.getElementById('attribution-source-chart'), {
+      type: 'bar',
+      data: {
+        labels: sourceData.map(d => d.label),
+        datasets: [{
+          data: sourceData.map(d => d.value),
+          backgroundColor: sourceData.map(d => d.color),
+          borderRadius: 4,
+          barThickness: 26,
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        indexAxis: 'y',
+        layout: { padding: { left: 82, right: 82 } },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            ...chartBase().tooltip,
+            callbacks: { label: ctx => `${ctx.raw >= 0 ? '+' : ''}${fmtWan(ctx.raw)}` }
+          }
+        },
+        scales: {
+          x: { ticks: { color: cv('--text3'), callback: v => fmtWan(v) }, grid: { color: cv('--border') } },
+          y: { ticks: { color: cv('--text3'), font: { size: 13, weight: '600' } }, grid: { display: false } }
         }
       },
-      scales: {
-        x: { ticks: { color: cv('--text3'), callback: v => fmtWan(v) }, grid: { color: cv('--border') } },
-        y: { ticks: { color: cv('--text3'), font: { size: 13, weight: '600' } }, grid: { display: false } }
-      }
-    },
-    plugins: [barValueLabels]
-  });
+      plugins: [barValueLabels]
+    });
+  }
 
-  // === 图2：盈亏排名（水平条形图）===
-  // 三个资产类别统一折算成万元后再排序，否则「基金 276 万」和「股票 1200 元」会被当成同一量级混排
-  const allEntities = [
-    ...getActiveFunds().map(f => ({ name: f.name, gain: calcFund(f, currentCustomerId).netGain, type: '基金' })),
-    ...getActiveStockViews().map(s => ({ name: s.name, gain: (calcStockView(s).netGain || 0) / 10000, type: '股票' })),
-    ...getActiveFuturesViews().map(f => ({ name: f.name, gain: (calcFuturesView(f).netGain || 0) / 10000, type: '期货' })),
-  ].sort((a, b) => b.gain - a.gain).slice(0, 10);
+  // === 图2：净盈亏排名（基金 / 管理人 / 策略 可切换）===
+  renderAttrRankChart();
+  const dimWrap = document.getElementById('attribution-rank-dim');
+  if (dimWrap) {
+    dimWrap.querySelectorAll('button').forEach(b => {
+      b.classList.toggle('active', b.dataset.rankDim === attrRankDim);
+      b.onclick = () => {
+        if (attrRankDim === b.dataset.rankDim) return;
+        attrRankDim = b.dataset.rankDim;
+        dimWrap.querySelectorAll('button').forEach(x => x.classList.toggle('active', x === b));
+        renderAttrRankChart();
+      };
+    });
+  }
 
-  const rankColors = allEntities.map(d => d.gain >= 0 ? cv('--red') : cv('--green'));
-  attrRankChart = new Chart(document.getElementById('attribution-rank-chart'), {
-    type: 'bar',
-    data: {
-      labels: allEntities.map(d => d.name.length > 10 ? d.name.slice(0, 10) + '…' : d.name),
-      datasets: [{
-        label: '净盈亏',
-        data: allEntities.map(d => d.gain),
-        backgroundColor: rankColors,
-        borderRadius: 4,
-      }]
-    },
-    options: {
-      responsive: true, maintainAspectRatio: false,
-      indexAxis: 'y',
-      plugins: { legend: { display: false }, tooltip: { ...chartBase().tooltip, callbacks: { label: ctx => `${ctx.raw >= 0 ? '+' : ''}${fmtWan(ctx.raw)}` } } },
-      scales: {
-        x: { ticks: { color: cv('--text3'), callback: v => fmtWan(v) }, grid: { color: cv('--border') } },
-        y: { ticks: { color: cv('--text3'), font: { size: 11 } }, grid: { display: false } }
-      }
-    }
-  });
+  // === 瀑布：盈亏构成 ===
+  renderAttrWaterfall(fundRows);
 
-  // === 图3：资产配置占比 ===
-  const allocData = [
-    { label: '基金', value: totalFundCost, color: cv('--accent') },
-    { label: '股票', value: totalStockCost, color: cv('--yellow') },
-    { label: '期货', value: totalFuturesCost, color: cv('--purple') },
-  ].filter(d => d.value > 0);
+  // === 图3：资产配置占比（只有基金时改为「按策略盈亏贡献」）===
+  const allocTitleEl = document.getElementById('attribution-allocation-title');
+  if (fundOnly) {
+    if (allocTitleEl) allocTitleEl.textContent = '按策略盈亏贡献';
+    const items = attrCollapseTop(attrAggBy(fundRows, 'strategy'), 10);
+    if (items.length) attrAllocationChart = attrHBarChart('attribution-allocation-chart', items);
+  } else {
+    if (allocTitleEl) allocTitleEl.textContent = '资产配置占比';
+    const allocData = [
+      { label: '基金', value: totalFundCost, color: cv('--accent') },
+      { label: '股票', value: totalStockCost, color: cv('--yellow') },
+      { label: '期货', value: totalFuturesCost, color: cv('--purple') },
+    ].filter(d => d.value > 0);
 
-  attrAllocationChart = new Chart(document.getElementById('attribution-allocation-chart'), {
-    /* 用环形而非实心饼：单一类别（100% 基金）时实心饼就是一整块蓝圆，
-       白底上像占位图；环形至少留出中心，也和本页另外两张环形图统一。
-       分片白线只在多于一片时加，单片加线会在 12 点方向留一道接缝。 */
-    type: 'doughnut',
-    data: {
-      labels: allocData.map(d => d.label),
-      datasets: [{
-        data: allocData.map(d => d.value),
-        backgroundColor: allocData.map(d => d.color),
-        borderColor: cv('--bg2'), borderWidth: allocData.length > 1 ? 2 : 0,
-      }]
-    },
-    options: {
-      responsive: true, maintainAspectRatio: false,
-      cutout: '62%',
-      radius: '78%',
-      plugins: {
-        legend: { position: 'bottom', labels: { color: cv('--text3'), font: { size: 12 } } },
-        tooltip: {
-          ...chartBase().tooltip,
-          callbacks: {
-            label: ctx => {
-              const pct = totalCost > 0 ? (ctx.raw / totalCost * 100).toFixed(1) : 0;
-              return ` ${ctx.label}: ${fmtWan(ctx.raw)} (${pct}%)`;
+    attrAllocationChart = new Chart(document.getElementById('attribution-allocation-chart'), {
+      /* 用环形而非实心饼：单一类别时实心饼像占位图；环形至少留出中心 */
+      type: 'doughnut',
+      data: {
+        labels: allocData.map(d => d.label),
+        datasets: [{
+          data: allocData.map(d => d.value),
+          backgroundColor: allocData.map(d => d.color),
+          borderColor: cv('--bg2'), borderWidth: allocData.length > 1 ? 2 : 0,
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        cutout: '62%',
+        radius: '78%',
+        plugins: {
+          legend: { position: 'bottom', labels: { color: cv('--text3'), font: { size: 12 } } },
+          tooltip: {
+            ...chartBase().tooltip,
+            callbacks: {
+              label: ctx => {
+                const pct = totalCost > 0 ? (ctx.raw / totalCost * 100).toFixed(1) : 0;
+                return ` ${ctx.label}: ${fmtWan(ctx.raw)} (${pct}%)`;
+              }
             }
           }
         }
       }
-    }
-  });
+    });
+  }
 
   // === 图4：盈亏分布（环形图）===
-  const hasData = profitableCount + losingCount;
   attrPnlChart = new Chart(document.getElementById('attribution-pnl-chart'), {
     type: 'doughnut',
     data: {
@@ -248,6 +499,8 @@ function renderAttribution() {
 let currentAttrTab = 'pnl';
 let selectedCorrFunds = new Set();
 let corrSkipAutoSelect = false;
+let corrWindow = 'all'; // 'all' | '12m' | '6m' | '3m'
+let corrRollChart = null;
 let selectedNavFitFunds = new Set();
 let navFitChart = null;
 let navFitNavMode = 'unit'; // 'unit' = 单位净值, 'cum' = 累计净值
@@ -304,9 +557,10 @@ function getCorrelationFunds() {
   });
 }
 
-function calcCorrelationMatrix(selectedIds) {
+function calcCorrelationMatrix(selectedIds, windowMonths = null) {
   if (selectedIds.size < 2) return null;
   const selFunds = getActiveFunds().filter(f => selectedIds.has(String(f.id)));
+  const cutoff = windowMonths ? corrCutoffDate(selFunds, windowMonths) : null;
 
   // Pearson correlation - 每对基金严格按共同日期对齐
   const ids = selFunds.map(f => f.id);
@@ -321,14 +575,16 @@ function calcCorrelationMatrix(selectedIds) {
 
       const fundI = funds.find(f => f.id === ids[i]);
       const fundJ = funds.find(f => f.id === ids[j]);
-      const datesI = (fundI?.navHistory || []).map(n => n.date).sort();
-      const datesJ = (fundJ?.navHistory || []).map(n => n.date).sort();
+      const histI = (fundI?.navHistory || []).filter(n => !cutoff || n.date >= cutoff);
+      const histJ = (fundJ?.navHistory || []).filter(n => !cutoff || n.date >= cutoff);
+      const datesI = histI.map(n => n.date).sort();
+      const datesJ = histJ.map(n => n.date).sort();
       const navMapI = {};
       const navMapJ = {};
-      (fundI?.navHistory || []).forEach(n => {
+      histI.forEach(n => {
         navMapI[n.date] = Number(n.cumNav != null ? n.cumNav : n.nav);
       });
-      (fundJ?.navHistory || []).forEach(n => {
+      histJ.forEach(n => {
         navMapJ[n.date] = Number(n.cumNav != null ? n.cumNav : n.nav);
       });
 
@@ -434,19 +690,32 @@ function renderCorrelation() {
   const allCorrFunds = getCorrelationFunds();
   if (allCorrFunds.length === 0) {
     document.getElementById('corr-heatmap').innerHTML =
-      '<div style="text-align:center;padding:40px;color:var(--text3);">至少需要2只以上有10条以上净值数据的基金才能计算相关性</div>';
+      '<div class="attr-hint" style="text-align:center;padding:40px;">至少需要 2 只以上有 10 条以上净值数据的基金才能计算相关性</div>';
     document.getElementById('corr-summary').innerHTML = '';
     document.getElementById('corr-pairs-list').innerHTML = '';
+    document.getElementById('corr-indep-list').innerHTML = '';
+    document.getElementById('corr-selected-count').textContent = '';
     const diagPanel = document.querySelector('.corr-diag-panel');
     if (diagPanel) diagPanel.remove();
+    renderCorrRollChart([]);
     return;
   }
 
+  // 切客户后剔除不在当前范围的已选基金
+  const inScopeIds = new Set(allCorrFunds.map(f => String(f.id)));
+  [...selectedCorrFunds].forEach(id => { if (!inScopeIds.has(String(id))) selectedCorrFunds.delete(String(id)); });
+
   // Render fund chips (selector)
   const selDiv = document.getElementById('corr-fund-selector');
-  // Default: select all (unless user explicitly cleared)
+  // 默认：按持仓规模取前 12 只（24 只以上矩阵数字挤成一团，可读性差）
+  const CORR_DEFAULT_MAX = 12;
   if (selectedCorrFunds.size === 0 && !corrSkipAutoSelect) {
-    allCorrFunds.forEach(f => selectedCorrFunds.add(String(f.id)));
+    const bySize = allCorrFunds.slice().sort((a, b) => {
+      const ca = calcFund(a, currentCustomerId);
+      const cb = calcFund(b, currentCustomerId);
+      return (cb.totalCost + cb.totalFloating) - (ca.totalCost + ca.totalFloating);
+    });
+    bySize.slice(0, CORR_DEFAULT_MAX).forEach(f => selectedCorrFunds.add(String(f.id)));
   }
   corrSkipAutoSelect = false;
   selDiv.innerHTML = allCorrFunds.map((f, i) => {
@@ -456,6 +725,7 @@ function renderCorrelation() {
       <span class="chip-dot" style="background:${color}"></span>${f.name.length > 8 ? f.name.slice(0, 8) + '…' : f.name}
     </span>`;
   }).join('');
+  document.getElementById('corr-selected-count').textContent = `已选 ${selectedCorrFunds.size} / ${allCorrFunds.length} 只`;
 
   // Chip click
   selDiv.querySelectorAll('.corr-chip').forEach(chip => {
@@ -493,24 +763,34 @@ function renderCorrelation() {
     };
   }
 
-  if (selectedCorrFunds.size < 2) {
-    document.getElementById('corr-heatmap').innerHTML =
-      '<div style="text-align:center;padding:40px;color:var(--text3);">请选择至少2只基金以计算相关性</div>';
+  // 窗口切换
+  document.querySelectorAll('#corr-window-seg button').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.corrWin === corrWindow);
+    btn.onclick = () => {
+      if (corrWindow === btn.dataset.corrWin) return;
+      corrWindow = btn.dataset.corrWin;
+      renderCorrelation();
+    };
+  });
+
+  const emptyState = msg => {
+    document.getElementById('corr-heatmap').innerHTML = `<div class="attr-hint" style="text-align:center;padding:40px;">${msg}</div>`;
     document.getElementById('corr-summary').innerHTML = '';
     document.getElementById('corr-pairs-list').innerHTML = '';
+    document.getElementById('corr-indep-list').innerHTML = '';
     const diagPanel = document.querySelector('.corr-diag-panel');
     if (diagPanel) diagPanel.remove();
+    renderCorrRollChart([]);
+  };
+
+  if (selectedCorrFunds.size < 2) {
+    emptyState('请选择至少 2 只基金以计算相关性');
     return;
   }
 
-  const result = calcCorrelationMatrix(selectedCorrFunds);
+  const result = calcCorrelationMatrix(selectedCorrFunds, corrWindowMonths(corrWindow));
   if (!result) {
-    document.getElementById('corr-heatmap').innerHTML =
-      '<div style="text-align:center;padding:40px;color:var(--text3);">净值数据不足以计算相关性（需至少5个共同交易日）</div>';
-    document.getElementById('corr-summary').innerHTML = '';
-    document.getElementById('corr-pairs-list').innerHTML = '';
-    const diagPanel = document.querySelector('.corr-diag-panel');
-    if (diagPanel) diagPanel.remove();
+    emptyState('净值数据不足以计算相关性（需至少 5 个共同交易日）');
     return;
   }
   const { corr, ids, funds: selFunds, nullReason } = result;
@@ -537,33 +817,32 @@ function renderCorrelation() {
   }
   highCorrPairs.sort((a, b) => Math.abs(b.v) - Math.abs(a.v));
 
-  const avgAbs = vals.length > 0 ? vals.reduce((a, b) => a + Math.abs(b), 0) / vals.length : 0;
+  const winLabel = { all: '成立以来', '12m': '近1年', '6m': '近6月', '3m': '近3月' }[corrWindow] || '成立以来';
   document.getElementById('corr-summary').innerHTML = `
-    <div class="card" style="text-align:center;padding:14px;">
-      <div style="font-size:12px;color:var(--text3);margin-bottom:6px;">平均相关性</div>
-      <div style="font-size:18px;font-weight:700;color:var(--accent);">${avgCorr >= 0 ? '+' : ''}${avgCorr.toFixed(3)}</div>
+    <div class="stat-card">
+      <div class="stat-label">平均相关性</div>
+      <div class="stat-value" style="color:var(--accent);">${avgCorr >= 0 ? '+' : ''}${avgCorr.toFixed(3)}</div>
+      <div class="stat-sub">窗口：${winLabel}</div>
     </div>
-    <div class="card" style="text-align:center;padding:14px;">
-      <div style="font-size:12px;color:var(--text3);margin-bottom:6px;">最大相关度</div>
-      <div style="font-size:18px;font-weight:700;color:${maxCorr > 0.7 ? 'var(--red)' : 'var(--green)'};">${maxCorr.toFixed(3)}</div>
+    <div class="stat-card">
+      <div class="stat-label">最大相关度</div>
+      <div class="stat-value" style="color:${maxCorr > 0.7 ? 'var(--red)' : 'var(--green)'};">${maxCorr.toFixed(3)}</div>
     </div>
-    <div class="card" style="text-align:center;padding:14px;">
-      <div style="font-size:12px;color:var(--text3);margin-bottom:6px;">相关组合数</div>
-      <div style="font-size:18px;font-weight:700;">${vals.length}</div>
+    <div class="stat-card">
+      <div class="stat-label">相关组合数</div>
+      <div class="stat-value">${vals.length}</div>
     </div>
-    <div class="card" style="text-align:center;padding:14px;">
-      <div style="font-size:12px;color:var(--text3);margin-bottom:6px;">高相关对（|r|>0.6）</div>
-      <div style="font-size:18px;font-weight:700;color:${highCorrPairs.length > 0 ? 'var(--yellow)' : 'var(--green)'};">${highCorrPairs.length}</div>
+    <div class="stat-card">
+      <div class="stat-label">高相关对（|r|>0.6）</div>
+      <div class="stat-value" style="color:${highCorrPairs.length > 0 ? 'var(--yellow)' : 'var(--green)'};">${highCorrPairs.length}</div>
     </div>
   `;
 
   // Heatmap HTML
   const nameMap = {};
   selFunds.forEach(f => { nameMap[f.id] = f.name; });
-  const displayNames = ids.map(id => {
-    const n = nameMap[id];
-    return n.length > 8 ? n.slice(0, 8) + '…' : n;
-  });
+  const shortName = n => (n.length > 5 ? n.slice(0, 5) + '…' : n);
+  const displayNames = ids.map(id => shortName(nameMap[id]));
   const headerTh = displayNames.map((n, i) => {
     const fund = selFunds.find(f => f.id === ids[i]);
     const color = CORR_COLORS[selFunds.indexOf(fund) % CORR_COLORS.length];
@@ -574,19 +853,36 @@ function renderCorrelation() {
       const v = corr[rowId][colId];
       if (v === null) {
         const reason = nullReason?.[rowId]?.[colId] || '数据不足';
-        return `<td><div class="corr-cell" style="background:#e2e8f0;color:#94a3b8;cursor:help;" title="${nameMap[rowId]} vs ${nameMap[colId]}：${reason}">—</div></td>`;
+        return `<td><div class="corr-cell" style="background:var(--bg3);color:var(--text3);cursor:help;" title="${nameMap[rowId]} vs ${nameMap[colId]}：${reason}">—</div></td>`;
       }
       const bg = corrColor(v);
       const tc = corrTextColor(v);
       return `<td><div class="corr-cell" style="background:${bg};color:${tc};" title="${nameMap[rowId]} vs ${nameMap[colId]}: ${v.toFixed(3)}">${v.toFixed(2)}</div></td>`;
     }).join('');
-    return `<tr><th title="${nameMap[rowId]}" style="color:${CORR_COLORS[selFunds.findIndex(f=>f.id===rowId) % CORR_COLORS.length]};">${displayNames[i]}</th>${cells}</tr>`;
+    return `<tr><th title="${nameMap[rowId]}" style="color:${CORR_COLORS[selFunds.findIndex(f => f.id === rowId) % CORR_COLORS.length]};">${displayNames[i]}</th>${cells}</tr>`;
   }).join('');
 
   document.getElementById('corr-heatmap').innerHTML =
     `<table class="corr-heatmap-table"><thead><tr><th></th>${headerTh}</tr></thead><tbody>${rows}</tbody></table>`;
 
-  // 诊断信息：显示选中基金的相关性计算详情
+  // 滚动相关性图
+  renderCorrRollChart(selFunds);
+
+  // 最独立基金（与其他已选基金的平均 |r| 升序）
+  const indep = ids.map(id => {
+    const others = ids.filter(x => x !== id).map(x => corr[id][x]).filter(v => v != null).map(Math.abs);
+    return { id, name: nameMap[id], avg: others.length ? others.reduce((a, b) => a + b, 0) / others.length : null };
+  }).filter(x => x.avg != null).sort((a, b) => a.avg - b.avg);
+  document.getElementById('corr-indep-list').innerHTML = indep.length
+    ? indep.map((x, i) => `
+      <div class="corr-rank-item">
+        <span style="width:20px;color:var(--text3);font-size:12px;">${i + 1}</span>
+        <span class="corr-rank-name" style="color:var(--accent);cursor:pointer;" onclick="openDetail('${x.id}')">${x.name}</span>
+        <span class="corr-rank-val" style="color:${x.avg < 0.3 ? 'var(--green)' : x.avg > 0.6 ? 'var(--red)' : 'var(--text2)'};">${x.avg.toFixed(3)}</span>
+      </div>`).join('')
+    : '<div class="attr-hint">数据不足</div>';
+
+  // 诊断信息：显示选中基金的相关性计算详情（默认折叠）
   const diagPairs = [];
   for (let i = 0; i < ids.length; i++) {
     for (let j = i + 1; j < ids.length; j++) {
@@ -601,18 +897,17 @@ function renderCorrelation() {
   }
   diagPairs.sort((a, b) => Math.abs(b.v || 0) - Math.abs(a.v || 0));
 
-  // 诊断信息：默认折叠，点击展开
   let diagHtml = '';
   diagHtml += '<div class="card" style="margin-top:16px;padding:0;overflow:hidden;">';
   diagHtml += '<div id="corr-diag-toggle" style="padding:12px 16px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;background:var(--bg2);border-bottom:1px solid transparent;transition:border-color 0.2s;" onclick="toggleCorrDiag()">';
-  diagHtml += '<div><span style="font-size:13px;font-weight:600;color:var(--text);">📊 相关性诊断</span><span style="font-size:12px;color:var(--text3);margin-left:8px;">以下信息帮助你判断相关性低是「样本不足」还是「走势确实不同」</span></div>';
+  diagHtml += '<div><span style="font-size:13px;font-weight:600;color:var(--text);">相关性诊断</span><span class="attr-hint" style="margin-left:8px;">判断相关性低是「样本不足」还是「走势确实不同」</span></div>';
   diagHtml += '<span id="corr-diag-arrow" style="font-size:14px;color:var(--text3);transition:transform 0.2s;">▶</span>';
   diagHtml += '</div>';
   diagHtml += '<div id="corr-diag-content" style="display:none;padding:12px;">';
   diagHtml += '<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;">';
   diagPairs.forEach(p => {
     const vStr = p.v === null ? '—' : (p.v >= 0 ? '+' : '') + p.v.toFixed(3);
-    const color = p.v === null ? '#94a3b8' : (p.v >= 0 ? 'var(--red)' : 'var(--green)');
+    const color = p.v === null ? 'var(--text3)' : (p.v >= 0 ? 'var(--red)' : 'var(--green)');
     diagHtml += `
       <div style="background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:10px;font-size:12px;">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
@@ -620,19 +915,18 @@ function renderCorrelation() {
           <span style="font-weight:700;color:${color};">${vStr}</span>
         </div>
         <div style="color:var(--text3);line-height:1.6;">
-          <div>📅 共同日期：<b style="color:var(--text2);">${p.diag.commonDatesCount}</b> 天（${p.fi.name} ${p.diag.fundADates} 天 / ${p.fj.name} ${p.diag.fundBDates} 天）</div>
-          <div>📈 收益率样本：<b style="color:var(--text2);">${p.diag.returnPoints}</b> 个点</div>
-          <div>🗓️ 日期范围：${p.diag.dateRange}</div>
+          <div>共同日期：<b style="color:var(--text2);">${p.diag.commonDatesCount}</b> 天（${p.fi.name} ${p.diag.fundADates} 天 / ${p.fj.name} ${p.diag.fundBDates} 天）</div>
+          <div>收益率样本：<b style="color:var(--text2);">${p.diag.returnPoints}</b> 个点</div>
+          <div>日期范围：${p.diag.dateRange}</div>
           ${p.diag.returnPoints >= 5 ? `
-          <div>📊 平均日收益：${p.fi.name} ${(p.diag.meanReturnA * 100).toFixed(3)}% / ${p.fj.name} ${(p.diag.meanReturnB * 100).toFixed(3)}%</div>
-          ` : '<div style="color:var(--red);">⚠️ 样本量不足，无法可靠计算相关</div>'}
+          <div>平均日收益：${p.fi.name} ${(p.diag.meanReturnA * 100).toFixed(3)}% / ${p.fj.name} ${(p.diag.meanReturnB * 100).toFixed(3)}%</div>
+          ` : '<div style="color:var(--red);">样本量不足，无法可靠计算相关</div>'}
         </div>
       </div>
     `;
   });
   diagHtml += '</div></div></div>';
 
-  // 把诊断信息插入到热力图容器末尾
   const heatmapContainer = document.getElementById('corr-heatmap-container');
   let existingDiag = heatmapContainer.querySelector('.corr-diag-panel');
   if (existingDiag) existingDiag.remove();
@@ -641,26 +935,142 @@ function renderCorrelation() {
   diagDiv.innerHTML = diagHtml;
   heatmapContainer.appendChild(diagDiv);
 
-  // High corr pairs
+  // High corr pairs（附同期最大回撤）
   const pairsEl = document.getElementById('corr-pairs-list');
+  const stLabel = s => s === 'tracking' ? '跟踪' : s === 'holding' ? '持仓' : s === 'exited' ? '已退出' : '—';
   if (highCorrPairs.length === 0) {
-    pairsEl.innerHTML = '<div style="text-align:center;padding:20px;color:var(--green);font-size:12px;">暂无|r|>0.6的高相关组合，走势相对独立 ✅</div>';
+    pairsEl.innerHTML = '<div style="text-align:center;padding:20px;color:var(--green);font-size:12px;">暂无 |r|>0.6 的高相关组合，走势相对独立</div>';
   } else {
     pairsEl.innerHTML = highCorrPairs.slice(0, 8).map(p => {
       const badge = Math.abs(p.v) > 0.8 ? { text: '极强', bg: 'var(--red)' } : { text: '强', bg: 'var(--yellow)' };
-      const direction = p.v > 0 ? '正相关 ↗' : '负相关 ↘';
+      const direction = p.v > 0 ? '正相关' : '负相关';
+      const ddA = corrFundMaxDD(p.fi), ddB = corrFundMaxDD(p.fj);
       return `<div class="corr-pair-card">
         <div>
           <div class="corr-pair-names" style="color:var(--accent);">${p.fi.name}</div>
-          <div style="font-size:12px;color:var(--text3);margin-top:2px;">${getCustomerStatus(p.fi) === 'tracking' ? '🔍跟踪' : '🏦持仓'} vs ${getCustomerStatus(p.fj) === 'tracking' ? '🔍跟踪' : '🏦持仓'} · ${direction}</div>
+          <div style="font-size:12px;color:var(--text3);margin-top:2px;">${stLabel(getCustomerStatus(p.fi))} vs ${stLabel(getCustomerStatus(p.fj))} · ${direction} · 同期最大回撤 ${(ddA * 100).toFixed(1)}% / ${(ddB * 100).toFixed(1)}%</div>
         </div>
-        <div>
+        <div style="text-align:right;">
           <div class="corr-pair-val" style="color:${Math.abs(p.v) > 0.8 ? 'var(--red)' : 'var(--yellow)'};">${p.v > 0 ? '+' : ''}${p.v.toFixed(3)}</div>
           <span class="corr-pair-badge" style="background:${badge.bg};color:#fff;">${badge.text}</span>
         </div>
       </div>`;
     }).join('');
   }
+}
+
+// 时间窗口 → 月数
+function corrWindowMonths(win) {
+  return win === '3m' ? 3 : win === '6m' ? 6 : win === '12m' ? 12 : null;
+}
+
+// 以所选基金中最晚净值日为终点，向前推 N 个月
+function corrCutoffDate(fundsSel, windowMonths) {
+  if (!windowMonths) return null;
+  let maxD = null;
+  fundsSel.forEach(f => (f.navHistory || []).forEach(n => { if (!maxD || n.date > maxD) maxD = n.date; }));
+  if (!maxD) return null;
+  const d = new Date(maxD + 'T00:00:00Z');
+  d.setUTCMonth(d.getUTCMonth() - windowMonths);
+  return d.toISOString().slice(0, 10);
+}
+
+// 单只基金历史最大回撤（累计净值口径；用于高相关组合参考）
+const corrFundDDCache = new Map();
+function corrFundMaxDD(f) {
+  const key = String(f.id) + '|' + (f.navHistory || []).length;
+  if (corrFundDDCache.has(key)) return corrFundDDCache.get(key);
+  const navs = (f.navHistory || []).slice().sort((a, b) => a.date.localeCompare(b.date));
+  let peak = null, dd = 0;
+  navs.forEach(p => {
+    const v = Number(p.cumNav != null ? p.cumNav : p.nav);
+    if (!(v > 0)) return;
+    if (peak == null || v > peak) peak = v;
+    else dd = Math.max(dd, (peak - v) / peak);
+  });
+  corrFundDDCache.set(key, dd);
+  return dd;
+}
+
+// 所选基金两两相关性的滚动均值（窗口 = win 个观测）
+function calcRollingAvgCorr(fundList, win = 20) {
+  const byDate = new Map();
+  for (let i = 0; i < fundList.length; i++) {
+    for (let j = i + 1; j < fundList.length; j++) {
+      const A = fundList[i], B = fundList[j];
+      const mapA = {}, mapB = {};
+      (A.navHistory || []).forEach(n => { mapA[n.date] = Number(n.cumNav != null ? n.cumNav : n.nav); });
+      (B.navHistory || []).forEach(n => { mapB[n.date] = Number(n.cumNav != null ? n.cumNav : n.nav); });
+      const dates = Object.keys(mapA).filter(d => mapB[d] !== undefined).sort();
+      if (dates.length < win + 2) continue;
+      const ra = [], rb = [], rd = [];
+      for (let k = 1; k < dates.length; k++) {
+        const a0 = mapA[dates[k - 1]], a1 = mapA[dates[k]], b0 = mapB[dates[k - 1]], b1 = mapB[dates[k]];
+        if (a0 > 0 && b0 > 0) { ra.push((a1 - a0) / a0); rb.push((b1 - b0) / b0); rd.push(dates[k]); }
+      }
+      for (let t = win; t < ra.length; t++) {
+        let sa = 0, sb = 0;
+        for (let u = t - win; u < t; u++) { sa += ra[u]; sb += rb[u]; }
+        const ma = sa / win, mb = sb / win;
+        let cov = 0, va = 0, vb = 0;
+        for (let u = t - win; u < t; u++) { const da = ra[u] - ma, db = rb[u] - mb; cov += da * db; va += da * da; vb += db * db; }
+        if (va > 0 && vb > 0) {
+          const r = cov / Math.sqrt(va * vb);
+          const dt = rd[t - 1];
+          let arr = byDate.get(dt);
+          if (!arr) { arr = []; byDate.set(dt, arr); }
+          arr.push(r);
+        }
+      }
+    }
+  }
+  return [...byDate.entries()]
+    .map(([date, arr]) => ({ date, v: arr.reduce((s, x) => s + x, 0) / arr.length }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function renderCorrRollChart(selFunds) {
+  if (corrRollChart) { corrRollChart.destroy(); corrRollChart = null; }
+  const canvas = document.getElementById('corr-roll-chart');
+  const desc = document.getElementById('corr-roll-desc');
+  if (!canvas) return;
+  if (!selFunds || selFunds.length < 2) {
+    if (desc) desc.textContent = '请选择至少 2 只基金以查看滚动相关性';
+    return;
+  }
+  const series = calcRollingAvgCorr(selFunds, 20);
+  if (!series.length) {
+    if (desc) desc.textContent = '所选基金共同交易日不足（需 ≥22 个观测），无法画滚动相关性';
+    return;
+  }
+  let pts = series;
+  if (series.length > 140) {
+    const step = Math.ceil(series.length / 140);
+    pts = series.filter((_, i) => i % step === 0 || i === series.length - 1);
+  }
+  if (desc) desc.textContent = `所选基金两两相关性的滚动均值（窗口 20 个观测，共 ${series.length} 个时点${series.length > 140 ? '，图中抽样显示' : ''}）`;
+  corrRollChart = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels: pts.map(p => p.date),
+      datasets: [{
+        label: '平均相关性',
+        data: pts.map(p => Number(p.v.toFixed(3))),
+        borderColor: cv('--accent'),
+        backgroundColor: cv('--accent') + '22',
+        tension: 0.2, pointRadius: 0, pointHoverRadius: 3, borderWidth: 1.6, fill: true,
+      }]
+    },
+    options: {
+      responsive: true, maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: { legend: { display: false }, tooltip: { ...chartBase().tooltip } },
+      scales: {
+        x: { ticks: { color: cv('--text3'), maxTicksLimit: 10, font: { size: 11 }, maxRotation: 0 }, grid: { display: false } },
+        y: { min: -1, max: 1, ticks: { color: cv('--text3'), font: { size: 11 }, callback: v => v.toFixed(1) }, grid: { color: cv('--border') } }
+      }
+    }
+  });
 }
 
 function toggleCorrDiag() {
@@ -696,6 +1106,87 @@ function getPortfolioFunds() {
   });
 }
 
+let portfolioRebalance = 'none'; // 'none' | 'month' | 'quarter'
+let portfolioPoolFilter = '';
+
+// 从当前客户持仓导入：按持仓市值（本金 + 浮动）作为配置金额
+function importPortfolioFromHoldings() {
+  const pool = getPortfolioFunds();
+  const alloc = {};
+  let n = 0, total = 0;
+  pool.forEach(f => {
+    if (getCustomerStatus(f) !== 'holding') return;
+    const c = calcFund(f, currentCustomerId);
+    const mv = c.totalCost + c.totalFloating;
+    if (mv > 0) { alloc[f.id] = Math.round(mv * 100) / 100; n++; total += mv; }
+  });
+  if (!n) { uiAlert('当前客户没有可导入的持仓基金（需要状态=持仓中且有净值数据）'); return; }
+  portfolioAlloc = alloc;
+  renderPortfolioSim();
+  const hint = document.getElementById('portfolio-stats-hint');
+  if (hint) hint.textContent = `已按当前持仓市值导入 ${n} 只 · 合计 ${total.toFixed(2)} 万`;
+}
+
+// 该日期是否是月度/季度末（与下一交易日的周期不同）
+function isRebalanceDate(dates, i, mode) {
+  if (mode === 'none' || i >= dates.length - 1) return false;
+  const d = dates[i], next = dates[i + 1];
+  if (mode === 'month') return d.slice(0, 7) !== next.slice(0, 7);
+  if (mode === 'quarter') {
+    const q = s => s.slice(0, 4) + '-Q' + Math.ceil(Number(s.slice(5, 7)) / 3);
+    return q(d) !== q(next);
+  }
+  return false;
+}
+
+// 风险贡献占比：w_i·(Σ_j w_j σ_ij) / (w'Σw)，σ 由各基金共同交易日收益率估计
+function calcRiskContrib(allocFunds, weights, startDate, endDate) {
+  if (!allocFunds.length || allocFunds.length !== weights.length) return null;
+  const maps = allocFunds.map(f => {
+    const m = {};
+    (f.navHistory || []).forEach(n => {
+      if (n.date >= startDate && n.date <= endDate) {
+        m[n.date] = Number(n.cumNav != null ? n.cumNav : n.nav);
+      }
+    });
+    return m;
+  });
+  let common = Object.keys(maps[0] || {});
+  for (let i = 1; i < maps.length; i++) {
+    const s = new Set(Object.keys(maps[i]));
+    common = common.filter(d => s.has(d));
+  }
+  common.sort();
+  if (common.length < 4) return null;
+  const n = allocFunds.length;
+  const rets = [];
+  for (let k = 1; k < common.length; k++) {
+    const row = [];
+    for (let i = 0; i < n; i++) {
+      const v0 = maps[i][common[k - 1]], v1 = maps[i][common[k]];
+      row.push(v0 > 0 ? (v1 - v0) / v0 : 0);
+    }
+    rets.push(row);
+  }
+  const T = rets.length;
+  const mean = new Array(n).fill(0);
+  rets.forEach(r => r.forEach((v, i) => { mean[i] += v / T; }));
+  const cov = Array.from({ length: n }, () => new Array(n).fill(0));
+  rets.forEach(r => {
+    for (let i = 0; i < n; i++) {
+      for (let j = 0; j < n; j++) cov[i][j] += (r[i] - mean[i]) * (r[j] - mean[j]) / Math.max(1, T - 1);
+    }
+  });
+  let pVar = 0;
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) pVar += weights[i] * weights[j] * cov[i][j];
+  if (!(pVar > 0)) return null;
+  return allocFunds.map((_, i) => {
+    let mrc = 0;
+    for (let j = 0; j < n; j++) mrc += weights[j] * cov[i][j];
+    return weights[i] * mrc / pVar;
+  });
+}
+
 function renderPortfolioSim() {
   // 清理之前残留的 date-range-hint div
   document.querySelectorAll('.date-range-hint').forEach(el => el.remove());
@@ -703,9 +1194,33 @@ function renderPortfolioSim() {
   const allFunds = getPortfolioFunds();
   if (allFunds.length === 0) {
     document.getElementById('portfolio-pool').innerHTML =
-      '<div style="font-size:12px;color:var(--text3);padding:10px;">暂无净值数据</div>';
+      '<div class="attr-hint" style="padding:10px;">暂无净值数据</div>';
     document.getElementById('portfolio-allocations').innerHTML = '';
     return;
+  }
+
+  // 池子搜索框：只过滤 chip 显示，不重建图表（只绑一次）
+  const searchEl = document.getElementById('portfolio-pool-search');
+  if (searchEl && !searchEl._bound) {
+    searchEl._bound = true;
+    searchEl.oninput = () => {
+      portfolioPoolFilter = searchEl.value.trim().toLowerCase();
+      document.querySelectorAll('#portfolio-pool .portfolio-pool-chip').forEach(ch => {
+        const hit = !portfolioPoolFilter || (ch.dataset.pfName || '').toLowerCase().includes(portfolioPoolFilter);
+        ch.style.display = hit ? '' : 'none';
+      });
+    };
+  }
+
+  // 导入当前持仓
+  const importBtn = document.getElementById('pf-import-holdings');
+  if (importBtn) importBtn.onclick = importPortfolioFromHoldings;
+
+  // 再平衡选择
+  const rbSel = document.getElementById('portfolio-rebalance');
+  if (rbSel) {
+    rbSel.value = portfolioRebalance;
+    rbSel.onchange = () => { portfolioRebalance = rbSel.value || 'none'; renderPortfolioSim(); };
   }
 
   // Render fund pool chips (only those not yet in allocation)
@@ -713,9 +1228,10 @@ function renderPortfolioSim() {
   poolDiv.innerHTML = allFunds.map((f, i) => {
     const color = CORR_COLORS[i % CORR_COLORS.length];
     const inAlloc = portfolioAlloc.hasOwnProperty(f.id);
+    const dim = portfolioPoolFilter && !f.name.toLowerCase().includes(portfolioPoolFilter);
     return `<span class="portfolio-pool-chip ${inAlloc ? 'used' : ''}"
-      data-pf-id="${f.id}"
-      style="${inAlloc ? 'opacity:0.4;cursor:not-allowed;' : `border-color:${color};color:${color};`}">
+      data-pf-id="${f.id}" data-pf-name="${f.name.replace(/"/g, '&quot;')}"
+      style="${inAlloc ? 'opacity:0.4;cursor:not-allowed;' : `border-color:${color};color:${color};`}${dim ? ';display:none;' : ''}">
       ${f.name.length > 8 ? f.name.slice(0, 8) + '…' : f.name}
     </span>`;
   }).join('');
@@ -736,12 +1252,14 @@ function renderPortfolioSim() {
   // Render allocation list
   const allocDiv = document.getElementById('portfolio-allocations');
   const allocEntries = Object.entries(portfolioAlloc).filter(([id, amt]) => amt > 0);
+  const totalBar = document.getElementById('portfolio-total-bar');
   if (allocEntries.length === 0) {
-    allocDiv.innerHTML = '<div style="font-size:12px;color:var(--text3);text-align:center;padding:8px;">点击上方基金名称加入配置</div>';
+    if (totalBar) totalBar.style.display = 'none';
+    allocDiv.innerHTML = '<div class="attr-hint" style="text-align:center;padding:8px;">点击上方基金名称加入配置，或点右上角「导入当前持仓」</div>';
   } else {
     const totalAmount = allocEntries.reduce((s, [, a]) => s + a, 0);
-    document.getElementById('portfolio-total-bar').style.display = 'block';
-    document.getElementById('portfolio-total-amount').textContent = totalAmount.toFixed(0) + ' 万';
+    if (totalBar) totalBar.style.display = 'block';
+    document.getElementById('portfolio-total-amount').textContent = totalAmount.toFixed(1) + ' 万';
 
     allocDiv.innerHTML = allocEntries.map(([id, amt]) => {
       const f = allFunds.find(x => x.id === id);
@@ -806,7 +1324,7 @@ function renderPortfolioSim() {
   // Compute portfolio NAV series
   const activeAlloc = Object.entries(portfolioAlloc).filter(([, a]) => a > 0);
   if (activeAlloc.length === 0) {
-    showPfEmpty('请先在左侧添加基金配置');
+    showPfEmpty('先在左侧加入基金配置，或点「导入当前持仓」');
     document.getElementById('portfolio-summary').innerHTML = '';
     document.getElementById('portfolio-stats').innerHTML = '';
     if (portfolioChart) { portfolioChart.destroy(); portfolioChart = null; }
@@ -815,6 +1333,7 @@ function renderPortfolioSim() {
 
   const allocFunds = activeAlloc.map(([id]) => allFunds.find(f => f.id === id)).filter(Boolean);
   const totalAmt = activeAlloc.reduce((s, [, a]) => s + a, 0);
+  const weights = allocFunds.map(f => (portfolioAlloc[f.id] || 0) / totalAmt);
 
   // Build NAV maps (use cumulative NAV for accurate return calculation)
   const navMaps = {};
@@ -862,18 +1381,30 @@ function renderPortfolioSim() {
   });
 
   // Compute weighted portfolio NAV at each date
+  // 不再平衡（买入持有）：units 固定 = 目标权重；
+  // 月度/季度再平衡：每期末把各基金市值恢复为目标权重（units 重新计算）
   const portfolioSeries = [];
   const fundSeriesMap = {};
   allocFunds.forEach(f => { fundSeriesMap[f.id] = []; });
+  const units = weights.slice();
+  let rebCount = 0;
 
-  for (const d of commonDates) {
-    let weightedNav = 0;
-    allocFunds.forEach(f => {
+  for (let di = 0; di < commonDates.length; di++) {
+    const d = commonDates[di];
+    let combo = 0;
+    allocFunds.forEach((f, i) => {
       const nav = normNavMaps[f.id][d];
-      weightedNav += nav * (portfolioAlloc[f.id] / totalAmt);
       fundSeriesMap[f.id].push({ date: d, nav });
+      combo += units[i] * nav;
     });
-    portfolioSeries.push({ date: d, nav: weightedNav });
+    portfolioSeries.push({ date: d, nav: combo });
+    if (portfolioRebalance !== 'none' && combo > 0 && isRebalanceDate(commonDates, di, portfolioRebalance)) {
+      for (let i = 0; i < allocFunds.length; i++) {
+        const nav = normNavMaps[allocFunds[i].id][d];
+        if (nav > 0) units[i] = combo * weights[i] / nav;
+      }
+      rebCount++;
+    }
   }
 
   // 组合已归一化到 1.0
@@ -898,31 +1429,35 @@ function renderPortfolioSim() {
   const annualizedSimple = years > 0 ? totalReturn / years : 0;
 
   document.getElementById('portfolio-summary').innerHTML = `
-    <div class="card" style="text-align:center;padding:14px;">
-      <div style="font-size:12px;color:var(--text3);margin-bottom:6px;">区间收益率</div>
-      <div style="font-size:18px;font-weight:700;color:${totalReturn >= 0 ? 'var(--red)' : 'var(--green)'};">${totalReturn >= 0 ? '+' : ''}${(totalReturn * 100).toFixed(1)}%</div>
+    <div class="stat-card">
+      <div class="stat-label">区间收益率</div>
+      <div class="stat-value" style="color:${totalReturn >= 0 ? 'var(--red)' : 'var(--green)'};">${totalReturn >= 0 ? '+' : ''}${(totalReturn * 100).toFixed(1)}%</div>
     </div>
-    <div class="card" style="text-align:center;padding:14px;">
-      <div style="font-size:12px;color:var(--text3);margin-bottom:6px;">复利年化（CAGR）</div>
-      <div style="font-size:18px;font-weight:700;color:${annualizedCAGR >= 0 ? 'var(--red)' : 'var(--green)'};">${annualizedCAGR >= 0 ? '+' : ''}${(annualizedCAGR * 100).toFixed(1)}%</div>
+    <div class="stat-card">
+      <div class="stat-label">复利年化（CAGR）</div>
+      <div class="stat-value" style="color:${annualizedCAGR >= 0 ? 'var(--red)' : 'var(--green)'};">${annualizedCAGR >= 0 ? '+' : ''}${(annualizedCAGR * 100).toFixed(1)}%</div>
     </div>
-    <div class="card" style="text-align:center;padding:14px;">
-      <div style="font-size:12px;color:var(--text3);margin-bottom:6px;">单利年化</div>
-      <div style="font-size:28px;font-weight:700;color:${annualizedSimple >= 0 ? 'var(--red)' : 'var(--green)'};">${annualizedSimple >= 0 ? '+' : ''}${(annualizedSimple * 100).toFixed(1)}%</div>
+    <div class="stat-card">
+      <div class="stat-label">单利年化</div>
+      <div class="stat-value" style="color:${annualizedSimple >= 0 ? 'var(--red)' : 'var(--green)'};">${annualizedSimple >= 0 ? '+' : ''}${(annualizedSimple * 100).toFixed(1)}%</div>
     </div>
-    <div class="card" style="text-align:center;padding:14px;">
-      <div style="font-size:12px;color:var(--text3);margin-bottom:6px;">最大回撤</div>
-      <div style="font-size:18px;font-weight:700;color:var(--red);">-${(maxDD * 100).toFixed(1)}%</div>
-      <div style="font-size:11px;color:var(--text3);margin-top:4px;">组合净值最低 ${(1 - maxDD).toFixed(3)}</div>
+    <div class="stat-card">
+      <div class="stat-label">最大回撤</div>
+      <div class="stat-value" style="color:var(--red);">-${(maxDD * 100).toFixed(1)}%</div>
     </div>
-    <div style="grid-column:1/-1;text-align:center;font-size:12px;color:var(--text3);padding-top:4px;">📅 计算区间：${firstDate} 至 ${lastDate}（共 ${days.toFixed(0)} 天）</div>
+    <div style="grid-column:1/-1;text-align:center;font-size:12px;color:var(--text3);padding-top:2px;">
+      计算区间：${firstDate} 至 ${lastDate}（共 ${days.toFixed(0)} 天）· ${portfolioRebalance === 'none' ? '买入持有（不再平衡）' : portfolioRebalance === 'month' ? '每月末再平衡' : '每季末再平衡'}${rebCount ? ` · 已再平衡 ${rebCount} 次` : ''}
+    </div>
   `;
+
+  // 风险贡献占比（共同交易日日收益协方差）
+  const rcs = calcRiskContrib(allocFunds, weights, commonDates[0], commonDates[commonDates.length - 1]);
 
   // Stats table
   const fmtRet = v => `<span style="color:${v >= 0 ? 'var(--red)' : 'var(--green)'};font-weight:600;">${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)}%</span>`;
   document.getElementById('portfolio-stats').innerHTML = `
     <table>
-      <thead><tr><th>基金</th><th>配置（万）</th><th>权重</th><th>区间收益</th><th>复利年化</th><th>单利年化</th><th>最大回撤</th></tr></thead>
+      <thead><tr><th>基金</th><th>配置（万）</th><th>权重</th><th>区间收益</th><th>复利年化</th><th>单利年化</th><th>最大回撤</th><th title="风险贡献占比 = 该基金对组合总波动的贡献份额，加总 100%">风险贡献</th></tr></thead>
       <tbody>
         ${allocFunds.map((f, i) => {
           const amt = portfolioAlloc[f.id] || 0;
@@ -931,13 +1466,14 @@ function renderPortfolioSim() {
           const fNorm = commonDates.map(d => ({ date: d, nav: navMaps[f.id][d] / fBase }));
           const fFinal = fNorm.length > 0 ? fNorm[fNorm.length - 1].nav : 1;
           const fRet = fFinal - 1;
-          const fDays = commonDates.length > 1 ? Math.max(1, (new Date(commonDates[commonDates.length-1]) - new Date(commonDates[0])) / 86400000) : 1;
+          const fDays = commonDates.length > 1 ? Math.max(1, (new Date(commonDates[commonDates.length - 1]) - new Date(commonDates[0])) / 86400000) : 1;
           const fYears = fDays / 365;
           const fAnnCAGR = fYears > 0 ? Math.pow(1 + fRet, 1 / fYears) - 1 : 0;
           const fAnnSimple = fYears > 0 ? fRet / fYears : 0;
           let fPeak = 1, fDD = 0;
           fNorm.forEach(p => { if (p.nav > fPeak) fPeak = p.nav; const dd = (fPeak - p.nav) / fPeak; if (dd > fDD) fDD = dd; });
           const color = CORR_COLORS[allFunds.findIndex(x => x.id === f.id) % CORR_COLORS.length];
+          const rc = rcs ? rcs[i] : null;
           return `<tr>
             <td><span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${color};margin-right:5px;"></span>${f.name}</td>
             <td>${amt.toFixed(0)}</td>
@@ -946,6 +1482,7 @@ function renderPortfolioSim() {
             <td>${fmtRet(fAnnCAGR)}</td>
             <td>${fmtRet(fAnnSimple)}</td>
             <td style="color:var(--red);">-${(fDD * 100).toFixed(1)}%</td>
+            <td>${rc == null ? '--' : (rc * 100).toFixed(1) + '%'}</td>
           </tr>`;
         }).join('')}
         <tr style="background:var(--bg3);font-weight:700;">
@@ -956,10 +1493,17 @@ function renderPortfolioSim() {
           <td>${fmtRet(annualizedCAGR)}</td>
           <td>${fmtRet(annualizedSimple)}</td>
           <td style="color:var(--red);">-${(maxDD * 100).toFixed(1)}%</td>
+          <td>${rcs ? '100%' : '--'}</td>
         </tr>
       </tbody>
     </table>
   `;
+
+  // 描述
+  const descEl = document.getElementById('portfolio-chart-desc');
+  if (descEl) {
+    descEl.textContent = `组合净值以各基金按配置权重加权计算，起点归一化至 1.0 · ${portfolioRebalance === 'none' ? '买入持有（不再平衡）' : portfolioRebalance === 'month' ? '每月末再平衡' : '每季末再平衡'}${rebCount ? ` · 已再平衡 ${rebCount} 次` : ''}`;
+  }
 
   // Destroy old chart
   if (portfolioChart) { portfolioChart.destroy(); portfolioChart = null; }
@@ -982,7 +1526,7 @@ function renderPortfolioSim() {
     }),
     // Portfolio NAV (bold)
     {
-      label: '🎯 组合净值',
+      label: '组合净值',
       data: normPortfolio.map(p => ({ x: p.date, y: p.nav })),
       borderColor: cv('--accent'),
       backgroundColor: cv('--accent') + '22',
@@ -1031,6 +1575,70 @@ function getNavFitFunds() {
   });
 }
 
+// ===== 净值拟合：默认选择 / 记忆 / 快捷区间 / 回撤高亮 =====
+const NAVFIT_SEL_KEY = 'attr_navfit_sel';
+let navFitSelLoaded = false;
+let navFitQuick = 'all';
+
+function navFitLoadSel() {
+  try {
+    const raw = localStorage.getItem(NAVFIT_SEL_KEY);
+    if (raw == null) return null;
+    const arr = JSON.parse(raw);
+    return Array.isArray(arr) ? new Set(arr.map(String)) : null;
+  } catch { return null; }
+}
+function navFitSaveSel() {
+  try { localStorage.setItem(NAVFIT_SEL_KEY, JSON.stringify([...selectedNavFitFunds].map(String))); } catch {}
+}
+function navFitDefaultSelect(pool) {
+  // 首次进入：按持仓市值最大的前 5 只；都没有市值时按净值点数
+  const sizeOf = f => { const c = calcFund(f, currentCustomerId); return (c.totalCost + c.totalFloating) || 0; };
+  pool.map(f => ({ f, s: sizeOf(f), n: (f.navHistory || []).length }))
+    .sort((a, b) => (b.s - a.s) || (b.n - a.n))
+    .slice(0, 5)
+    .forEach(x => selectedNavFitFunds.add(String(x.f.id)));
+}
+function applyNavFitQuickRange(range, pool) {
+  const startInput = document.getElementById('navfit-start-date');
+  const endInput = document.getElementById('navfit-end-date');
+  if (range === 'all' || !range) {
+    navFitStartDate = null;
+    navFitEndDate = null;
+    if (startInput) startInput.value = '';
+    if (endInput) endInput.value = '';
+    return;
+  }
+  const months = { '1m': 1, '3m': 3, '6m': 6, '1y': 12 }[range] || null;
+  if (!months) return;
+  let maxD = null;
+  pool.forEach(f => (f.navHistory || []).forEach(n => { if (!maxD || n.date > maxD) maxD = n.date; }));
+  if (!maxD) return;
+  const d = new Date(maxD + 'T00:00:00Z');
+  d.setUTCMonth(d.getUTCMonth() - months);
+  navFitStartDate = d.toISOString().slice(0, 10);
+  navFitEndDate = maxD;
+  if (startInput) startInput.value = navFitStartDate;
+  if (endInput) endInput.value = navFitEndDate;
+}
+
+const navFitDDPlugin = {
+  id: 'navFitDD',
+  beforeDatasetsDraw(chart, args, opts) {
+    if (!opts || !opts.start || !opts.end) return;
+    const xs = chart.scales.x;
+    if (!xs) return;
+    const x0 = xs.getPixelForValue(new Date(opts.start + 'T00:00:00Z').getTime());
+    const x1 = xs.getPixelForValue(new Date(opts.end + 'T00:00:00Z').getTime());
+    const area = chart.chartArea;
+    const ctx = chart.ctx;
+    ctx.save();
+    ctx.fillStyle = cv('--red') + '14';
+    ctx.fillRect(Math.min(x0, x1), area.top, Math.max(2, Math.abs(x1 - x0)), area.bottom - area.top);
+    ctx.restore();
+  }
+};
+
 function renderNavFit() {
   const allNavFitFunds = getNavFitFunds();
   navFitCompareMode = document.getElementById('navfit-compare-mode').checked;
@@ -1050,6 +1658,19 @@ function renderNavFit() {
     document.getElementById('navfit-stats-table').innerHTML = '';
     return;
   }
+
+  // 选择集：首次进入按持仓规模默认选前 5 只；之后沿用 localStorage 里上次选择
+  if (!navFitSelLoaded) {
+    navFitSelLoaded = true;
+    const stored = navFitLoadSel();
+    if (stored) { selectedNavFitFunds.clear(); stored.forEach(id => selectedNavFitFunds.add(String(id))); }
+    else navFitDefaultSelect(allNavFitFunds);
+  }
+  // 切客户 / 删除基金后剔除不在池里的 id
+  const navfitPoolIds = new Set(allNavFitFunds.map(f => String(f.id)));
+  [...selectedNavFitFunds].forEach(id => { if (!navfitPoolIds.has(String(id))) selectedNavFitFunds.delete(String(id)); });
+  const selNoteEl = document.getElementById('navfit-sel-note');
+  if (selNoteEl) selNoteEl.textContent = `已选 ${selectedNavFitFunds.size} / ${allNavFitFunds.length} 只`;
 
   // Selector chips
   const selDiv = document.getElementById('navfit-fund-selector');
@@ -1079,31 +1700,50 @@ function renderNavFit() {
         chip.style.borderColor = color;
         chip.style.background = `color-mix(in srgb, ${color} 12%, transparent)`;
       }
+      navFitSaveSel();
       renderNavFit();
     });
   });
 
   document.getElementById('navfit-select-all').onclick = () => {
     allNavFitFunds.forEach(f => selectedNavFitFunds.add(String(f.id)));
+    navFitSaveSel();
     renderNavFit();
   };
   document.getElementById('navfit-select-clear').onclick = () => {
     selectedNavFitFunds.clear();
+    navFitSaveSel();
     renderNavFit();
   };
   document.getElementById('navfit-compare-mode').onchange = () => renderNavFit();
+
+  // 区间快捷按钮
+  const quickWrap = document.getElementById('navfit-quick-range');
+  if (quickWrap) {
+    quickWrap.querySelectorAll('button').forEach(b => {
+      b.classList.toggle('active', b.dataset.range === navFitQuick);
+      b.onclick = () => {
+        navFitQuick = b.dataset.range;
+        applyNavFitQuickRange(navFitQuick, allNavFitFunds);
+        renderNavFit();
+      };
+    });
+  }
 
   // 日期范围选择器
   const startDateInput = document.getElementById('navfit-start-date');
   const endDateInput = document.getElementById('navfit-end-date');
   if (startDateInput && endDateInput) {
-    startDateInput.onchange = () => { navFitStartDate = startDateInput.value || null; renderNavFit(); };
-    endDateInput.onchange = () => { navFitEndDate = endDateInput.value || null; renderNavFit(); };
+    startDateInput.value = navFitStartDate || '';
+    endDateInput.value = navFitEndDate || '';
+    startDateInput.onchange = () => { navFitStartDate = startDateInput.value || null; navFitQuick = ''; renderNavFit(); };
+    endDateInput.onchange = () => { navFitEndDate = endDateInput.value || null; navFitQuick = ''; renderNavFit(); };
     document.getElementById('navfit-date-clear').onclick = () => {
       startDateInput.value = '';
       endDateInput.value = '';
       navFitStartDate = null;
       navFitEndDate = null;
+      navFitQuick = 'all';
       renderNavFit();
     };
   }
@@ -1165,7 +1805,7 @@ function renderNavFit() {
   const fmtVal = (v, decimals) => (v == null || isNaN(v)) ? '--' : v.toFixed(decimals);
   const fmtPerf = p => {
     if (!p) {
-      return `<td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>`;
+      return `<td></td>`.repeat(18);
     }
     const fmtRecovery = d => (d == null) ? '--' : `${d}天`;
     const fmtWinLose = (w, l) => (w == null && l == null) ? '--' : `${Math.round(w || 0)}天/${Math.round(l || 0)}天`;
@@ -1179,6 +1819,8 @@ function renderNavFit() {
     <td style="color:${p.sharpe == null ? 'var(--text3)' : (p.sharpe >= 0 ? 'var(--red)' : 'var(--green)')};font-weight:600;">${fmtVal(p.sharpe, 2)}</td>
     <td style="color:${p.calmar >= 0 ? 'var(--red)' : 'var(--green)'};font-weight:600;">${fmtVal(p.calmar, 2)}</td>
     <td style="color:${p.infoRatio == null ? 'var(--text3)' : (p.infoRatio >= 0 ? 'var(--red)' : 'var(--green)')};font-weight:600;">${fmtVal(p.infoRatio, 2)}</td>
+    <td>${p.excessTotalReturn != null ? fmtRet(p.excessTotalReturn) : '--'}</td>
+    <td style="color:var(--text2);font-weight:600;">${p.trackingError != null ? fmtVal(p.trackingError * 100, 1) + '%' : '--'}</td>
     <td style="color:var(--text2);font-weight:600;">${fmtVal(p.positiveRate * 100, 0)}%</td>
     <td style="color:${p.sortino == null ? 'var(--text3)' : (p.sortino >= 0 ? 'var(--red)' : 'var(--green)')};font-weight:600;">${fmtVal(p.sortino, 2)}</td>
     <td style="color:${p.profitLossRatio == null ? 'var(--text3)' : (Math.round(p.profitLossRatio * 100) / 100 >= 1 ? 'var(--red)' : 'var(--green)')};font-weight:600;">${p.profitLossRatio != null ? fmtVal(p.profitLossRatio, 2) : '--'}</td>
@@ -1262,16 +1904,16 @@ function renderNavFit() {
   } else {
     document.getElementById('navfit-stats-table').innerHTML = `
       <div style="overflow-x:auto;">
-      <table style="min-width:900px;">
+      <table style="min-width:1080px;">
         <thead><tr>
-          <th>基金</th><th>净值<br>点数</th><th>区间<br>收益率</th><th>复利<br>年化</th><th>单利<br>年化</th><th>年化<br>波动率</th><th>最大<br>回撤</th><th>回撤≥5%<br>次数</th><th>夏普<br>比率</th><th>卡玛<br>比率</th><th>信息<br>比率</th><th>正收益<br>占比</th><th>索提诺<br>比率</th><th>盈亏比</th><th>回撤<br>修复</th><th>连盈/连亏<br>(天数)</th><th>95%<br>VaR</th><th>Omega<br>比率</th><th>状态</th>
+          <th>基金</th><th>净值<br>点数</th><th>区间<br>收益率</th><th>复利<br>年化</th><th>单利<br>年化</th><th>年化<br>波动率</th><th>最大<br>回撤</th><th>回撤≥5%<br>次数</th><th>夏普<br>比率</th><th>卡玛<br>比率</th><th>信息<br>比率</th><th>超额<br>收益</th><th>跟踪<br>误差</th><th>正收益<br>占比</th><th>索提诺<br>比率</th><th>盈亏比</th><th>回撤<br>修复</th><th>连盈/连亏<br>(天数)</th><th>95%<br>VaR</th><th>Omega<br>比率</th><th>状态</th>
         </tr></thead>
         <tbody>
           ${selFundStats.map(s => `<tr>
             <td><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${s.color};margin-right:6px;"></span>${s.f.name}</td>
             <td>${(s.f.navHistory || []).length}</td>
             ${fmtPerf(s.perf)}
-            <td><span class="tag-sm" style="background:${getCustomerStatus(s.f) === 'holding' ? 'var(--accent-soft)' : getCustomerStatus(s.f) === 'tracking' ? 'var(--yellow-bg)' : 'var(--green-bg)'};color:${getCustomerStatus(s.f) === 'holding' ? 'var(--accent)' : getCustomerStatus(s.f) === 'tracking' ? 'var(--yellow)' : 'var(--green)'}">${getCustomerStatus(s.f) === 'holding' ? '🏦持仓' : getCustomerStatus(s.f) === 'tracking' ? '🔍跟踪' : '✅退出'}</span></td>
+            <td><span class="tag-sm" style="background:${getCustomerStatus(s.f) === 'holding' ? 'var(--accent-soft)' : getCustomerStatus(s.f) === 'tracking' ? 'var(--yellow-bg)' : 'var(--green-bg)'};color:${getCustomerStatus(s.f) === 'holding' ? 'var(--accent)' : getCustomerStatus(s.f) === 'tracking' ? 'var(--yellow)' : 'var(--green)'}">${getCustomerStatus(s.f) === 'holding' ? '持仓' : getCustomerStatus(s.f) === 'tracking' ? '跟踪' : '退出'}</span></td>
           </tr>`).join('')}
         </tbody>
       </table>
@@ -1398,6 +2040,22 @@ function renderNavFit() {
     }
   });
 
+  // 第一只选中基金的最大回撤区间（图上浅红带高亮）
+  let ddSpan = null;
+  if (selFunds.length) {
+    const s0 = normalizedSeries[selFunds[0].id] || [];
+    let peak = -Infinity, peakIdx = 0, best = 0, bi = 0, bj = 0;
+    s0.forEach((p, idx) => {
+      if (p.nav > peak) { peak = p.nav; peakIdx = idx; }
+      const dd = (peak - p.nav) / peak;
+      if (dd > best) { best = dd; bi = peakIdx; bj = idx; }
+    });
+    if (best > 0) ddSpan = { name: selFunds[0].name, start: s0[bi].date, end: s0[bj].date, dd: best };
+  }
+  if (ddSpan && descEl) {
+    descEl.textContent += `；浅红带 = ${ddSpan.name} 最大回撤区间（-${(ddSpan.dd * 100).toFixed(1)}%，${ddSpan.start} ~ ${ddSpan.end}）`;
+  }
+
   // Build chart datasets — 仅基于勾选的基金
   const chartDatasets = selFunds.map((f, i) => {
     const series = normalizedSeries[f.id] || [];
@@ -1416,6 +2074,29 @@ function renderNavFit() {
     };
   });
 
+  // 基准曲线（归一化、虚线）
+  if (benchObj && (benchObj.navHistory || []).length >= 2) {
+    let bnavs = benchObj.navHistory.slice().sort((a, b) => a.date.localeCompare(b.date));
+    if (navFitStartDate) bnavs = bnavs.filter(n => n.date >= navFitStartDate);
+    if (navFitEndDate) bnavs = bnavs.filter(n => n.date <= navFitEndDate);
+    if (effectiveCompareMode && commonStartDate) bnavs = bnavs.filter(n => n.date >= commonStartDate);
+    if (bnavs.length >= 2) {
+      const bval = n => Number(n.cumNav != null ? n.cumNav : (n.nav != null ? n.nav : 0));
+      const base = bval(bnavs[0]);
+      if (base > 0) {
+        chartDatasets.push({
+          label: '基准：' + benchObj.name,
+          data: bnavs.map(n => ({ x: new Date(n.date + 'T00:00:00Z').getTime(), y: bval(n) / base, raw: bval(n) })),
+          borderColor: cv('--text3'),
+          borderDash: [6, 4],
+          backgroundColor: 'transparent',
+          tension: 0.2, pointRadius: 0, pointHoverRadius: 3, borderWidth: 1.4,
+          spanGaps: true, fill: false,
+        });
+      }
+    }
+  }
+
   // 确保 canvas 可见并移除空消息
   const chartCanvas = document.getElementById('navfit-chart');
   if (chartCanvas) {
@@ -1430,11 +2111,13 @@ function renderNavFit() {
   navFitChart = new Chart(document.getElementById('navfit-chart'), {
     type: 'line',
     data: { datasets: chartDatasets },
+    plugins: [navFitDDPlugin],
     options: {
       responsive: true, maintainAspectRatio: false,
       interaction: { mode: 'nearest', axis: 'x', intersect: false },
       plugins: {
         legend: { position: 'bottom', labels: { color: cv('--text3'), font: { size: 12 }, boxWidth: 16 } },
+        navFitDD: ddSpan || {},
         tooltip: {
           ...chartBase().tooltip,
           callbacks: {
@@ -1479,27 +2162,12 @@ function renderNavFit() {
 
 function setPeriodMode(mode) {
   periodMode = mode;
-  const allBtn = document.getElementById('period-mode-all');
-  const yearBtn = document.getElementById('period-mode-year');
-  const customBtn = document.getElementById('period-mode-custom');
-  const customRange = document.getElementById('period-custom-range');
-  // 重置所有按钮样式
-  [allBtn, yearBtn, customBtn].forEach(btn => {
-    if (btn) { btn.style.background = ''; btn.style.color = ''; }
+  ['all', 'year', 'quarter', 'month', 'custom'].forEach(m => {
+    const b = document.getElementById('period-mode-' + m);
+    if (b) b.classList.toggle('active', m === mode);
   });
-  if (mode === 'all') {
-    allBtn.style.background = 'var(--accent)';
-    allBtn.style.color = 'var(--on-accent)';
-    customRange.style.display = 'none';
-  } else if (mode === 'year') {
-    yearBtn.style.background = 'var(--accent)';
-    yearBtn.style.color = 'var(--on-accent)';
-    customRange.style.display = 'none';
-  } else {
-    customBtn.style.background = 'var(--accent)';
-    customBtn.style.color = 'var(--on-accent)';
-    customRange.style.display = 'flex';
-  }
+  const customRange = document.getElementById('period-custom-range');
+  if (customRange) customRange.style.display = mode === 'custom' ? 'flex' : 'none';
   renderPeriodAnalysis();
 }
 
@@ -1509,20 +2177,13 @@ function renderPeriodAnalysis() {
   // 有净值数据的基金（用于计算周期列表）
   const fundsWithNav = allFunds.filter(f => (f.navHistory || []).length > 0);
 
-  // 初始化按钮样式
-  const allBtn = document.getElementById('period-mode-all');
-  const yearBtn = document.getElementById('period-mode-year');
-  const customBtn = document.getElementById('period-mode-custom');
-  [allBtn, yearBtn, customBtn].forEach(btn => {
-    if (btn) { btn.style.background = ''; btn.style.color = ''; }
+  // 模式按钮高亮（.attr-seg 的 .active）
+  ['all', 'year', 'quarter', 'month', 'custom'].forEach(m => {
+    const b = document.getElementById('period-mode-' + m);
+    if (b) b.classList.toggle('active', m === periodMode);
   });
-  if (periodMode === 'all') {
-    if (allBtn) { allBtn.style.background = 'var(--accent)'; allBtn.style.color = 'var(--on-accent)'; }
-  } else if (periodMode === 'year') {
-    if (yearBtn) { yearBtn.style.background = 'var(--accent)'; yearBtn.style.color = 'var(--on-accent)'; }
-  } else {
-    if (customBtn) { customBtn.style.background = 'var(--accent)'; customBtn.style.color = 'var(--on-accent)'; }
-  }
+  const customRangeEl = document.getElementById('period-custom-range');
+  if (customRangeEl) customRangeEl.style.display = periodMode === 'custom' ? 'flex' : 'none';
 
   if (fundsWithNav.length === 0) {
     document.getElementById('period-summary').innerHTML = '';
@@ -1534,32 +2195,47 @@ function renderPeriodAnalysis() {
 
   // 确定要分析的区间列表（基于有净值数据的基金）
   let periods = [];
+  const uniqSort = arr => [...new Set(arr)].sort();
   if (periodMode === 'all') {
     periods = ['__ALL__'];
   } else if (periodMode === 'year') {
-    const yearSet = new Set();
-    fundsWithNav.forEach(f => {
-      (f.navHistory || []).forEach(n => yearSet.add(n.date.substring(0, 4)));
-    });
-    periods = [...yearSet].sort();
+    const yearSet = [];
+    fundsWithNav.forEach(f => (f.navHistory || []).forEach(n => yearSet.push(n.date.substring(0, 4))));
+    periods = uniqSort(yearSet);
+  } else if (periodMode === 'quarter') {
+    const qSet = [];
+    fundsWithNav.forEach(f => (f.navHistory || []).forEach(n => {
+      const y = n.date.slice(0, 4), m = Number(n.date.slice(5, 7));
+      qSet.push(`${y}-Q${Math.ceil(m / 3)}`);
+    }));
+    periods = uniqSort(qSet).slice(-8); // 只取最近 8 个季度，避免表格过长
+  } else if (periodMode === 'month') {
+    const mSet = [];
+    fundsWithNav.forEach(f => (f.navHistory || []).forEach(n => mSet.push(n.date.slice(0, 7))));
+    periods = uniqSort(mSet).slice(-12); // 只取最近 12 个月
   } else {
     const startVal = document.getElementById('period-start').value;
     const endVal = document.getElementById('period-end').value;
     if (startVal && endVal) {
       periods = [startVal + '|' + endVal];
     } else {
-      const yearSet = new Set();
-      fundsWithNav.forEach(f => {
-        (f.navHistory || []).forEach(n => yearSet.add(n.date.substring(0, 4)));
-      });
-      periods = [...yearSet].sort();
+      const yearSet = [];
+      fundsWithNav.forEach(f => (f.navHistory || []).forEach(n => yearSet.push(n.date.substring(0, 4))));
+      periods = uniqSort(yearSet);
     }
   }
 
-  const periodLabels = periods.map(p => periodMode === 'year' ? p + '年' : (periodMode === 'all' ? '全部历史' : p.replace('|', ' ~ ')));
+  const periodLabels = periods.map(p =>
+    periodMode === 'year' ? p + '年'
+      : periodMode === 'all' ? '全部历史'
+      : periodMode === 'custom' ? p.replace('|', ' ~ ')
+      : p);
   document.getElementById('period-chart-desc').textContent =
-    periodMode === 'all' ? '全部历史周期内收益（相当于当前持仓视角）' :
-    (periodMode === 'year' ? `按年度查看每只基金收益，共 ${periods.length} 个年度` : '自定义区间内的基金收益对比');
+    periodMode === 'all' ? '全部历史收益：按基金降序排列，灰色条为组合加权（相当当前持仓视角）'
+      : periodMode === 'year' ? `按年度查看每只基金收益，共 ${periods.length} 个年度`
+      : periodMode === 'quarter' ? `按季度查看最近 ${periods.length} 个季度`
+      : periodMode === 'month' ? `按月度查看最近 ${periods.length} 个月`
+      : '自定义区间内的基金收益对比';
 
   // 辅助函数：计算某个基金在某个周期的收益数据（与 calcFund 逻辑一致）
   function calcFundPeriod(rawF, period) {
@@ -1608,6 +2284,20 @@ function renderPeriodAnalysis() {
       startDate = period + '-01-01';
       endDate = period + '-12-31';
       label = period + '年';
+    } else if (periodMode === 'quarter') {
+      const [y, q] = period.split('-Q');
+      const qn = Number(q);
+      const sm = String((qn - 1) * 3 + 1).padStart(2, '0');
+      const em = String(qn * 3).padStart(2, '0');
+      startDate = `${y}-${sm}-01`;
+      endDate = `${y}-${em}-${(qn === 2 || qn === 3) ? '30' : '31'}`;
+      label = period;
+    } else if (periodMode === 'month') {
+      const [y, m] = period.split('-');
+      const lastDay = new Date(Number(y), Number(m), 0).getDate();
+      startDate = `${period}-01`;
+      endDate = `${period}-${String(lastDay).padStart(2, '0')}`;
+      label = period;
     } else {
       const parts = period.split('|');
       startDate = parts[0];
@@ -1774,7 +2464,8 @@ function renderPeriodAnalysis() {
     // 「全部」模式下 period 是 '__ALL__'，split('|')[1] 得到 undefined，
     // 于是标签被拼成「__ALL__ 至 undefined」。只保留标签即可。
     const label = period === '__ALL__' ? '全部历史'
-      : (periodMode === 'year' ? period + '年' : period.replace('|', ' 至 '));
+      : (periodMode === 'year' ? period + '年'
+        : (periodMode === 'custom' ? period.replace('|', ' 至 ') : period));
 
     let totalCost = 0, totalPnl = 0, totalDiv = 0, totalExit = 0, totalNavPnl = 0, totalNewInvest = 0, totalFee = 0;
     fundPeriodData.forEach(fd => {
@@ -1797,75 +2488,131 @@ function renderPeriodAnalysis() {
 
   // ---- 渲染柱状图 ----
   if (periodChart) { periodChart.destroy(); periodChart = null; }
-  periodChart = new Chart(document.getElementById('period-chart'), {
-    type: 'bar',
-    data: {
-      labels: periodLabels,
-      datasets: [
-        // 组合加权收益率（深色，不透明度高）
-        {
-          label: '组合加权',
-          data: periodLabels.map((_, pi) => {
-            const cr = comboRows[pi];
-            return cr && cr.totalCost > 0 ? cr.weightedReturn * 100 : null;
-          }),
-          backgroundColor: cv('--text2') + 'D9',
-          maxBarThickness: 76,
-          borderColor: cv('--text2'),
-          borderWidth: 1,
-          borderRadius: 3,
-        },
-        // 各基金分项
-        ...fundPeriodData
-          .filter(fd => fd.resultMap.size > 0)
-          .map(fd => ({
-            label: fd.fund.name,
-            data: periods.map(period => {
-              const r = fd.resultMap.get(period);
-              return r ? r.totalReturn * 100 : null;
-            }),
-            backgroundColor: fd.color + 'D9',
-            maxBarThickness: 76,
-            borderColor: fd.color,
-            borderWidth: 1,
-            borderRadius: 3,
-          }))
-      ]
-    },
-    options: {
-      responsive: true, maintainAspectRatio: false,
-      plugins: {
-        legend: { position: 'bottom', labels: { color: cv('--text3'), font: { size: 11 }, boxWidth: 14 } },
-        tooltip: {
-          ...chartBase().tooltip,
-          callbacks: {
-            label: ctx => {
-              const v = ctx.parsed.y;
-              return v != null ? ` ${ctx.dataset.label}: ${v >= 0 ? '+' : ''}${v.toFixed(2)}%` : '';
-            }
-          }
-        }
+  const singlePeriod = periods.length === 1;
+  if (singlePeriod) {
+    // 单周期（全部 / 单个年度 / 单个自定义区间）：横向条形，每只基金 1 条，按收益率降序
+    const rows = fundPeriodData.map(fd => {
+      const r = fd.resultMap.get(periods[0]);
+      return r && r.totalReturn != null && isFinite(r.totalReturn)
+        ? { name: fd.fund.name, v: r.totalReturn * 100, isCombo: false }
+        : null;
+    }).filter(Boolean).sort((a, b) => b.v - a.v);
+    const combo = comboRows[0];
+    if (combo && combo.weightedReturn != null) rows.push({ name: '组合加权', v: combo.weightedReturn * 100, isCombo: true });
+    periodChart = new Chart(document.getElementById('period-chart'), {
+      type: 'bar',
+      data: {
+        labels: rows.map(r => (r.name.length > 12 ? r.name.slice(0, 12) + '…' : r.name)),
+        datasets: [{
+          data: rows.map(r => r.v),
+          backgroundColor: rows.map(r => r.isCombo ? cv('--text2') : (r.v >= 0 ? cv('--red') : cv('--green'))),
+          borderRadius: 4,
+          barThickness: rows.length > 12 ? 14 : 22,
+        }]
       },
-      scales: {
-        x: {
-          ticks: { color: cv('--text3'), font: { size: 11 } },
-          grid: { display: false },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        indexAxis: 'y',
+        layout: { padding: { right: 12 } },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            ...chartBase().tooltip,
+            callbacks: { label: ctx => ` ${ctx.parsed.x >= 0 ? '+' : ''}${ctx.parsed.x.toFixed(2)}%` }
+          }
         },
-        y: {
-          ticks: {
-            color: cv('--text3'), font: { size: 11 },
-            callback: v => v.toFixed(0) + '%',
-          },
-          grid: { color: cv('--border') },
-          title: { display: true, text: '总收益率', color: cv('--text3'), font: { size: 11 } },
+        scales: {
+          x: { ticks: { color: cv('--text3'), font: { size: 11 }, callback: v => v.toFixed(0) + '%' }, grid: { color: cv('--border') } },
+          y: { ticks: { color: cv('--text3'), font: { size: 12 } }, grid: { display: false } }
         }
       }
-    }
-  });
+    });
+  } else {
+    // 多周期：分组柱（组合加权 + 各基金）+ 基金平均折线
+    const datasets = [
+      {
+        label: '组合加权',
+        data: periodLabels.map((_, pi) => {
+          const cr = comboRows[pi];
+          return cr && cr.totalCost > 0 ? cr.weightedReturn * 100 : null;
+        }),
+        backgroundColor: cv('--text2') + 'D9',
+        maxBarThickness: 76,
+        borderColor: cv('--text2'),
+        borderWidth: 1,
+        borderRadius: 3,
+      },
+      ...fundPeriodData
+        .filter(fd => fd.resultMap.size > 0)
+        .map(fd => ({
+          label: fd.fund.name,
+          data: periods.map(period => {
+            const r = fd.resultMap.get(period);
+            return r ? r.totalReturn * 100 : null;
+          }),
+          backgroundColor: fd.color + 'D9',
+          maxBarThickness: 76,
+          borderColor: fd.color,
+          borderWidth: 1,
+          borderRadius: 3,
+        })),
+      {
+        // 基准线：该期「各基金收益率的简单平均」（有数据的基金）
+        type: 'line',
+        label: '基金平均',
+        data: periods.map(period => {
+          const vals = fundPeriodData
+            .map(fd => fd.resultMap.get(period))
+            .filter(r => r && r.totalReturn != null && isFinite(r.totalReturn))
+            .map(r => r.totalReturn * 100);
+          return vals.length ? vals.reduce((s, v) => s + v, 0) / vals.length : null;
+        }),
+        borderColor: cv('--accent'),
+        backgroundColor: cv('--accent'),
+        borderWidth: 2,
+        borderDash: [5, 4],
+        pointRadius: 3,
+        pointHoverRadius: 5,
+        tension: 0.2,
+        order: -1,
+      }
+    ];
+    periodChart = new Chart(document.getElementById('period-chart'), {
+      type: 'bar',
+      data: { labels: periodLabels, datasets },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: {
+          legend: {
+            display: datasets.length <= 8, // 基金太多时不显示图例（悬停看名称），避免图例占满三行
+            position: 'bottom',
+            labels: { color: cv('--text3'), font: { size: 12 }, boxWidth: 14 },
+          },
+          tooltip: {
+            ...chartBase().tooltip,
+            callbacks: {
+              label: ctx => {
+                const v = ctx.parsed.y;
+                return v != null ? ` ${ctx.dataset.label}: ${v >= 0 ? '+' : ''}${v.toFixed(2)}%` : '';
+              }
+            }
+          }
+        },
+        scales: {
+          x: { ticks: { color: cv('--text3'), font: { size: 12 } }, grid: { display: false } },
+          y: {
+            ticks: { color: cv('--text3'), font: { size: 11 }, callback: v => v.toFixed(0) + '%' },
+            grid: { color: cv('--border') },
+            title: { display: true, text: '总收益率', color: cv('--text3'), font: { size: 11 } },
+          }
+        }
+      }
+    });
+  }
 
   // ---- 渲染组合年度汇总表 ----
   let comboHtml = `<div style="padding:12px 0 4px;font-size:12px;font-weight:600;color:var(--text2);">${periodMode === 'all' ? '组合累计汇总' : '组合年度汇总'}</div>`;
-  comboHtml += `<table style="width:100%;font-size:12px;border-collapse:collapse;">
+  comboHtml += `<table style="width:100%;font-size:13px;border-collapse:collapse;">
     <thead><tr style="border-bottom:2px solid var(--border);">
       <th style="text-align:left;padding:6px 8px;">年度</th>
       <th style="text-align:right;padding:6px 8px;">累计本金</th>
@@ -1894,8 +2641,8 @@ function renderPeriodAnalysis() {
   document.getElementById('period-combo-summary').innerHTML = comboHtml;
 
   // ---- 渲染各基金明细表格 ----
-  let tableHtml = `<div style="padding-top:4px;font-size:12px;font-weight:600;color:var(--text2);">📋 各基金明细</div>`;
-  tableHtml += `<div style="overflow-x:auto;"><table style="min-width:1030px;font-size:12px;">
+  let tableHtml = `<div style="padding-top:8px;font-size:13px;font-weight:600;color:var(--text2);">各基金明细</div>`;
+  tableHtml += `<div style="overflow-x:auto;"><table style="min-width:1030px;font-size:13px;">
     <thead><tr>
       <th>基金</th><th>周期</th><th style="text-align:right;">累计本金</th><th style="text-align:right;">${periodMode === 'all' ? '累计投入' : '当年新增'}</th><th>净值收益</th><th>分红收益</th><th>退出利得</th><th>业绩报酬</th><th>总收益率</th><th style="text-align:right;">盈亏金额</th><th>复利年化</th><th>单利年化</th>
     </tr></thead><tbody>`;

@@ -786,7 +786,87 @@ textarea.form-input { resize: vertical; min-height: 70px; }
   display: inline-block; padding: 2px 6px; border-radius: 4px;
   font-size: 12px; font-weight: 600; white-space: nowrap;
 }
-.attr-tabs { margin-bottom: 16px; }
+/* ========== ATTRIBUTION PAGE LAYOUT (2027-01) ========== */
+.attr-tabbar { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+.attr-tabs { display: flex; gap: 4px; background: var(--bg3); padding: 4px; border-radius: 8px; width: fit-content; margin-bottom: 0; flex-wrap: wrap; }
+.attr-scope-hint {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; border-radius: 50%; border: 1px solid var(--border);
+  color: var(--text3); font-size: 11px; font-weight: 600; cursor: help; user-select: none;
+}
+.attr-toolbar { display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px; }
+.attr-tb-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.attr-tb-label { font-size: 12px; color: var(--text3); white-space: nowrap; }
+.attr-tb-sep { width: 1px; height: 18px; background: var(--border); margin: 0 4px; }
+.attr-chiprow { display: flex; gap: 6px; flex-wrap: wrap; }
+.attr-chipwrap { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; max-height: 140px; overflow-y: auto; }
+.attr-seg { display: flex; gap: 2px; background: var(--bg3); padding: 2px; border-radius: 6px; }
+.attr-seg > button {
+  padding: 4px 12px; font-size: 12px; border: none; background: transparent;
+  color: var(--text2); border-radius: 4px; cursor: pointer; white-space: nowrap;
+}
+.attr-seg > button:hover { color: var(--text); }
+.attr-seg > button.active { background: var(--bg2); color: var(--text); font-weight: 600; box-shadow: var(--shadow-1); }
+.attr-seg > .nav-mode-btn.active { background: var(--accent) !important; color: #fff !important; }
+.attr-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.attr-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.attr-hint { font-size: 12px; color: var(--text3); }
+.attr-date { width: 132px; padding: 4px 8px; font-size: 12px; }
+.attr-select { padding: 4px 8px; font-size: 12px; min-width: 140px; width: auto; }
+.attr-search { width: 100%; padding: 5px 8px; font-size: 13px; margin-bottom: 10px; box-sizing: border-box; }
+.attr-check { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text2); cursor: pointer; }
+.attr-legend { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text3); flex-wrap: wrap; }
+.attr-legend-bar {
+  width: 110px; height: 8px; border-radius: 4px; display: inline-block;
+  background: linear-gradient(90deg, var(--green) 0%, var(--bg3) 50%, var(--red) 100%);
+}
+@media (max-width: 900px) {
+  .attr-grid-2 { grid-template-columns: 1fr; }
+  #portfolio-subtab-build > div { grid-template-columns: 1fr !important; }
+}
+/* ---- 对比表（粘性表头/首列） ---- */
+.cmp-table-wrap { overflow: auto; max-height: 72vh; padding: 0 12px 12px; }
+.cmp-table { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; }
+.cmp-table thead tr.cmp-group-row th {
+  position: sticky; top: 0; z-index: 3; height: 28px; background: var(--bg3);
+  padding: 6px 8px; border-bottom: 1px solid var(--border);
+  font-size: 12px; font-weight: 600; letter-spacing: 0.06em; color: var(--accent); text-align: center;
+}
+.cmp-table thead tr.cmp-head-row th {
+  position: sticky; top: 28px; z-index: 2; background: var(--bg2);
+  padding: 8px; border-bottom: 1px solid var(--border); font-size: 12px; font-weight: 600;
+  color: var(--text2); white-space: nowrap; text-align: right;
+}
+.cmp-table tbody td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cmp-table th:first-child, .cmp-table td:first-child { position: sticky; left: 0; z-index: 1; background: var(--bg2); text-align: left; }
+.cmp-table thead tr.cmp-head-row th:first-child { z-index: 4; }
+.cmp-table thead tr.cmp-group-row th:first-child { left: 0; z-index: 3; }
+.cmp-table tbody tr:hover td { background: var(--bg3); }
+.cmp-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.cmp-col-menu { position: relative; display: inline-block; }
+.cmp-col-panel {
+  position: absolute; right: 0; top: calc(100% + 4px); z-index: 30; display: none;
+  background: var(--bg2); border: 1px solid var(--border); border-radius: 8px;
+  padding: 8px 10px; min-width: 170px; max-height: 320px; overflow: auto;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .18);
+}
+.cmp-col-panel.open { display: block; }
+.cmp-col-panel label { display: flex; gap: 6px; align-items: center; font-size: 12px; padding: 2px 0; cursor: pointer; white-space: nowrap; }
+/* ---- 贡献分析 ---- */
+.contrib-kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
+.contrib-verdict { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; margin-left: 8px; vertical-align: middle; }
+.verdict-good { background: var(--green-bg); color: var(--green); }
+.verdict-bad { background: var(--red-bg); color: var(--red); }
+.verdict-mid { background: var(--bg3); color: var(--text2); }
+@media (max-width: 900px) { .contrib-kpis { grid-template-columns: repeat(2, 1fr); } }
+/* ---- 相关性排行 / 独立度 ---- */
+.corr-rank-item {
+  display: flex; align-items: center; gap: 10px; padding: 7px 4px;
+  border-bottom: 1px solid var(--border); font-size: 13px;
+}
+.corr-rank-item:last-child { border-bottom: none; }
+.corr-rank-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.corr-rank-val { font-weight: 600; font-variant-numeric: tabular-nums; }
 .attr-tab {
   padding: 7px 18px; border-radius: 7px; font-size: 13px; cursor: pointer;
   color: var(--text2); transition: all 0.2s; font-weight: 500; border: none;
@@ -808,6 +888,10 @@ textarea.form-input { resize: vertical; min-height: 70px; }
 .corr-heatmap-table th, .corr-heatmap-table td {
   font-size: 12px; text-align: center; padding: 0; width: 42px; height: 42px;
 }
+.corr-heatmap-table thead th, .corr-heatmap-table tbody th {
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 42px;
+}
+.corr-heatmap-table thead th { font-size: 11px; vertical-align: bottom; }
 .corr-heatmap-table th { color: var(--text3); font-weight: 500; cursor: default; }
 .corr-heatmap-table td:first-child { width: auto; min-width: 50px; padding-right: 6px; }
 .corr-heatmap-table thead th { padding-bottom: 4px; }

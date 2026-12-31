@@ -21,7 +21,7 @@
   } catch (e) { /* localStorage 不可用时保持静态默认浅色 */ }
 })();
 </script>
-<link rel="stylesheet" href="css/style.css?v=20261228o">
+<link rel="stylesheet" href="css/style.css?v=20270101a">
 </head>
 <body>
 
@@ -305,8 +305,8 @@
   <!-- ====== ATTRIBUTION PAGE ====== -->
   <div class="page" id="page-attribution">
     <!-- Tab 切换 -->
-    <div style="display:flex;align-items:center;gap:14px;margin-bottom:16px;flex-wrap:wrap;">
-      <div class="attr-tabs" style="display:flex;gap:4px;background:var(--bg3);padding:4px;border-radius:8px;width:fit-content;">
+    <div class="attr-tabbar">
+      <div class="attr-tabs">
         <button class="attr-tab active" data-attr-tab="pnl">收益归因</button>
         <button class="attr-tab" data-attr-tab="correlation">相关性分析</button>
         <button class="attr-tab" data-attr-tab="navfit">净值拟合</button>
@@ -315,25 +315,39 @@
         <button class="attr-tab" data-attr-tab="compare">基金对比</button>
       </div>
       <!-- 「收益归因」统计三类资产；其余 5 个页签只读基金（都依赖净值序列，股票/期货没有 navHistory 字段）。 -->
-      <span style="font-size:12px;color:var(--text3);">「收益归因」统计基金 + 股票 + 期货；<span style="color:var(--text2);">其余 5 个页签仅统计基金</span></span>
+      <span class="attr-scope-hint" title="「收益归因」统计基金 + 股票 + 期货；其余 5 个页签仅统计基金（依赖净值序列）">?</span>
     </div>
 
     <!-- ====== PNL Tab ====== -->
     <div id="attr-tab-pnl">
-      <div id="attribution-overview" style="display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:16px;"></div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
+      <div id="attribution-overview" class="attr-kpis"></div>
+      <div class="attr-grid-2" style="margin-bottom:16px;">
         <div class="card">
-          <div class="card-header"><div class="card-title">收益来源分布</div></div>
+          <div class="card-header"><div class="card-title" id="attribution-source-title">收益来源分布</div></div>
           <div class="chart-container" style="height:280px;"><canvas id="attribution-source-chart"></canvas></div>
         </div>
         <div class="card">
-          <div class="card-header"><div class="card-title">基金/股票/期货净盈亏排名</div></div>
+          <div class="card-header">
+            <div class="card-title" id="attribution-rank-title">净盈亏排名</div>
+            <div class="attr-seg" id="attribution-rank-dim">
+              <button data-rank-dim="fund" class="active">基金</button>
+              <button data-rank-dim="company">管理人</button>
+              <button data-rank-dim="strategy">策略</button>
+            </div>
+          </div>
           <div class="chart-container" style="height:280px;"><canvas id="attribution-rank-chart"></canvas></div>
         </div>
       </div>
-      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-header">
+          <div class="card-title">盈亏构成</div>
+          <div class="attr-hint">浮动盈亏 + 已实现利得 + 分红 − 业绩报酬 = 净到手</div>
+        </div>
+        <div class="chart-container" style="height:260px;"><canvas id="attribution-waterfall-chart"></canvas></div>
+      </div>
+      <div class="attr-grid-2">
         <div class="card">
-          <div class="card-header"><div class="card-title">资产配置占比</div></div>
+          <div class="card-header"><div class="card-title" id="attribution-allocation-title">资产配置占比</div></div>
           <div class="chart-container" style="height:240px;"><canvas id="attribution-allocation-chart"></canvas></div>
         </div>
         <div class="card">
@@ -345,71 +359,109 @@
 
     <!-- ====== CORRELATION Tab ====== -->
     <div id="attr-tab-correlation" style="display:none;">
-      <div id="corr-controls" style="display:flex;gap:8px;align-items:center;margin-bottom:16px;flex-wrap:wrap;">
-        <span style="font-size:12px;color:var(--text3);">基金筛选：</span>
-        <div id="corr-fund-selector" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
-        <button class="btn btn-sm btn-secondary" id="corr-select-all" style="margin-left:8px;">全选</button>
-        <button class="btn btn-sm btn-secondary" id="corr-select-clear">清空</button>
+      <div class="attr-toolbar">
+        <div class="attr-tb-row">
+          <span class="attr-tb-label">基金</span>
+          <div id="corr-fund-selector" class="attr-chiprow"></div>
+          <button class="btn btn-sm btn-secondary" id="corr-select-all">全选</button>
+          <button class="btn btn-sm btn-secondary" id="corr-select-clear">清空</button>
+          <span class="attr-tb-label" id="corr-selected-count"></span>
+        </div>
+        <div class="attr-tb-row">
+          <span class="attr-tb-label">窗口</span>
+          <div class="attr-seg" id="corr-window-seg">
+            <button data-corr-win="all" class="active">成立以来</button>
+            <button data-corr-win="12m">近1年</button>
+            <button data-corr-win="6m">近6月</button>
+            <button data-corr-win="3m">近3月</button>
+          </div>
+          <span class="attr-hint">默认按持仓规模最多选 12 只（>12 只矩阵可读性差，可手动再勾选）；基于日收益率计算皮尔逊相关系数</span>
+        </div>
       </div>
-      <div id="corr-summary" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px;"></div>
+      <div id="corr-summary" class="attr-kpis"></div>
       <div class="card" style="margin-bottom:16px;">
         <div class="card-header">
           <div class="card-title">相关性热力图</div>
-          <div style="font-size:11px;color:var(--text3);">基于日收益率计算皮尔逊相关系数</div>
+          <div class="attr-legend" id="corr-legend">
+            <span>-1 负相关</span><span class="attr-legend-bar"></span><span>+1 正相关</span>
+            <span style="margin-left:12px;">白=近似独立（|r|&lt;0.3）</span>
+          </div>
         </div>
         <div id="corr-heatmap-container" style="padding:16px;overflow-x:auto;">
           <div id="corr-heatmap" style="min-width:400px;"></div>
         </div>
       </div>
-      <div id="corr-high-pairs" class="card">
-        <div class="card-header"><div class="card-title">高相关性组合</div></div>
-        <div id="corr-pairs-list" style="padding:12px;"></div>
+      <div class="card" style="margin-bottom:16px;">
+        <div class="card-header">
+          <div class="card-title">滚动相关性</div>
+          <div class="attr-hint" id="corr-roll-desc">所选基金两两相关性的滚动均值（20 个观测窗口，仅统计共同交易日）</div>
+        </div>
+        <div class="chart-container" style="height:240px;padding:12px;"><canvas id="corr-roll-chart"></canvas></div>
+      </div>
+      <div class="attr-grid-2">
+        <div class="card">
+          <div class="card-header"><div class="card-title">最独立基金（平均 |r| 最低）</div><div class="attr-hint">|r| 越低越能分散</div></div>
+          <div id="corr-indep-list" style="padding:8px 12px 12px;"></div>
+        </div>
+        <div class="card" id="corr-high-pairs">
+          <div class="card-header"><div class="card-title">高相关性组合</div><div class="attr-hint">|r|&gt;0.6，附同期最大回撤</div></div>
+          <div id="corr-pairs-list" style="padding:12px;"></div>
+        </div>
       </div>
     </div>
 
     <!-- ====== NAV FIT Tab ====== -->
     <div id="attr-tab-navfit" style="display:none;">
-      <div id="navfit-controls" style="display:flex;gap:8px;align-items:center;margin-bottom:16px;flex-wrap:wrap;">
-        <span style="font-size:12px;color:var(--text3);">净值曲线（勾选控制曲线显示）：</span>
-        <div id="navfit-fund-selector" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
-        <button class="btn btn-sm btn-secondary" id="navfit-select-all" style="margin-left:8px;">全选</button>
-        <button class="btn btn-sm btn-secondary" id="navfit-select-clear">清空</button>
-        <label style="display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text2);margin-left:16px;">
-          <input type="checkbox" id="navfit-compare-mode" />
-          横向对比（以最晚起点归一化）
-        </label>
-        <div style="display:flex;align-items:center;gap:6px;margin-left:16px;">
-          <span style="font-size:12px;color:var(--text3);">区间：</span>
-          <input type="date" id="navfit-start-date" class="form-input" style="width:130px;padding:4px 8px;font-size:12px;" />
-          <span style="font-size:12px;color:var(--text3);">~</span>
-          <input type="date" id="navfit-end-date" class="form-input" style="width:130px;padding:4px 8px;font-size:12px;" />
-          <button class="btn btn-sm btn-secondary" id="navfit-date-clear" style="padding:4px 10px;font-size:11px;">重置</button>
+      <div id="navfit-controls" class="attr-toolbar">
+        <div class="attr-tb-row">
+          <span class="attr-tb-label">基金</span>
+          <div id="navfit-fund-selector" class="attr-chiprow"></div>
+          <button class="btn btn-sm btn-secondary" id="navfit-select-all">全选</button>
+          <button class="btn btn-sm btn-secondary" id="navfit-select-clear">清空</button>
+          <span class="attr-tb-label" id="navfit-sel-note"></span>
         </div>
-        <div style="display:flex;align-items:center;gap:6px;margin-left:16px;">
-          <span style="font-size:12px;color:var(--text3);">基准：</span>
-          <select id="navfit-benchmark" class="form-input" style="padding:4px 8px;font-size:12px;min-width:140px;">
-            <option value="">-- 请选择基准基金 --</option>
+        <div class="attr-tb-row">
+          <span class="attr-tb-label">区间</span>
+          <div class="attr-seg" id="navfit-quick-range">
+            <button data-range="1m">近1月</button>
+            <button data-range="3m">近3月</button>
+            <button data-range="6m">近6月</button>
+            <button data-range="1y">近1年</button>
+            <button data-range="all" class="active">成立以来</button>
+          </div>
+          <input type="date" id="navfit-start-date" class="form-input attr-date" />
+          <span class="attr-tb-label">~</span>
+          <input type="date" id="navfit-end-date" class="form-input attr-date" />
+          <button class="btn btn-sm btn-secondary" id="navfit-date-clear">重置</button>
+          <span class="attr-tb-sep"></span>
+          <label class="attr-check"><input type="checkbox" id="navfit-compare-mode" />横向对比（以最晚起点归一化）</label>
+        </div>
+        <div class="attr-tb-row">
+          <span class="attr-tb-label">基准</span>
+          <select id="navfit-benchmark" class="form-input attr-select">
+            <option value="">-- 不设基准 --</option>
           </select>
-          <button class="btn btn-sm btn-secondary" style="font-size:11px;padding:2px 8px;" onclick="openBenchManager()">指数</button>
-        </div>
-        <div style="display:flex;gap:2px;margin-left:16px;background:var(--bg3);padding:2px;border-radius:6px;">
-          <button class="nav-mode-btn active" id="navfit-mode-unit" onclick="switchNavFitMode('unit')" style="padding:4px 10px;font-size:11px;border:none;background:transparent;color:var(--text2);border-radius:4px;cursor:pointer;">单位净值</button>
-          <button class="nav-mode-btn" id="navfit-mode-cum" onclick="switchNavFitMode('cum')" style="padding:4px 10px;font-size:11px;border:none;background:transparent;color:var(--text2);border-radius:4px;cursor:pointer;">累计净值</button>
+          <button class="btn btn-sm btn-secondary" onclick="openBenchManager()">指数管理</button>
+          <span class="attr-tb-sep"></span>
+          <div class="attr-seg">
+            <button class="nav-mode-btn active" id="navfit-mode-unit" onclick="switchNavFitMode('unit')">单位净值</button>
+            <button class="nav-mode-btn" id="navfit-mode-cum" onclick="switchNavFitMode('cum')">累计净值</button>
+          </div>
         </div>
       </div>
-      <div id="navfit-summary" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px;"></div>
+      <div id="navfit-summary" class="attr-kpis"></div>
       <div id="navfit-analysis" style="margin-bottom:16px;"></div>
       <div class="card" style="margin-bottom:16px;">
         <div class="card-header">
           <div class="card-title">净值拟合曲线</div>
-          <div id="navfit-chart-desc" style="font-size:11px;color:var(--text3);">起点归一化至 1.0，可观察相对走势差异</div>
+          <div id="navfit-chart-desc" class="attr-hint">起点归一化至 1.0，可观察相对走势差异</div>
         </div>
         <div class="chart-container" style="height:360px;padding:12px;">
           <canvas id="navfit-chart"></canvas>
         </div>
       </div>
       <div id="navfit-stats" class="card">
-        <div class="card-header"><div class="card-title">拟合统计</div></div>
+        <div class="card-header"><div class="card-title">拟合统计</div><div class="attr-hint" id="navfit-stats-hint"></div></div>
         <div id="navfit-stats-table" style="padding:12px;overflow-x:auto;"></div>
       </div>
     </div>
@@ -417,20 +469,23 @@
     <!-- ====== PORTFOLIO COMBINED Tab ====== -->
     <div id="attr-tab-portfolio" style="display:none;">
       <!-- 子 Tab 切换 -->
-      <div class="portfolio-sub-tabs" style="display:flex;gap:4px;margin-bottom:16px;background:var(--bg3);padding:4px;border-radius:8px;width:fit-content;">
-        <button class="portfolio-sub-tab active" onclick="switchPortfolioSubTab('build')">🎯 组合构建</button>
-        <button class="portfolio-sub-tab" onclick="switchPortfolioSubTab('contrib')">📊 贡献分析</button>
+      <div class="portfolio-sub-tabs">
+        <button class="portfolio-sub-tab active" data-portfolio-subtab="build" onclick="switchPortfolioSubTab('build')">组合构建</button>
+        <button class="portfolio-sub-tab" data-portfolio-subtab="contrib" onclick="switchPortfolioSubTab('contrib')">贡献分析</button>
       </div>
 
       <!-- 子Tab：组合构建 -->
       <div id="portfolio-subtab-build">
-        <div style="display:grid;grid-template-columns:260px 1fr;gap:16px;">
+        <div style="display:grid;grid-template-columns:280px 1fr;gap:16px;">
           <!-- Left: allocation panel -->
           <div class="card">
-            <div class="card-header"><div class="card-title">基金配置</div></div>
+            <div class="card-header">
+              <div class="card-title">基金配置</div>
+              <button class="btn btn-sm btn-secondary" id="pf-import-holdings" title="把当前客户的持仓基金按市值权重导入为组合">导入当前持仓</button>
+            </div>
             <div style="padding:12px;">
-              <div style="font-size:11px;color:var(--text3);margin-bottom:10px;">从下方基金列表勾选，点击卡片右上角"加入配置"</div>
-              <div id="portfolio-pool" style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:14px;"></div>
+              <input type="search" id="portfolio-pool-search" class="form-input attr-search" placeholder="搜索基金名称…" autocomplete="off" />
+              <div id="portfolio-pool" class="attr-chipwrap"></div>
               <div id="portfolio-allocations"></div>
               <div id="portfolio-total-bar" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);display:none;">
                 <div style="display:flex;justify-content:space-between;align-items:center;">
@@ -438,20 +493,28 @@
                   <span id="portfolio-total-amount" style="font-size:14px;font-weight:700;color:var(--accent);">0 万</span>
                 </div>
               </div>
+              <div class="attr-tb-row" style="margin-top:10px;padding-top:10px;border-top:1px solid var(--border);">
+                <span class="attr-tb-label">再平衡</span>
+                <select id="portfolio-rebalance" class="form-input attr-select">
+                  <option value="none">不再平衡（买入持有）</option>
+                  <option value="month">每月末</option>
+                  <option value="quarter">每季末</option>
+                </select>
+              </div>
             </div>
           </div>
           <!-- Right: chart + stats -->
           <div>
-            <div id="portfolio-summary" style="display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:12px;"></div>
+            <div id="portfolio-summary" class="attr-kpis"></div>
             <div class="card" style="margin-bottom:12px;">
               <div class="card-header">
                 <div class="card-title">组合净值曲线</div>
-                <div id="portfolio-chart-desc" style="font-size:11px;color:var(--text3);">组合净值以各基金按配置权重加权计算，起点归一化至 1.0</div>
+                <div id="portfolio-chart-desc" class="attr-hint">组合净值以各基金按配置权重加权计算，起点归一化至 1.0</div>
               </div>
               <div style="padding:12px;"><canvas id="portfolio-chart" style="height:320px;"></canvas></div>
             </div>
             <div class="card">
-              <div class="card-header"><div class="card-title">组合统计</div></div>
+              <div class="card-header"><div class="card-title">组合统计</div><div class="attr-hint" id="portfolio-stats-hint"></div></div>
               <div id="portfolio-stats" style="padding:12px;overflow-x:auto;"></div>
             </div>
           </div>
@@ -460,38 +523,29 @@
 
       <!-- 子Tab：贡献分析 -->
       <div id="portfolio-subtab-contrib" style="display:none;">
-        <div style="font-size:12px;color:var(--text3);margin-bottom:12px;">
-          选择你的持仓基金（组合基准），再勾选1只候选基金，系统将分析加入后对组合相关性及绩效的影响。
+        <div class="attr-hint" style="margin-bottom:12px;">
+          选择持仓基金（组合基准，默认 = 当前客户持仓）与 1–3 只候选基金，分析纳入后对组合相关性、绩效与回撤的影响。
         </div>
 
-        <div style="display:flex;gap:8px;align-items:center;margin-bottom:16px;flex-wrap:wrap;">
-          <span style="font-size:12px;color:var(--text3);">持仓基金（组合基准）：</span>
-          <div id="contrib-held-selector" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
-          <span style="font-size:12px;color:var(--text3);margin-left:16px;">候选基金（待评估）：</span>
-          <div id="contrib-candidate-selector" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
-          <button class="btn btn-sm btn-primary" id="contrib-analyze-btn" style="margin-left:8px;">开始分析</button>
+        <div class="attr-toolbar">
+          <div class="attr-tb-row">
+            <span class="attr-tb-label">持仓基金（组合基准）</span>
+            <div id="contrib-held-selector" class="attr-chiprow"></div>
+            <span class="attr-tb-label" id="contrib-held-count"></span>
+          </div>
+          <div class="attr-tb-row">
+            <span class="attr-tb-label">候选基金（最多 3 只）</span>
+            <div id="contrib-candidate-selector" class="attr-chiprow"></div>
+            <button class="btn btn-sm btn-primary" id="contrib-analyze-btn">开始分析</button>
+          </div>
         </div>
 
         <div id="contrib-result" style="display:none;">
-          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px;" id="contrib-summary"></div>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px;">
-            <div class="card">
-              <div class="card-header"><div class="card-title">相关性变化</div></div>
-              <div style="padding:12px;font-size:13px;line-height:2;" id="contrib-corr-detail"></div>
-            </div>
-            <div class="card">
-              <div class="card-header"><div class="card-title">组合绩效模拟（加入前后）</div></div>
-              <div style="padding:12px;" id="contrib-perf-detail"></div>
-            </div>
-          </div>
-          <div class="card" style="margin-bottom:16px;">
-            <div class="card-header"><div class="card-title">组合净值对比（归一化）</div></div>
-            <div class="chart-container" style="height:300px;"><canvas id="contrib-chart"></canvas></div>
-          </div>
+          <div id="contrib-cards"></div>
         </div>
 
         <div id="contrib-placeholder" style="text-align:center;padding:60px 20px;color:var(--text3);font-size:13px;">
-          请选择持仓基金（至少2只）和1只候选基金，然后点击"开始分析"
+          请选择持仓基金（至少 2 只）和 1 只候选基金，然后点击「开始分析」
         </div>
       </div>
     </div>
@@ -499,29 +553,33 @@
     <!-- ====== PERIOD RETURN Tab ====== -->
     <div id="attr-tab-period" style="display:none;">
       <!-- 控制栏 -->
-      <div style="display:flex;gap:8px;align-items:center;margin-bottom:16px;flex-wrap:wrap;">
-        <span style="font-size:13px;font-weight:500;">📅 周期收益分析</span>
-        <div style="display:flex;gap:2px;background:var(--bg3);padding:2px;border-radius:6px;">
-          <button class="btn btn-sm" id="period-mode-all" style="font-size:11px;" onclick="setPeriodMode('all')">全部</button>
-          <button class="btn btn-sm" id="period-mode-year" style="font-size:11px;" onclick="setPeriodMode('year')">按年度</button>
-          <button class="btn btn-sm" id="period-mode-custom" style="font-size:11px;" onclick="setPeriodMode('custom')">自定义</button>
-        </div>
-        <div id="period-custom-range" style="display:none;gap:6px;align-items:center;">
-          <input type="date" id="period-start" style="font-size:11px;padding:3px 8px;border-radius:4px;border:1px solid var(--border);background:var(--bg2);color:var(--text1);" />
-          <span style="font-size:11px;color:var(--text3);">至</span>
-          <input type="date" id="period-end" style="font-size:11px;padding:3px 8px;border-radius:4px;border:1px solid var(--border);background:var(--bg2);color:var(--text1);" />
-          <button class="btn btn-sm btn-secondary" onclick="renderPeriodAnalysis()" style="font-size:11px;">查询</button>
+      <div class="attr-toolbar">
+        <div class="attr-tb-row">
+          <div class="attr-seg" id="period-mode-seg">
+            <button id="period-mode-all" class="active" onclick="setPeriodMode('all')">全部</button>
+            <button id="period-mode-year" onclick="setPeriodMode('year')">按年度</button>
+            <button id="period-mode-quarter" onclick="setPeriodMode('quarter')">按季度</button>
+            <button id="period-mode-month" onclick="setPeriodMode('month')">按月度</button>
+            <button id="period-mode-custom" onclick="setPeriodMode('custom')">自定义</button>
+          </div>
+          <div id="period-custom-range" style="display:none;gap:6px;align-items:center;">
+            <input type="date" id="period-start" class="form-input attr-date" />
+            <span class="attr-tb-label">至</span>
+            <input type="date" id="period-end" class="form-input attr-date" />
+            <button class="btn btn-sm btn-secondary" onclick="renderPeriodAnalysis()">查询</button>
+          </div>
+          <span class="attr-hint" id="period-range-hint"></span>
         </div>
       </div>
       <!-- 汇总卡片 -->
-      <div id="period-summary" style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px;"></div>
+      <div id="period-summary" class="attr-kpis"></div>
       <!-- 图表 -->
       <div class="card" style="margin-bottom:16px;">
         <div class="card-header">
           <div class="card-title">各基金周期收益率</div>
-          <div id="period-chart-desc" style="font-size:11px;color:var(--text3);">按年度查看每只基金的收益表现</div>
+          <div id="period-chart-desc" class="attr-hint">按年度查看每只基金的收益表现</div>
         </div>
-        <div class="chart-container" style="height:300px;padding:12px;">
+        <div class="chart-container" id="period-chart-wrap" style="height:300px;padding:12px;">
           <canvas id="period-chart"></canvas>
         </div>
       </div>
@@ -529,7 +587,7 @@
       <div class="card">
         <div class="card-header"><div class="card-title">收益明细</div></div>
         <!-- 组合年度汇总 -->
-        <div id="period-combo-summary" style="padding:0 12px;"></div>
+        <div id="period-combo-summary" style="padding:0 12px;overflow-x:auto;"></div>
         <div style="margin:0 12px;border-top:1px solid var(--border);"></div>
         <!-- 各基金明细 -->
         <div id="period-table-wrap" style="padding:12px 12px 12px;overflow-x:auto;"></div>
@@ -1586,8 +1644,8 @@
 
 
 <!-- JS Modules -->
-<script src="js/ui-kit.js?v=20261228o"></script>
-<script src="js/store.js?v=20261228o"></script>
+<script src="js/ui-kit.js?v=20270101a"></script>
+<script src="js/store.js?v=20270101a"></script>
 <!-- 导出选择模态框 -->
 <div class="modal-overlay" id="modal-export-select">
   <div class="modal" style="max-width:460px;">
@@ -1712,30 +1770,30 @@
   </div>
 </div>
 
-<script src="js/utils.js?v=20261228o"></script>
-<script src="js/utils-extra.js?v=20261228o"></script>
-<script src="js/fund/calc.js?v=20261228o"></script>
-<script src="js/perf-ext.js?v=20261228o"></script>
-<script src="js/fund/render.js?v=20261228o"></script>
-<script src="js/fund/report.js?v=20261228o"></script>
-<script src="js/fund/modal.js?v=20261228o"></script>
-<script src="js/fund/customers.js?v=20261228o"></script>
-<script src="js/stock/stock.js?v=20261228o"></script>
-<script src="js/stock/analyze.js?v=20261228o"></script>
-<script src="js/futures/futures.js?v=20261228o"></script>
-<script src="js/attribution.js?v=20261228o"></script>
-<script src="js/attribution-contrib.js?v=20261228o"></script>
-<script src="js/bench-index.js?v=20261228o"></script>
-<script src="js/attribution-compare.js?v=20261228o"></script>
-<script src="js/attribution-heatmap.js?v=20261228o"></script>
-<script src="js/alerts.js?v=20261228o"></script>
-<script src="js/dashboard.js?v=20261228o"></script>
-<script src="js/vote.js?v=20261228o"></script>
-<script src="js/news.js?v=20261228o"></script>
-<script src="js/knowledge.js?v=20261228o"></script>
-<script src="js/calendar.js?v=20261228o"></script>
-<script src="js/events.js?v=20261228o"></script>
-<script src="js/app.js?v=20261228o"></script>
-<script src="js/portfolio-ai.js?v=20261228o"></script>
+<script src="js/utils.js?v=20270101a"></script>
+<script src="js/utils-extra.js?v=20270101a"></script>
+<script src="js/fund/calc.js?v=20270101a"></script>
+<script src="js/perf-ext.js?v=20270101a"></script>
+<script src="js/fund/render.js?v=20270101a"></script>
+<script src="js/fund/report.js?v=20270101a"></script>
+<script src="js/fund/modal.js?v=20270101a"></script>
+<script src="js/fund/customers.js?v=20270101a"></script>
+<script src="js/stock/stock.js?v=20270101a"></script>
+<script src="js/stock/analyze.js?v=20270101a"></script>
+<script src="js/futures/futures.js?v=20270101a"></script>
+<script src="js/attribution.js?v=20270101a"></script>
+<script src="js/attribution-contrib.js?v=20270101a"></script>
+<script src="js/bench-index.js?v=20270101a"></script>
+<script src="js/attribution-compare.js?v=20270101a"></script>
+<script src="js/attribution-heatmap.js?v=20270101a"></script>
+<script src="js/alerts.js?v=20270101a"></script>
+<script src="js/dashboard.js?v=20270101a"></script>
+<script src="js/vote.js?v=20270101a"></script>
+<script src="js/news.js?v=20270101a"></script>
+<script src="js/knowledge.js?v=20270101a"></script>
+<script src="js/calendar.js?v=20270101a"></script>
+<script src="js/events.js?v=20270101a"></script>
+<script src="js/app.js?v=20270101a"></script>
+<script src="js/portfolio-ai.js?v=20270101a"></script>
 </body>
 </html>
